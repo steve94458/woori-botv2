@@ -257,14 +257,30 @@ async function viewBook(id) {
     };
   }
 }
-function uploadCover(id, file, done) {
+/** 올리기 전에 브라우저에서 세로 1200px JPEG 로 줄인다 (큰 사진도 수백 KB로) */
+function shrinkImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 1200 / im.naturalHeight, 1600 / im.naturalWidth);
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL("image/jpeg", 0.88));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("그림 파일을 못 읽었어요")); };
+    im.src = url;
+  });
+}
+async function uploadCover(id, file, done) {
   if (!file) return;
-  if (file.size > 8e6) { toast("그림이 너무 커요 (8MB까지)"); return; }
-  const fr = new FileReader();
-  fr.onload = async () => {
-    try { await api(`api/novels/${id}/cover`, { method: "POST", body: { data: fr.result } }); toast("표지를 바꿨어요"); done && done(); } catch (e) { toast(e.message); }
-  };
-  fr.readAsDataURL(file);
+  if (file.size > 40e6) { toast("그림이 너무 커요 (40MB까지)"); return; }
+  try {
+    const data = await shrinkImage(file);
+    await api(`api/novels/${id}/cover`, { method: "POST", body: { data } });
+    toast("표지를 바꿨어요"); done && done();
+  } catch (e) { toast(e.message); }
 }
 async function waitJob(jid, onTick) {
   const t0 = Date.now();
