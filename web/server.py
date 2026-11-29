@@ -1353,14 +1353,47 @@ import TRPG  # noqa: E402
 
 # ============================================================
 # 로켓 게임 (웹 전용) — 진행은 브라우저가 계산하고 서버는 저장만 한다.
-# 화폐 SW(스페이스 원)는 봇 돈(users.money)과 완전히 따로다. 환전은 아직 막아 둠(API 없음).
+# 화폐 SW(스페이스 원). 환전(SW → 봇 돈, 한 방향, 2026-11-29): 바꿀수록 비율이 떨어지는 로그 곡선 —
+#   받는 원 = 처음비율 × K × ln((K + 누적 + x) / (K + 누적)), 누적은 `로켓_환전반감초`마다 절반 (그만큼 회복).
+#   SW 는 브라우저가 계산해 조작할 수 있으니 저장 때 '증가 허용량'(분당 `로켓_증가분당`, 최대 8시간분)을 넘는 증가는 깎는다.
+#   환전하면 그만큼 허용량도 줄어서, 환전 뒤 옛 저장값을 다시 보내 SW 를 되살리는 것도 같은 한도에 걸린다.
 # ============================================================
 
 로켓_저장최대 = 200_000          # 저장 JSON 글자 수 한도
+로켓_환전처음 = 1000             # 원/SW (누적 0일 때)
+로켓_환전K = 1_000_000           # 누적이 이만큼이면 비율이 절반
+로켓_환전반감초 = 7 * 86400       # 누적이 절반으로 줄어드는 시간
+로켓_증가분당 = 30_000            # SW 가 늘 수 있는 속도
+로켓_증가최대 = 로켓_증가분당 * 480   # 모아 둘 수 있는 허용량 (8시간분)
 
 with _db락:
     tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_saves (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated TEXT)")
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_wallet (user_id TEXT PRIMARY KEY, bucket REAL, bucket_t REAL, "
+                         "ex_sum REAL DEFAULT 0, ex_t REAL DEFAULT 0, won_total INTEGER DEFAULT 0, sw_total REAL DEFAULT 0)")
     tools.conn.commit()
+
+
+def _로켓지갑(uid):
+    """(허용량, 환전 누적) — 시간이 지난 만큼 채우고 줄인 값. _db락 안에서"""
+    지금 = time.time()
+    tools.cursor.execute("SELECT bucket, bucket_t, ex_sum, ex_t FROM rocket_wallet WHERE user_id = ?", (uid,))
+    r = tools.cursor.fetchone()
+    if not r:
+        tools.cursor.execute("INSERT INTO rocket_wallet (user_id, bucket, bucket_t, ex_sum, ex_t) VALUES (?, ?, ?, 0, ?)", (uid, 로켓_증가최대, 지금, 지금))
+        return 로켓_증가최대, 0.0
+    통 = min(로켓_증가최대, (r[0] or 0) + 로켓_증가분당 * max(0, 지금 - (r[1] or 지금)) / 60)
+    누적 = (r[2] or 0) * 0.5 ** (max(0, 지금 - (r[3] or 지금)) / 로켓_환전반감초)
+    return 통, 누적
+
+
+def _로켓환전액(누적, x):
+    return int(로켓_환전처음 * 로켓_환전K * math.log((로켓_환전K + 누적 + x) / (로켓_환전K + 누적)))
+
+
+def _로켓저장SW(uid):
+    tools.cursor.execute("SELECT data FROM rocket_saves WHERE user_id = ?", (uid,))
+    r = tools.cursor.fetchone()
+    return (json.loads(r[0]) if r else None)
 
 
 # ============================================================
@@ -1783,10 +1816,83 @@ async def 로켓저장(request: Request):
             raise ValueError
     except Exception:
         raise HTTPException(status_code=400, detail="잘못된 저장 데이터예요.")
-    _실행("INSERT INTO rocket_saves (user_id, data, updated) VALUES (?, ?, ?) "
-          "ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated",
-          (uid, json.dumps(data, ensure_ascii=False), datetime.now().isoformat(timespec="seconds")))
-    return {"ok": True}
+    try:
+        새 = float(data.get("sw", 0))
+        if not math.isfinite(새):
+            raise ValueError
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="잘못된 SW 값이에요.")
+    깎음 = False
+    with _db락:
+        예전 = _로켓저장SW(uid)
+        옛 = float((예전 or {}).get("sw", 500) or 0)
+        통, _ = _로켓지갑(uid)
+        늘음 = 새 - 옛
+        if 늘음 > 통:                          # 정상 플레이로는 불가능한 속도 → 허용량까지만
+            새, 통, 깎음 = 옛 + 통, 0, True
+        elif 늘음 > 0:
+            통 -= 늘음
+        data["sw"] = 새
+        tools.cursor.execute("UPDATE rocket_wallet SET bucket = ?, bucket_t = ? WHERE user_id = ?", (통, time.time(), uid))
+        tools.cursor.execute("INSERT INTO rocket_saves (user_id, data, updated) VALUES (?, ?, ?) "
+                             "ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated",
+                             (uid, json.dumps(data, ensure_ascii=False), datetime.now().isoformat(timespec="seconds")))
+        tools.conn.commit()
+    if 깎음:
+        print(f"[{datetime.now()}] 로켓 SW 증가 깎음 {uid}: {옛:.0f} → 요청 {float(몸['data'].get('sw', 0)):.0f} → {새:.0f}")
+    return {"ok": True, "sw": 새, "clamped": 깎음}
+
+
+@app.get("/api/rocket/exchange")
+def 로켓환전정보(request: Request):
+    user = request.session.get("user")
+    if not user:
+        return {"ok": True, "loggedIn": False}
+    uid = str(user["id"])
+    with _db락:
+        d = _로켓저장SW(uid)
+        _, 누적 = _로켓지갑(uid)
+        tools.conn.commit()
+        tools.cursor.execute("SELECT won_total, sw_total FROM rocket_wallet WHERE user_id = ?", (uid,))
+        합 = tools.cursor.fetchone() or (0, 0)
+    return {"ok": True, "loggedIn": True, "sw": float((d or {}).get("sw", 0) or 0), "spent": 누적,
+            "rate": 로켓_환전처음 * 로켓_환전K / (로켓_환전K + 누적), "r0": 로켓_환전처음, "K": 로켓_환전K,
+            "halfDays": 로켓_환전반감초 / 86400, "wonTotal": 합[0] or 0, "swTotal": 합[1] or 0}
+
+
+@app.post("/api/rocket/exchange")
+async def 로켓환전(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("rocket-ex", uid), 2)
+    b = await request.json()
+    try:
+        x = int(b.get("sw"))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="바꿀 SW 를 적어 주세요.")
+    if x < 1:
+        raise HTTPException(status_code=400, detail="1 SW 이상 바꿀 수 있어요.")
+    with _db락:
+        d = _로켓저장SW(uid)
+        있음 = float((d or {}).get("sw", 0) or 0)
+        if not d or x > 있음:
+            raise HTTPException(status_code=400, detail=f"SW 가 모자라요 (저장된 SW {int(있음):,}).")
+        통, 누적 = _로켓지갑(uid)
+        원 = _로켓환전액(누적, x)
+        if 원 < 1:
+            raise HTTPException(status_code=400, detail="너무 적어서 바꿀 돈이 0원이에요.")
+        d["sw"] = 있음 - x
+        tools.cursor.execute("UPDATE rocket_saves SET data = ?, updated = ? WHERE user_id = ?",
+                             (json.dumps(d, ensure_ascii=False), datetime.now().isoformat(timespec="seconds"), uid))
+        tools.cursor.execute("UPDATE rocket_wallet SET bucket = ?, bucket_t = ?, ex_sum = ?, ex_t = ?, won_total = COALESCE(won_total, 0) + ?, "
+                             "sw_total = COALESCE(sw_total, 0) + ? WHERE user_id = ?", (max(0, 통 - x), time.time(), 누적 + x, time.time(), 원, x, uid))
+        if not tools.돈변경(uid, 원, 커밋=False):
+            tools.conn.rollback()
+            raise HTTPException(status_code=400, detail="봇 계정을 못 찾았어요. 디스코드에서 봇을 한 번 써 주세요.")
+        tools.conn.commit()
+        돈 = tools._get_money(uid)
+    print(f"[{datetime.now()}] 로켓 환전 {uid}: {x:,} SW → {원:,}원 (누적 {누적:,.0f} → {누적 + x:,.0f})")
+    return {"ok": True, "won": 원, "sw": d["sw"], "spent": 누적 + x, "rate": 로켓_환전처음 * 로켓_환전K / (로켓_환전K + 누적 + x), "money": 돈}
 
 
 @app.get("/trpg")

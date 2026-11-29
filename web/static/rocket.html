@@ -157,7 +157,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
     <span>🪙 <b id="money" class="num">0 SW</b></span>
     <span class="muted" id="income"></span>
     <button class="btn small" id="sndBtn" title="소리 켜기/끄기">🔊</button>
-    <button class="btn small" id="exchangeBtn" title="환전은 아직 막혀 있어요">💱 환전</button>
+    <button class="btn small" id="exchangeBtn" title="SW를 봇 돈으로 바꿔요">💱 환전</button>
     <span id="loginBox"></span>
   </div>
 </header>
@@ -315,10 +315,10 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <h2>시간 가속</h2>
       <p>엔진을 켜거나 대기권 안이면 ×10까지, 엔진을 끄고 우주에 있으면 ×1,000만까지 빨라져요. 발사대에서도 행성 위치를 기다릴 때 쓸 수 있어요.</p>
       <h2>돈 벌기 (SW)</h2>
-      <p>처음 달성하는 목표마다 보상이 있고, 비행마다 도달한 고도만큼(최대 1,000 SW) 받아요.
+      <p>처음 달성하는 목표마다 보상이 있고, 비행마다 도달한 고도만큼(최대 3,000 SW) 받아요.
         <b>통신 위성</b>을 안정된 궤도에서 배치하면 보상과 분당 수익(천체마다 3개까지), <b>탐사 로버</b>는 지구 밖 단단한 땅에 착륙해 배치하면 보상과 분당 수익(천체마다 2개까지)이 생겨요.
         자리를 비워도 8시간까지 쌓여요. 가스 행성(목성·토성·천왕성·해왕성)은 착륙할 수 없어요.</p>
-      <p>SW는 이 게임 안에서만 쓰는 돈이에요. 봇 돈과 바꾸는 건 아직 막혀 있어요.</p>
+      <p><b>💱 환전</b>으로 SW를 봇 돈(원)으로 바꿀 수 있어요(한 방향). 처음엔 1 SW = 1,000원이고, 많이 바꿀수록 비율이 떨어져요(누적은 일주일마다 절반씩 줄어 회복). SW가 정상 플레이로 불가능할 만큼 빨리 늘면 서버가 깎아요.</p>
     </div>
   </section>
 </div>
@@ -1083,13 +1083,23 @@ function save(now) {
   saveTimer = setTimeout(pushSave, now ? 0 : 2500);
 }
 async function pushSave() {
-  if (saving) { save(); return; }
+  if (saving) { save(); return false; }
   saving = true;
+  clearTimeout(saveTimer);
+  let ok = false;
   try {
-    await fetch("api/rocket/save", { method: "POST", credentials: "same-origin",
+    const r = await fetch("api/rocket/save", { method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Requested-With": "uri-web" }, body: JSON.stringify({ data: S }) });
+    const j = await r.json().catch(() => null);
+    ok = r.ok;
+    if (j && j.clamped) {                 // 서버가 비정상 증가를 깎음 → 그 값을 따른다
+      S.sw = j.sw; refreshMoney();
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 막힘 */ }
+      toast("⚠️ SW가 너무 빨리 늘어서 서버가 허용량까지만 인정했어요");
+    }
   } catch (e) { /* 다음에 다시 */ }
   saving = false;
+  return ok;
 }
 
 /* ============================================================
@@ -1210,7 +1220,9 @@ document.addEventListener("pointerdown", () => { sndInit(); if (SND.ctx && SND.c
 
 /* ---------- 목표·보상 ---------- */
 const MILES = [];
-function mile(id, name, reward) { MILES.push({ id, name, reward }); }
+// 보상 배율 (2026-11-29): 처음 달성·배치 ×2, 반복(고도·궤도 비행·착륙·연구) ×3, 분당 수익 ×5
+const PAY_FIRST = 2, PAY_REPEAT = 3, PAY_INCOME = 5;
+function mile(id, name, reward) { MILES.push({ id, name, reward: reward * PAY_FIRST }); }
 mile("launch", "첫 발사", 150);
 mile("alt1k", "고도 1 km", 250);
 mile("alt10k", "고도 10 km", 600);
@@ -1233,15 +1245,15 @@ function achieve(id) {
   addSW(MILE_BY[id].reward, `🏆 ${MILE_BY[id].name}`);
   renderRecord();
 }
-function satValue(b) { return 3000 * BODIES[b].F; }
-function roverValue(b) { return 8000 * BODIES[b].F; }
+function satValue(b) { return 3000 * BODIES[b].F * PAY_FIRST; }
+function roverValue(b) { return 8000 * BODIES[b].F * PAY_FIRST; }
 function incomeRate() {
   let r = 0;
   const cnt = {};
   const add = (k, max, v) => { cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] <= max) r += v; };
-  for (const s of S.sats) add("s" + s.body, SAT_MAX, 4 * BODIES[s.body].F);
-  for (const s of S.rovers) add("r" + s.body, ROVER_MAX, 10 * BODIES[s.body].F);
-  for (const s of S.crafts || []) add("c" + s.body, CRAFT_MAX, 1 * BODIES[s.body].F);
+  for (const s of S.sats) add("s" + s.body, SAT_MAX, 4 * PAY_INCOME * BODIES[s.body].F);
+  for (const s of S.rovers) add("r" + s.body, ROVER_MAX, 10 * PAY_INCOME * BODIES[s.body].F);
+  for (const s of S.crafts || []) add("c" + s.body, CRAFT_MAX, 1 * PAY_INCOME * BODIES[s.body].F);
   return r;
 }
 function tickIncome() {
@@ -1660,7 +1672,57 @@ function renderRecord() {
   $("assets").innerHTML = rows.join("") || `<p class="muted">아직 없어요. 궤도에서 비행을 끝내거나, 통신 위성·탐사 로버를 보내 보세요.</p>`;
   $("incomeText").textContent = `· 분당 ${sw(incomeRate())} (천체마다 위성 ${SAT_MAX}·로버 ${ROVER_MAX}·우주선 ${CRAFT_MAX}개까지) · 비행 ${S.flights}번 · 최고 고도 ${dist(S.best || 0)}`;
 }
-$("exchangeBtn").onclick = () => toast("💱 SW 환전은 아직 막혀 있어요");
+/* ---------- 환전 (SW → 봇 돈) ---------- */
+let EX = null;
+function exWon(x) { return EX ? Math.floor(EX.r0 * EX.K * Math.log((EX.K + EX.spent + x) / (EX.K + EX.spent))) : 0; }
+async function openExchange() {
+  if (!loggedIn) { showModal(`<h2>💱 환전</h2><p>환전하려면 디스코드로 로그인해야 해요.</p><a class="btn primary" href="login">디스코드 로그인</a> <button class="btn" onclick="closeModal()">닫기</button>`); return; }
+  showModal(`<h2>💱 SW → 원 환전</h2><p class="muted">불러오는 중…</p>`);
+  while (saving) await new Promise((r) => setTimeout(r, 200));
+  await pushSave();                       // 지금 SW 를 먼저 서버에 맞춘다
+  try {
+    EX = await (await fetch("api/rocket/exchange", { credentials: "same-origin" })).json();
+  } catch (e) { showModal(`<h2>💱 환전</h2><p>서버에 연결하지 못했어요.</p><button class="btn" onclick="closeModal()">닫기</button>`); return; }
+  const have = Math.floor(EX.sw);
+  showModal(`<h2>💱 SW → 원 환전</h2>
+    <div class="list">
+      <div><span>지금 비율</span><b>1 SW = ${EX.rate.toFixed(EX.rate < 10 ? 2 : 0)}원</b></div>
+      <div><span>바꿀 수 있는 SW</span><b>${sw(have)}</b></div>
+      <div><span>지금까지 바꾼 것</span><b>${sw(EX.swTotal)} → ${n0(EX.wonTotal)}원</b></div>
+    </div>
+    <p class="muted">많이 바꿀수록 1 SW당 받는 돈이 줄어들어요(누적 ${sw(EX.K)}마다 절반 쪽으로). 바꾼 누적은 ${EX.halfDays}일마다 절반씩 줄어 비율이 회복돼요. 되돌릴 수 없어요.</p>
+    <div style="display:flex;gap:6px;margin:8px 0">
+      <input id="exAmt" type="number" min="1" max="${have}" step="1" placeholder="바꿀 SW" style="flex:1;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:8px 10px">
+      <button class="btn small" data-p="0.1">10%</button><button class="btn small" data-p="0.5">50%</button><button class="btn small" data-p="1">전부</button>
+    </div>
+    <p id="exPrev" style="font-weight:800;font-size:16px;margin:6px 0">→ 0원</p>
+    <div style="display:flex;gap:8px"><button class="btn primary" id="exGo" style="flex:1" disabled>환전하기</button><button class="btn" onclick="closeModal()">닫기</button></div>`);
+  const inp = $("exAmt");
+  const upd = () => {
+    const x = Math.max(0, Math.min(have, Math.floor(+inp.value || 0)));
+    const w = exWon(x);
+    $("exPrev").textContent = x ? `→ ${n0(w)}원 (평균 1 SW = ${(w / x).toFixed(w / x < 10 ? 2 : 0)}원)` : "→ 0원";
+    $("exGo").disabled = !x || w < 1;
+  };
+  inp.oninput = upd;
+  document.querySelectorAll("#modalBody [data-p]").forEach((b) => b.onclick = () => { inp.value = Math.floor(have * +b.dataset.p); upd(); });
+  $("exGo").onclick = async () => {
+    const x = Math.max(0, Math.min(have, Math.floor(+inp.value || 0)));
+    if (!x || !confirm(`${sw(x)}를 ${n0(exWon(x))}원으로 바꿀까요? 되돌릴 수 없어요.`)) return;
+    $("exGo").disabled = true;
+    try {
+      const r = await fetch("api/rocket/exchange", { method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "uri-web" }, body: JSON.stringify({ sw: x }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.detail || "환전 실패");
+      S.sw = j.sw; refreshMoney();
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 막힘 */ }
+      sfx.reward();
+      showModal(`<h2>💱 환전 완료</h2><p>${sw(x)} → <b>${n0(j.won)}원</b></p><p class="muted">봇 잔고: ${n0(j.money)}원 · 다음 비율 1 SW = ${j.rate.toFixed(j.rate < 10 ? 2 : 0)}원</p><button class="btn primary" onclick="closeModal()">닫기</button>`);
+    } catch (e) { toast(e.message); $("exGo").disabled = false; }
+  };
+}
+$("exchangeBtn").onclick = openExchange;
 
 /* ============================================================
    비행
@@ -1748,7 +1810,7 @@ function sciAvailable() {
     const key = `${p.id}|${F.body}|${sit}`;
     if (F.sciDone.has(key)) continue;
     const n = S.science[key] || 0;
-    out.push({ key, name: d.name, sit, reward: d.sci.base * B.F * (n ? 0.15 : 1), first: !n });
+    out.push({ key, name: d.name, sit, reward: d.sci.base * B.F * PAY_REPEAT * (n ? 0.15 : 1), first: !n });
   }
   return out;
 }
@@ -1850,7 +1912,7 @@ function settleCrew() {
 }
 function endFlight() {
   if (!F) return;
-  const gotAlt = Math.round(Math.min(F.maxAlt, 100000) / 100);
+  const gotAlt = Math.round(Math.min(F.maxAlt, 100000) / 100 * PAY_REPEAT);
   const lines = [];
   if (F.ignited && gotAlt > 0) { addSW(gotAlt); lines.push(`최고 고도 ${dist(F.maxAlt)} 보상 +${sw(gotAlt)}`); }
   if (F.orbitPay) lines.push(`지구 궤도 비행 보상 +${sw(F.orbitPay)}`);
@@ -1863,7 +1925,7 @@ function endFlight() {
     S.crafts.push({ body: F.body, el: { mu: el.mu, a: el.a, e: el.e, p: el.p, w: el.w, s: el.s, nu: el.nu }, t0: F.t, n: S.flights });
     while (S.crafts.length > CRAFT_KEEP) S.crafts.shift();
     const k = S.crafts.filter((c) => c.body === F.body).length;
-    lines.push(`🛰️ 우주선이 ${B.name}의 위성으로 남았어요` + (k <= CRAFT_MAX ? ` (분당 +${n0(B.F)} SW)` : ` (${B.name}엔 ${CRAFT_MAX}대까지만 수익)`));
+    lines.push(`🛰️ 우주선이 ${B.name}의 위성으로 남았어요` + (k <= CRAFT_MAX ? ` (분당 +${n0(B.F * PAY_INCOME)} SW)` : ` (${B.name}엔 ${CRAFT_MAX}대까지만 수익)`));
   }
   S.best = Math.max(S.best || 0, F.maxAlt);
   S.time = F.t;
@@ -1906,8 +1968,8 @@ function checkFlightEvents(evs) {
       sfx.land();
       const T = F.touch || { speed: 0, tilt: 0 };
       let base = 0;
-      if (F.body === "earth") base = F.wasSpace ? 800 : 0;
-      else if (B.solid) base = 3000 * B.F;
+      if (F.body === "earth") base = F.wasSpace ? 800 * PAY_REPEAT : 0;
+      else if (B.solid) base = 3000 * B.F * PAY_REPEAT;
       if (base && !F.landBonus[F.body]) {
         const [gname, gk] = T.speed <= 1 ? ["완벽한 착륙", 1] : T.speed <= 3 ? ["훌륭한 착륙", 0.6] : ["안전 착륙", 0.3];
         const upright = (T.side === "bottom" ? T.tilt : Math.abs(T.tilt - Math.PI / 2)) < 5 / DEG ? 1.2 : 1;
@@ -1931,7 +1993,7 @@ function checkFlightEvents(evs) {
   if (stableOrbit(F)) {
     achieve("orbit_" + F.body);
     if (!F.orbitMsg[F.body]) { F.orbitMsg[F.body] = 1; toast(`🛰️ 우주선이 ${B.name}의 인공위성이 되었다!`); sfx.zone(); }
-    if (F.body === "earth" && !F.orbitPay) { F.orbitPay = 1000; addSW(1000, "🌍 지구 궤도 비행"); }
+    if (F.body === "earth" && !F.orbitPay) { F.orbitPay = 1000 * PAY_REPEAT; addSW(F.orbitPay, "🌍 지구 궤도 비행"); }
   }
   // 구역 바뀜 알림 (1초 넘게 머물 때만)
   const z = zoneOf(F)[0];
