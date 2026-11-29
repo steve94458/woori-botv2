@@ -10,7 +10,7 @@
 :root {
   --bg: #0B0E15; --surface: #141923; --surface-2: #1C2330; --ink: #E8ECF2; --ink-2: #A8B2C1;
   --muted: #6B7585; --line: #263040;
-  --hot: #FF5A36; --cyan: #3DD6F5; --gold: #FFB020; --ok: #35D07F; --bad: #FF4D6A;
+  --hot: #FF5A36; --cyan: #3DD6F5; --gold: #FFB020; --ok: #35D07F; --bad: #FF4D6A; --violet: #A78BFA;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -30,7 +30,7 @@ header { display: flex; align-items: center; gap: 18px; padding: 12px 24px; back
 nav.menu { display: flex; gap: 4px; margin-right: auto; }
 nav.menu a { padding: 6px 12px; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 700; font-size: 14px; }
 nav.menu a[aria-current="page"] { background: rgba(255,90,54,.14); color: var(--hot); }
-.wallet { display: flex; gap: 14px; font-size: 14px; align-items: center; }
+.wallet { display: flex; gap: 12px; font-size: 14px; align-items: center; }
 .wallet b { font-size: 16px; color: var(--gold); }
 .login { background: #5865F2; color: #fff; padding: 7px 13px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 13px; }
 
@@ -40,31 +40,33 @@ nav.menu a[aria-current="page"] { background: rgba(255,90,54,.14); color: var(--
 .tabs button[aria-selected="true"] { background: var(--surface-2); color: var(--ink); }
 .panel { background: var(--surface); border-radius: 16px; padding: 16px 18px; border: 1px solid var(--line); }
 h2 { margin: 0 0 10px; font-size: 17px; letter-spacing: -0.02em; }
-h3 { margin: 14px 0 6px; font-size: 13px; color: var(--ink-2); letter-spacing: .02em; }
 .muted { color: var(--muted); font-size: 13px; }
 .btn { border: 1px solid var(--line); border-radius: 10px; padding: 9px 13px; font-weight: 700; background: var(--surface-2); color: var(--ink-2); }
 .btn:hover:not(:disabled) { border-color: var(--muted); color: var(--ink); }
 .btn.primary { background: var(--hot); color: #fff; border-color: var(--hot); }
 .btn.cyan { background: var(--cyan); color: #04202A; border-color: var(--cyan); }
+.btn.danger { background: #3A1018; color: #FF8DA0; border-color: #6E1F2E; }
 .btn.small { padding: 5px 9px; font-size: 13px; border-radius: 8px; }
 .btn.on { border-color: var(--cyan); color: var(--cyan); }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 
 /* 조립 */
-.build { display: grid; grid-template-columns: 260px minmax(0,1fr) 280px; gap: 14px; }
+.build { display: grid; grid-template-columns: 270px minmax(0,1fr) 280px; gap: 14px; }
 .palette { display: flex; flex-direction: column; gap: 6px; max-height: 72vh; overflow: auto; }
 .pitem { display: flex; gap: 10px; align-items: center; padding: 7px 9px; border-radius: 10px; border: 1px solid var(--line);
-  background: var(--surface-2); text-align: left; color: var(--ink); }
+  background: var(--surface-2); text-align: left; color: var(--ink); user-select: none; -webkit-user-select: none; cursor: grab; touch-action: pan-x pan-y; }
 .pitem[aria-pressed="true"] { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan) inset; }
-.pitem canvas { flex: none; background: #0E131B; border-radius: 6px; }
+.pitem canvas { flex: none; background: #0E131B; border-radius: 6px; pointer-events: none; }
 .pitem .pn { font-weight: 700; font-size: 13.5px; }
 .pitem .pd { font-size: 12px; color: var(--muted); }
 .gridbox { display: flex; justify-content: center; align-items: flex-start; overflow: auto; max-height: 76vh; padding: 8px; }
 #buildCanvas { background: #0E131B; border-radius: 10px; touch-action: none; }
+.ghost { position: fixed; pointer-events: none; opacity: .85; z-index: 60; filter: drop-shadow(0 6px 14px rgba(0,0,0,.6)); }
 .stats div { display: flex; justify-content: space-between; font-size: 13.5px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
 .stats div b { font-variant-numeric: tabular-nums; }
 .stage { background: var(--surface-2); border-radius: 9px; padding: 6px 9px; margin-top: 6px; font-size: 13px; }
 .err { color: var(--bad); font-size: 13px; margin-top: 8px; }
+.trash { margin-top: 8px; border: 1px dashed var(--line); border-radius: 10px; padding: 8px; text-align: center; color: var(--muted); font-size: 13px; }
 
 /* 상점 */
 .shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
@@ -77,39 +79,71 @@ h3 { margin: 14px 0 6px; font-size: 13px; color: var(--ink-2); letter-spacing: .
 .owned { color: var(--ok); font-weight: 700; font-size: 13px; }
 
 /* 비행 */
-.flight { position: relative; height: calc(100vh - 150px); min-height: 460px; border-radius: 14px; overflow: hidden; background: #000; }
+.flight { position: relative; height: calc(100vh - 150px); min-height: 520px; border-radius: 14px; overflow: hidden; background: #000; }
 #flightCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
-.hud { position: absolute; left: 10px; top: 10px; background: rgba(8,11,18,.72); border-radius: 10px; padding: 8px 11px;
-  font-size: 13px; line-height: 1.55; min-width: 210px; pointer-events: none; font-variant-numeric: tabular-nums; }
-.hud b { color: var(--cyan); }
+.hud { position: absolute; left: 10px; top: 10px; background: rgba(8,11,18,.78); border: 1px solid rgba(255,255,255,.06); border-radius: 12px;
+  padding: 9px 12px; min-width: 230px; pointer-events: none; font-variant-numeric: tabular-nums; }
+.zone { display: inline-block; font-weight: 800; font-size: 13px; padding: 2px 10px; border-radius: 999px; margin-bottom: 6px; color: #06121A; }
+.hud small { display: block; color: var(--muted); font-size: 11px; line-height: 1.2; }
+.hbig b { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: #fff; line-height: 1.15; }
+.hrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.hrow b { font-size: 16px; font-weight: 800; color: var(--cyan); }
+.hsmall { margin-top: 6px; font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+.gauges { position: absolute; left: 10px; bottom: 64px; display: flex; gap: 10px; align-items: center; background: rgba(8,11,18,.8);
+  border: 1px solid rgba(255,255,255,.06); border-radius: 12px; padding: 8px 10px; pointer-events: none; }
+.att { position: relative; width: 112px; height: 112px; flex: none; }
+.att canvas { width: 112px; height: 112px; }
+.attTxt { position: absolute; left: 0; right: 0; bottom: -2px; text-align: center; font-size: 11px; color: var(--ink-2); text-shadow: 0 1px 2px #000; }
+.attTxt b { display: block; font-size: 18px; color: #fff; }
+.bars { width: 230px; display: flex; flex-direction: column; gap: 4px; }
+.bar { display: grid; grid-template-columns: 62px 1fr 56px; gap: 6px; align-items: center; font-size: 12px; }
+.bar span { color: var(--ink-2); }
+.bar i { display: block; height: 9px; background: #202937; border-radius: 5px; overflow: hidden; }
+.bar em { display: block; height: 100%; width: 0; border-radius: 5px; }
+.bar b { text-align: right; font-variant-numeric: tabular-nums; }
+.bar.alarm em { animation: blink .5s infinite alternate; }
+@keyframes blink { from { opacity: 1 } to { opacity: .35 } }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.chips span { background: #1E2735; border-radius: 6px; padding: 1px 6px; font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.chips span b { color: #fff; }
+.altStrip { position: absolute; right: 10px; top: 50%; transform: translateY(-40%); width: 64px; height: 280px; pointer-events: none; }
 .hudR { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .ctrl { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
-  background: linear-gradient(transparent, rgba(0,0,0,.75)); }
-.ctrl .btn { background: rgba(28,35,48,.9); }
-.thr { display: flex; align-items: center; gap: 6px; background: rgba(28,35,48,.9); border-radius: 10px; padding: 4px 10px; border: 1px solid var(--line); font-size: 13px; }
+  background: linear-gradient(transparent, rgba(0,0,0,.8)); }
+.ctrl .btn { background: rgba(28,35,48,.92); }
+.ctrl .btn.danger { background: rgba(58,16,24,.92); }
+.thr { display: flex; align-items: center; gap: 6px; background: rgba(28,35,48,.92); border-radius: 10px; padding: 4px 10px; border: 1px solid var(--line); font-size: 13px; }
 .thr input { width: 120px; }
-.fuelbar { height: 6px; background: #222b38; border-radius: 3px; overflow: hidden; margin-top: 3px; }
-.fuelbar i { display: block; height: 100%; background: var(--gold); }
+.destruct { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); background: rgba(40,6,12,.92); border: 2px solid var(--bad);
+  border-radius: 14px; padding: 14px 20px; font-size: 18px; font-weight: 800; display: flex; gap: 12px; align-items: center; z-index: 5; }
+.destruct b { font-size: 34px; color: var(--bad); min-width: 30px; text-align: center; }
 .toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
 .toast div { background: rgba(20,25,35,.95); border: 1px solid var(--gold); color: var(--ink); padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 14px;
   animation: fade 4s forwards; }
 @keyframes fade { 0%{opacity:0; transform: translateY(-6px)} 8%{opacity:1; transform:none} 80%{opacity:1} 100%{opacity:0} }
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 40; padding: 16px; }
-.modal .panel { max-width: 420px; width: 100%; }
+.modal .panel { max-width: 440px; width: 100%; }
 .list div { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
 .mile { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
 .mile div { background: var(--surface-2); border-radius: 9px; padding: 7px 10px; font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }
 .mile div.done { color: var(--ok); }
-.help { font-size: 13px; color: var(--ink-2); line-height: 1.7; }
+.help { font-size: 13.5px; color: var(--ink-2); line-height: 1.75; }
+.help h2 { margin-top: 14px; }
 kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; font-size: 12px; }
 
 @media (max-width: 980px) {
   .build { grid-template-columns: 1fr; }
   .palette { flex-direction: row; overflow-x: auto; max-height: none; }
-  .pitem { flex: none; width: 210px; }
+  .pitem { flex: none; width: 210px; touch-action: pan-x; }
   header { padding: 10px 14px; gap: 10px; }
   .flight { height: calc(100vh - 170px); }
-  .hud { font-size: 12px; min-width: 0; }
+}
+@media (max-width: 700px) {
+  .hud { min-width: 0; padding: 7px 9px; }
+  .hbig b { font-size: 20px; }
+  .hrow b { font-size: 14px; }
+  .gauges { transform: scale(.78); transform-origin: left bottom; }
+  .altStrip { display: none; }
 }
 </style>
 </head>
@@ -120,6 +154,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
   <div class="wallet">
     <span>🪙 <b id="money" class="num">0 SW</b></span>
     <span class="muted" id="income"></span>
+    <button class="btn small" id="sndBtn" title="소리 켜기/끄기">🔊</button>
     <button class="btn small" id="exchangeBtn" title="환전은 아직 막혀 있어요">💱 환전</button>
     <span id="loginBox"></span>
   </div>
@@ -140,12 +175,12 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <div class="panel">
         <h2>부품</h2>
         <div class="palette" id="palette"></div>
-        <p class="muted" style="margin:8px 0 0">부품을 고르고 칸을 누르면 놓여요. 놓인 부품을 다시 누르면 빠져요 (우클릭도 돼요).</p>
+        <p class="muted" style="margin:8px 0 0">부품을 조립대로 <b>끌어다 놓으세요</b>. 놓인 부품은 끌어서 옮기고, 조립대 밖으로 끌어내면 빠져요. 눌러서 고른 뒤 칸을 눌러도 돼요.</p>
       </div>
       <div class="panel">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
           <h2 style="margin:0;margin-right:auto">조립대 <span class="muted" id="areaText"></span></h2>
-          <select id="designSel" style="width:auto"></select>
+          <select id="designSel" style="width:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:5px 8px"></select>
           <button class="btn small" id="saveDesign">설계 저장</button>
           <button class="btn small" id="delDesign">삭제</button>
           <button class="btn small" id="clearBtn">비우기</button>
@@ -166,7 +201,25 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
   <section id="tab-flight" hidden>
     <div class="flight" id="flightBox">
       <canvas id="flightCanvas"></canvas>
-      <div class="hud" id="hud"></div>
+      <div class="hud" id="hud">
+        <div class="zone" id="hZone">🏗️ 발사대</div>
+        <div class="hbig"><small>고도</small><b id="hAlt">0 m</b></div>
+        <div class="hrow"><div><small>속도</small><b id="hSpd">0</b></div><div><small>수직 속도</small><b id="hVs">0</b></div></div>
+        <div class="hrow" id="hOrbitRow"><div><small>최고점 Ap</small><b id="hAp">-</b></div><div><small>최저점 Pe</small><b id="hPe">-</b></div></div>
+        <div class="hsmall" id="hInfo"></div>
+      </div>
+      <div class="gauges" id="gauges">
+        <div class="att"><canvas id="attCv" width="224" height="224"></canvas><div class="attTxt"><b id="hAng">90°</b><span id="hAng2">수직</span></div></div>
+        <div class="bars">
+          <div class="bar" id="barFuel"><span>⛽ 연료</span><i><em id="bFuel" style="background:var(--gold)"></em></i><b id="tFuel"></b></div>
+          <div class="bar"><span>🔥 추력</span><i><em id="bThr" style="background:var(--hot)"></em></i><b id="tThr"></b></div>
+          <div class="bar" id="barHeat"><span>🌡️ 온도</span><i><em id="bHeat"></em></i><b id="tHeat"></b></div>
+          <div class="bar" id="barQ"><span>💨 공기압</span><i><em id="bQ" style="background:var(--cyan)"></em></i><b id="tQ"></b></div>
+          <div class="chips" id="chips"></div>
+        </div>
+      </div>
+      <canvas id="altCv" class="altStrip" width="128" height="560"></canvas>
+      <div class="destruct" id="destruct" hidden>💣 자폭까지 <b id="dCount">3</b> <button class="btn small" id="dCancel">취소</button></div>
       <div class="hudR">
         <div style="display:flex;gap:6px">
           <button class="btn small" id="mapBtn">🗺️ 지도 <kbd>M</kbd></button>
@@ -182,7 +235,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
           <button class="btn small" id="warpUp">▶▶</button>
         </div>
       </div>
-      <div class="ctrl">
+      <div class="ctrl" id="ctrl">
         <button class="btn" id="leftBtn">⟲</button>
         <button class="btn" id="rightBtn">⟳</button>
         <div class="thr">추력 <input type="range" id="thr" min="0" max="100" value="100"><span id="thrText" class="num">100%</span></div>
@@ -194,10 +247,11 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         <button class="btn" id="chuteBtn" hidden>🪂 낙하산</button>
         <button class="btn cyan" id="satBtn" hidden>🛰️ 위성 배치</button>
         <button class="btn cyan" id="roverBtn" hidden>🚙 로버 배치</button>
-        <button class="btn" id="endBtn">🏁 비행 끝내기</button>
+        <button class="btn danger" id="boomBtn">💣 자폭</button>
+        <button class="btn" id="endBtn">🏁 끝내기</button>
       </div>
     </div>
-    <p class="muted" style="margin:6px 2px 0"><kbd>A</kbd>/<kbd>D</kbd> 회전 · <kbd>Shift</kbd>/<kbd>Ctrl</kbd> 추력 · <kbd>Z</kbd> 최대 · <kbd>X</kbd> 끄기 · <kbd>Space</kbd> 발사/단 분리 · <kbd>,</kbd>/<kbd>.</kbd> 시간 가속 · <kbd>M</kbd> 지도 · 휠 확대</p>
+    <p class="muted" style="margin:6px 2px 0"><kbd>A</kbd>/<kbd>D</kbd> 회전 · <kbd>Shift</kbd>/<kbd>Ctrl</kbd> 추력 · <kbd>Z</kbd> 최대 · <kbd>X</kbd> 끄기 · <kbd>Space</kbd> 발사/단 분리 · <kbd>,</kbd>/<kbd>.</kbd> 시간 가속 · <kbd>M</kbd> 지도 · <kbd>P</kbd> 낙하산 · 휠 확대</p>
   </section>
 
   <!-- 상점 -->
@@ -216,7 +270,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
   <!-- 기록 -->
   <section id="tab-record" hidden>
     <div class="panel" style="margin-bottom:12px">
-      <h2>위성 · 로버 <span class="muted" id="incomeText"></span></h2>
+      <h2>궤도·지표의 내 것들 <span class="muted" id="incomeText"></span></h2>
       <div class="list" id="assets"></div>
     </div>
     <div class="panel">
@@ -229,20 +283,29 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
   <section id="tab-help" hidden>
     <div class="panel help">
       <h2>로켓 만들기</h2>
-      <p>조립대에 부품을 쌓아 로켓을 만들어요. 맨 아래 구역의 추진기가 먼저 켜지고, 그 구역 연료통의 연료만 써요.
-        <b>분리기</b>를 놓은 줄에서 로켓이 단으로 나뉘어요. 분리기 줄에는 분리기만 놓을 수 있어요.
-        맨 위를 <b>노즈콘</b>으로 덮으면 공기저항이 크게 줄어요.</p>
-      <h2>비행</h2>
-      <p>중력(역제곱), 추력·비추력(대기압에 따라 달라짐), 연료 소모로 줄어드는 질량, 공기저항(밀도는 고도에 따라 지수로 줄어듦)을 계산해요.
-        우주에 나가면 궤도 역학(케플러 궤도)을 그대로 따라요. 각 천체의 중력권(SOI)에 들어가면 그 천체 기준으로 바뀌어요.</p>
-      <p>궤도에 오르려면 수직으로 올라가다 10 km쯤부터 천천히 옆으로 눕혀서(중력 선회) 옆 방향 속도를 얻어야 해요.
-        지구 근처 원 궤도는 초속 약 2.3 km예요. 지도(<kbd>M</kbd>)에서 최고점(Ap)과 최저점(Pe)을 보면서 최고점에서 진행방향으로 밀면 궤도가 동그래져요.</p>
-      <p>시간 가속: 엔진을 켜거나 대기권 안이면 ×10까지만 돼요. 엔진을 끄고 우주에 있으면 ×1,000만까지 빨라져요. 발사대에서도 행성 위치를 기다릴 때 쓸 수 있어요.</p>
+      <p>부품을 조립대로 끌어다 놓아 로켓을 만들어요. 맨 아래 단의 추진기가 먼저 켜지고, 그 단 연료통의 연료만 써요.
+        <b>분리기</b>를 놓은 줄에서 로켓이 단으로 나뉘어요(분리기 줄엔 분리기만). 맨 위를 <b>노즈콘</b>으로 덮으면 공기저항이 크게 줄어요.</p>
+      <h2>비행과 계기판</h2>
+      <p>왼쪽 위에 지금 구역(하층 대기·상층 대기·우주·궤도·탈출 궤도), 고도·속도·최고점(Ap)·최저점(Pe)이 나와요.
+        왼쪽 아래 <b>자세계</b>의 흰 화살표가 로켓 방향, 초록 동그라미가 진행방향이에요. 위 숫자는 지평선에서 잰 각도(90° = 수직)예요.
+        오른쪽 막대는 고도와 대기권 경계를 보여 줘요.</p>
+      <p>궤도에 오르려면 수직으로 오르다 10 km쯤부터 천천히 옆으로 눕혀(중력 선회) 옆 방향 속도를 얻어야 해요. 지구 근처 원 궤도는 초속 약 2.3 km예요.
+        최고점에서 진행방향으로 밀면 궤도가 동그래져요. 궤도에 들어가면 우주선은 그 천체의 <b>인공위성</b>이 돼요. 그 상태로 비행을 끝내면 우주선이 궤도에 남아 돌면서 조금씩 수익을 내요.</p>
+      <h2>열과 공기 (열유체 역학)</h2>
+      <p>빠르게 대기를 지나면 앞쪽 부품이 공기와의 마찰·압축으로 달궈져요(열유속 ∝ √밀도 × 속도³). 부품마다 견디는 온도가 있고, 넘으면 타서 떨어져 나가요.
+        달아오른 부품은 복사·공기·이웃 부품으로 열을 내보내요. <b>열 방패</b>는 깎여 나가며 열을 막아 줘요(재진입 때 방패를 앞으로: <b>역방향</b>).
+        공기저항은 받음각(로켓 방향과 진행방향의 차이)과 마하수에 따라 달라지고, 음속 근처에서 가장 커요.
+        공기압이 클 때 옆으로 확 틀면 기체가 부서져요(옆으로 60 kPa — 공기압 막대가 빨개지면 위험). <b>안정 날개</b>를 달면 공기 속에서 로켓이 진행방향으로 세워져요.</p>
+      <h2>착륙·자폭</h2>
+      <p>안전 속도(6 m/s, 착륙 다리 12 m/s) 아래로 똑바로 내려앉으면 착륙이에요. 1 m/s 이하는 <b>완벽한 착륙</b>, 3 m/s 이하는 훌륭한 착륙 보너스가 있고, 똑바로 서면 20% 더 줘요(비행마다 천체당 한 번).
+        <b>💣 자폭</b>은 3초 뒤 기체를 스스로 파괴해요(그 사이 취소 가능).</p>
+      <h2>시간 가속</h2>
+      <p>엔진을 켜거나 대기권 안이면 ×10까지, 엔진을 끄고 우주에 있으면 ×1,000만까지 빨라져요. 발사대에서도 행성 위치를 기다릴 때 쓸 수 있어요.</p>
       <h2>돈 벌기 (SW)</h2>
       <p>처음 달성하는 목표마다 보상이 있고, 비행마다 도달한 고도만큼(최대 1,000 SW) 받아요.
-        <b>통신 위성</b>을 어떤 천체의 안정된 궤도에서 배치하면 보상을 받고, 그 뒤로도 1분마다 수익이 들어와요(천체마다 3개까지, 자리를 비워도 8시간까지 쌓임).
-        <b>탐사 로버</b>는 단단한 땅에 안전하게 내려앉은 뒤 배치해요(천체마다 2개까지 수익). 목성·토성·천왕성·해왕성은 가스 행성이라 착륙할 수 없어요.</p>
-      <p>SW는 이 게임 안에서만 쓰는 돈이에요. 봇 돈이랑 바꾸는 건 아직 막혀 있어요.</p>
+        <b>통신 위성</b>을 안정된 궤도에서 배치하면 보상과 분당 수익(천체마다 3개까지), <b>탐사 로버</b>는 지구 밖 단단한 땅에 착륙해 배치하면 보상과 분당 수익(천체마다 2개까지)이 생겨요.
+        자리를 비워도 8시간까지 쌓여요. 가스 행성(목성·토성·천왕성·해왕성)은 착륙할 수 없어요.</p>
+      <p>SW는 이 게임 안에서만 쓰는 돈이에요. 봇 돈과 바꾸는 건 아직 막혀 있어요.</p>
     </div>
   </section>
 </div>
@@ -260,20 +323,20 @@ const BODIES = {
   sun:     { name: "태양",   R: 2.616e8, GM: 1.1723e18, parent: null, color: "#FFC83D" },
   mercury: { name: "수성",   R: 2.3e5,  g: 3.7,  a: 5.26e9,  ang0: 1.2, parent: "sun",   color: "#9C8E80", solid: true,  F: 9 },
   venus:   { name: "금성",   R: 5.7e5,  g: 8.87, a: 9.8e9,   ang0: 2.9, parent: "sun",   color: "#E7C27D", solid: true,  F: 7,
-             atm: { rho: 6, H: 8000, top: 90000, sky: "#D9B26F" } },
+             atm: { rho: 6, H: 8000, top: 90000, sky: "#D9B26F", cs: 410, T: 700 } },
   earth:   { name: "지구",   R: 6e5,    g: 9.81, a: 1.36e10, ang0: 0,   parent: "sun",   color: "#3D7BD9", solid: true,  F: 1,
-             atm: { rho: 1.225, H: 5600, top: 70000, sky: "#5A9BE6" }, ground: "#3E7D3A" },
+             atm: { rho: 1.225, H: 5600, top: 70000, sky: "#5A9BE6", cs: 340, T: 288 }, ground: "#3E7D3A" },
   moon:    { name: "달",     R: 2e5,    g: 1.63, a: 1.2e7,   ang0: 1.7, parent: "earth", color: "#B8B8B8", solid: true,  F: 2.5 },
   mars:    { name: "화성",   R: 3.2e5,  g: 3.72, a: 2.07e10, ang0: 4.0, parent: "sun",   color: "#C9562E", solid: true,  F: 6,
-             atm: { rho: 0.02, H: 11000, top: 50000, sky: "#C98A5E" } },
+             atm: { rho: 0.02, H: 11000, top: 50000, sky: "#C98A5E", cs: 240, T: 210 } },
   jupiter: { name: "목성",   R: 6.7e6,  g: 24.8, a: 7.07e10, ang0: 5.1, parent: "sun",   color: "#D6A77A", solid: false, F: 14,
-             atm: { rho: 1.5, H: 30000, top: 300000, sky: "#C9A27A" } },
+             atm: { rho: 1.5, H: 30000, top: 300000, sky: "#C9A27A", cs: 1100, T: 165 } },
   saturn:  { name: "토성",   R: 5.6e6,  g: 10.4, a: 1.296e11, ang0: 0.6, parent: "sun",  color: "#E5CF8F", solid: false, F: 20, ring: true,
-             atm: { rho: 1.2, H: 40000, top: 300000, sky: "#D8C27F" } },
+             atm: { rho: 1.2, H: 40000, top: 300000, sky: "#D8C27F", cs: 750, T: 135 } },
   uranus:  { name: "천왕성", R: 2.4e6,  g: 8.9,  a: 2.61e11, ang0: 3.4, parent: "sun",   color: "#8FD8E0", solid: false, F: 28,
-             atm: { rho: 1.0, H: 30000, top: 200000, sky: "#8CCFD6" } },
+             atm: { rho: 1.0, H: 30000, top: 200000, sky: "#8CCFD6", cs: 650, T: 76 } },
   neptune: { name: "해왕성", R: 2.3e6,  g: 11.2, a: 4.08e11, ang0: 2.2, parent: "sun",   color: "#4F72E0", solid: false, F: 36,
-             atm: { rho: 1.0, H: 30000, top: 200000, sky: "#4E6FD0" } },
+             atm: { rho: 1.0, H: 30000, top: 200000, sky: "#4E6FD0", cs: 650, T: 72 } },
 };
 for (const [k, b] of Object.entries(BODIES)) {
   b.id = k;
@@ -373,13 +436,17 @@ const PARTS = {
   d1: { name: "분리기", cat: "구조", w: 1, h: 1, m: 0.05, price: 600, desc: "이 줄에서 로켓이 단으로 나뉘어요" },
   t2: { name: "중형 연료통", cat: "연료통", w: 1, h: 2, m: 0.15, fuel: 1.2, price: 1200, desc: "길쭉한 연료통" },
   n2: { name: "대형 노즈콘", cat: "노즈콘", w: 2, h: 1, m: 0.15, price: 1500, desc: "2칸 너비 노즈콘" },
-  u1: { name: "낙하산", cat: "장비", w: 1, h: 1, m: 0.1, price: 900, chute: 500, desc: "대기에서 펴면 속도가 크게 줄어요 (빠를 때 펴면 찢어짐)" },
+  u1: { name: "낙하산", cat: "장비", w: 1, h: 1, m: 0.1, price: 900, chute: 500, maxT: 1000, desc: "대기에서 펴면 속도가 크게 줄어요 (빠를 때 펴면 찢어짐)" },
+  f1: { name: "안정 날개", cat: "장비", w: 1, h: 1, m: 0.08, price: 1500, fin: 1, desc: "대기에서 로켓을 진행방향으로 세워 주고 조종을 도와요" },
   u3: { name: "반작용 휠", cat: "장비", w: 1, h: 1, m: 0.1, price: 2000, wheel: 1, desc: "회전이 빨라져요" },
   e2: { name: "횃불 추진기", cat: "추진기", w: 1, h: 1, m: 0.6, thr: 110, ispV: 305, ispA: 265, price: 2500, desc: "힘이 센 1칸 엔진" },
   u2: { name: "착륙 다리", cat: "장비", w: 1, h: 1, m: 0.15, price: 3500, legs: 1, desc: "안전 착륙 속도 6 → 12 m/s" },
+  h1: { name: "소형 열 방패", cat: "열 방패", w: 1, h: 1, m: 0.25, abl: 0.08, price: 3000, desc: "재진입 열을 깎여 나가며 막아요 (3,300 K까지). 맨 아래나 맨 위에" },
   p1: { name: "통신 위성", cat: "탑재물", w: 1, h: 1, m: 0.3, price: 4000, sat: 1, desc: "안정된 궤도에서 배치하면 보상 + 분당 수익" },
   n3: { name: "초대형 노즈콘", cat: "노즈콘", w: 3, h: 1, m: 0.3, price: 6000, desc: "3칸 너비 노즈콘" },
+  h2: { name: "열 방패", cat: "열 방패", w: 2, h: 1, m: 0.6, abl: 0.2, price: 7000, desc: "2칸 너비 열 방패" },
   t3: { name: "대형 연료통", cat: "연료통", w: 2, h: 2, m: 0.6, fuel: 6.5, price: 8000, desc: "2×2 큰 연료통" },
+  h3: { name: "대형 열 방패", cat: "열 방패", w: 3, h: 1, m: 1.1, abl: 0.4, price: 15000, desc: "3칸 너비 열 방패" },
   e3: { name: "반딧불 진공 추진기", cat: "추진기", w: 1, h: 1, m: 0.4, thr: 55, ispV: 350, ispA: 90, price: 9000, desc: "우주에서 효율이 아주 좋지만 대기에선 약해요" },
   p2: { name: "탐사 로버", cat: "탑재물", w: 1, h: 1, m: 0.5, price: 12000, rover: 1, desc: "단단한 땅에 착륙한 뒤 배치하면 보상 + 분당 수익" },
   e4: { name: "용광로 추진기", cat: "추진기", w: 2, h: 2, m: 3, thr: 650, ispV: 310, ispA: 280, price: 25000, desc: "2×2 대형 엔진" },
@@ -388,6 +455,9 @@ const PARTS = {
   t5: { name: "초대형 연료통", cat: "연료통", w: 3, h: 4, m: 4, fuel: 48, price: 120000, desc: "3×4 초대형 연료통" },
   e6: { name: "거신 추진기", cat: "추진기", w: 3, h: 2, m: 8, thr: 2000, ispV: 320, ispA: 285, price: 150000, desc: "3×2 초대형 엔진" },
 };
+// 견디는 온도 (K) — 넘으면 그 부품이 타서 떨어져 나간다
+const MAXT = { "노즈콘": 2000, "연료통": 1300, "추진기": 1600, "구조": 1500, "장비": 1200, "탑재물": 1100, "열 방패": 3300 };
+for (const d of Object.values(PARTS)) d.maxT = d.maxT || MAXT[d.cat] || 1300;
 const STARTER = ["n1", "t1", "e1"];
 const AREA = [[1, 4], [1, 6], [2, 8], [2, 10], [3, 12], [3, 15], [4, 18], [4, 22], [5, 26], [6, 30]];
 const AREA_COST = [1000, 4000, 10000, 25000, 60000, 130000, 280000, 600000, 1200000];
@@ -430,7 +500,7 @@ function makeStages(design, up) {
   const st = splits.map(() => null).concat([null]).map(() => ({ parts: [], dry: 0, fuel: 0, fuelMax: 0, engines: [] }));
   for (const p of parts) {
     const d = PARTS[p.id], k = splits.filter((y) => y <= p.y).length, S = st[k];
-    S.parts.push({ ...p });
+    S.parts.push({ ...p, T: 290, abl: d.abl ? d.abl * 1000 : 0, cap: d.fuel ? d.fuel * 1000 * fuelMul : 0 });
     S.dry += d.m * 1000;
     if (d.fuel) { S.fuelMax += d.fuel * 1000 * fuelMul; }
     if (d.thr) S.engines.push({ thr: d.thr * 1000 * thrMul, ispV: d.ispV * ispMul, ispA: d.ispA * ispMul, x: p.x, y: p.y, w: d.w, h: d.h });
@@ -464,22 +534,92 @@ function deltaV(st) {
   }
   return out;
 }
-/** 공기저항 계수 × 면적 (m²) */
-function dragArea(st) {
-  const cells = new Map();
-  let minX = Infinity, maxX = -Infinity;
+/* ---------- 유체 역학 (공기저항·받음각·마하) ---------- */
+const STRESS_MAX = 60000;      // 옆으로 받는 공기 압력 한계 (Pa)
+/** 마하수에 따른 공기저항 배율 (천음속에서 크게 늘었다가 초음속에서 줄어든다) */
+function machFactor(M) {
+  if (M < 0.8) return 1;
+  if (M < 1.05) return 1 + 0.4 * (M - 0.8) / 0.25;
+  if (M < 3) return 1.4 - 0.4 * (M - 1.05) / 1.95;
+  return 1.0;
+}
+/** 로켓 모양: 열마다 맨 앞·맨 뒤 부품, 앞/옆 면적, 노즈콘·열 방패 덮음 */
+function aeroShape(st) {
+  const cols = new Map();
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, fins = 0;
   for (const S of st) for (const p of S.parts) {
     const d = PARTS[p.id];
+    if (d.fin) fins++;
+    minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y + d.h);
     for (let dx = 0; dx < d.w; dx++) {
       const x = p.x + dx;
       minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-      const c = cells.get(x);
-      if (!c || p.y < c.y) cells.set(x, { y: p.y, nose: d.cat === "노즈콘" });
+      const c = cols.get(x) || { top: null, bot: null };
+      if (!c.top || p.y < c.top.y) c.top = p;
+      if (!c.bot || p.y + d.h > c.bot.y + PARTS[c.bot.id].h) c.bot = p;
+      cols.set(x, c);
     }
   }
-  const w = maxX - minX + 1, covered = [...cells.values()].filter((c) => c.nose).length;
-  const Cd = 0.8 - 0.5 * covered / Math.max(1, cells.size);
-  return Cd * Math.PI * (w * CELL / 2) ** 2;
+  const n = Math.max(1, cols.size), w = maxX - minX + 1, L = maxY - minY;
+  let nose = 0, shield = 0;
+  for (const c of cols.values()) { if (PARTS[c.top.id].cat === "노즈콘") nose++; if (PARTS[c.bot.id].cat === "열 방패") shield++; }
+  return { cols, w, L, fins, nose: nose / n,
+    cdNose: 0.8 - 0.5 * nose / n,                 // 앞으로 날 때 (노즈콘이 덮을수록 작음)
+    cdTail: 1.0 + 0.25 * shield / n,              // 뒤로 날 때 (뭉툭한 열 방패는 감속에 좋음)
+    Afront: Math.PI * (w * CELL / 2) ** 2, Aside: L * CELL * w * CELL * 0.8 };
+}
+
+/* ---------- 열 (공력 가열·복사·대류·전도) ---------- */
+const HEAT_K = 1.83e-3;        // Sutton-Graves 계수(1.83e-4) × 게임 배율 10 — 줄인 태양계라 속도가 느린 만큼
+const SIGMA = 5.67e-8, ABL_J = 2.5e6;   // 슈테판-볼츠만 상수, 삭마재 1 kg 이 막는 열(J)
+function heatStep(F, dt, B, rho, sp, aoa) {
+  const Tair = B.atm ? B.atm.T : 250, Tsky = 250, A1 = CELL * CELL;
+  const flux = rho > 0 ? HEAT_K * Math.sqrt(rho) * sp ** 3 : 0;      // 정체점 열유속 W/m²
+  F.heatFlux = flux;
+  const sh = flux > 1000 ? aeroShape(F.stages) : null;
+  const c = Math.cos(aoa), s = Math.abs(Math.sin(aoa));
+  let sum = 0, n = 0, hot = 0;
+  for (const S of F.stages) for (const p of S.parts) {
+    const d = PARTS[p.id];
+    if (p.T === undefined) p.T = 290;
+    let Q = 0;
+    if (sh) {
+      for (const col of sh.cols.values()) if ((c >= 0 ? col.top : col.bot) === p) Q += flux * Math.abs(c) * A1;   // 맨 앞 부품이 정면으로
+      Q += flux * s * 0.15 * d.h * A1;                                                                           // 옆면
+      if (p.abl > 0 && Q > 0) { const take = Q * 0.85; p.abl = Math.max(0, p.abl - take * dt / ABL_J); Q -= take; }
+    }
+    const area = 2 * (d.w + d.h) * A1;
+    const fuelM = p.cap ? p.cap * (S.fuelMax ? S.fuel / S.fuelMax : 0) : 0;
+    const C = (d.m * 1000 + fuelM + (p.abl || 0)) * 900;
+    Q -= SIGMA * 0.8 * area * (p.T ** 4 - Tsky ** 4);                                  // 복사로 식음
+    if (rho > 0) Q -= 12 * Math.sqrt(rho / 1.225) * area * (p.T - Tair);               // 공기로 식음
+    p.T = Math.max(3, p.T + Q * dt / C);
+    sum += p.T; n++;
+  }
+  const avg = sum / Math.max(1, n), k = Math.min(1, 0.015 * dt);                       // 이웃으로 전도 (평균 쪽으로)
+  for (const S of F.stages) for (const p of S.parts) { p.T += (avg - p.T) * k; hot = Math.max(hot, p.T / PARTS[p.id].maxT); }
+  F.heat = hot;
+  if (hot > 1) {
+    for (const S of F.stages) for (const p of [...S.parts]) if (p.T > PARTS[p.id].maxT) burnPart(F, S, p);
+    F.stages = F.stages.filter((S) => S.parts.length);
+    if (!F.stages.length) F.crashed = "기체가 모두 타 버렸다";
+    else if (!F.stages[F.stages.length - 1].engines.length && F.stages.length && F.ignited) { /* 엔진 없는 단이 남을 수 있음 */ }
+  }
+}
+function burnPart(F, S, p) {
+  const d = PARTS[p.id], i = S.parts.indexOf(p);
+  if (i < 0) return;
+  const share = p.cap && S.fuelMax ? S.fuel * p.cap / S.fuelMax : 0;
+  S.parts.splice(i, 1);
+  S.dry -= d.m * 1000;
+  if (p.cap) { S.fuelMax = Math.max(0, S.fuelMax - p.cap); S.fuel = Math.max(0, Math.min(S.fuelMax, S.fuel - share)); }
+  if (d.thr) S.engines = S.engines.filter((e) => !(e.x === p.x && e.y === p.y));
+  (F.evq = F.evq || []).push("burn:" + d.name);
+}
+function coolRails(F, dt) {
+  const k = Math.exp(-dt / 300);
+  for (const S of F.stages) for (const p of S.parts) if (p.T !== undefined) p.T = 250 + (p.T - 250) * k;
+  F.heat = 0; F.heatFlux = 0; F.q = 0; F.mach = 0;
 }
 
 /* ---------- 비행 물리 ---------- */
@@ -492,7 +632,7 @@ function newFlight(design, up, t) {
     body: "earth", x: E.R * Math.cos(th), y: E.R * Math.sin(th), vx: 0, vy: 0, ang: th,
     stages: r.stages, ignited: false, throttle: 1, landed: true, prelaunch: true, crashed: null,
     chute: 0, chuteOpen: false, sas: "hold", sasAng: th, turnIn: 0, t,
-    maxAlt: 0, wasSpace: false, up, landedBody: "earth",
+    maxAlt: 0, wasSpace: false, up, landedBody: "earth", heat: 0, heatFlux: 0, q: 0, mach: 0, aoa: 0, evq: [],
   };
 }
 function partCount(F, key) { let n = 0; for (const S of F.stages) for (const p of S.parts) if (PARTS[p.id][key]) n++; return n; }
@@ -507,7 +647,8 @@ function flightMass(F) { return stagesMass(F.stages); }
 function turnRate(F) {
   const wheels = partCount(F, "wheel"), m = flightMass(F) / 1000;
   const thrusting = F.ignited && F.throttle > 0 && F.stages[F.stages.length - 1].fuel > 0;
-  return (0.12 + 0.5 * wheels) * (thrusting ? 1.5 : 1) * (1 + 0.2 * (F.up.turn || 0)) / Math.sqrt(1 + m / 6);   // rad/s
+  return (0.12 + 0.5 * wheels) * (thrusting ? 1.5 : 1) * (1 + 0.2 * (F.up.turn || 0)) / Math.sqrt(1 + m / 6)
+    + partCount(F, "fin") * 1e-6 * (F.q || 0);       // 날개는 공기 속에서 조종을 돕는다 (rad/s)
 }
 function sasTarget(F) {
   const sp = Math.hypot(F.vx, F.vy);
@@ -518,10 +659,15 @@ function sasTarget(F) {
     default: return F.sasAng;
   }
 }
-/** 숫자 적분 한 걸음 (엔진·대기·착륙). 사건 문자열을 돌려줄 수 있다 */
+/** 숫자 적분 한 걸음 (엔진·대기·열·착륙). 사건 문자열을 돌려줄 수 있다 */
 function physStep(F, dt) {
   const B = BODIES[F.body];
-  // 자세
+  let r = Math.hypot(F.x, F.y);
+  const alt = r - B.R, rho = atmRho(B, alt), m = flightMass(F);
+  const sp = Math.hypot(F.vx, F.vy);
+  const aoa = sp > 1 ? wrapPi(F.ang - Math.atan2(F.vy, F.vx)) : 0;
+  F.aoa = aoa; F.q = 0.5 * rho * sp * sp; F.mach = B.atm && rho > 0 ? sp / B.atm.cs : 0;
+  // 자세 (조종 + SAS + 공기 흐름 토크)
   const rate = turnRate(F);
   if (!F.landed) {
     if (F.turnIn) { F.ang += F.turnIn * rate * dt; F.sasAng = F.ang; if (F.sas !== "hold") F.sas = "hold"; }
@@ -529,9 +675,13 @@ function physStep(F, dt) {
       const tgt = sasTarget(F);
       if (tgt !== null) { const d = wrapPi(tgt - F.ang); F.ang += Math.sign(d) * Math.min(Math.abs(d), rate * dt); }
     }
+    if (F.q > 50 && sp > 5) {
+      const fins = partCount(F, "fin");
+      // 날개가 있으면 진행방향으로 세워지고(풍향계), 없으면 조금씩 옆으로 돌아가려 한다
+      const k = (fins ? fins * 2.5e-6 : -0.8e-6) * F.q;
+      F.ang -= k * Math.sin(aoa) * dt;
+    }
   }
-  let r = Math.hypot(F.x, F.y);
-  const alt = r - B.R, rho = atmRho(B, alt), m = flightMass(F);
   let ax = -B.GM * F.x / r ** 3, ay = -B.GM * F.y / r ** 3;
   // 추력
   const S = F.stages[F.stages.length - 1];
@@ -544,16 +694,23 @@ function physStep(F, dt) {
     ax += Th / m * Math.cos(F.ang); ay += Th / m * Math.sin(F.ang);
     F.thrustNow = Th;
   }
-  // 공기저항
+  // 공기저항 (받음각·마하)
   let ev = null;
-  const sp = Math.hypot(F.vx, F.vy);
-  F.q = 0.5 * rho * sp * sp;
   if (rho > 0 && sp > 0) {
-    let CdA = dragArea(F.stages);
-    if (F.chuteOpen) CdA += F.chute;
+    const sh = aeroShape(F.stages), c = Math.abs(Math.cos(aoa)), s = Math.abs(Math.sin(aoa));
+    let CdA = ((Math.cos(aoa) >= 0 ? sh.cdNose : sh.cdTail) * sh.Afront * c + 1.1 * sh.Aside * s + 0.1 * sh.fins) * machFactor(F.mach);
+    if (F.chuteOpen) { F.chuteT = (F.chuteT || 0) + dt; CdA += F.chute * Math.min(1, F.chuteT / 3) ** 2; }   // 3초에 걸쳐 펴짐
     const D = F.q * CdA, a = Math.min(D / m, sp / dt);
     ax -= a * F.vx / sp; ay -= a * F.vy / sp;
-  }
+    F.stress = F.q * s;
+    if (!F.landed && F.stress > STRESS_MAX) {
+      F.crashed = `옆으로 받은 공기 압력(${(F.stress / 1000).toFixed(0)} kPa)에 기체가 부서졌다`;
+      return "crash";
+    }
+  } else F.stress = 0;
+  F.gNow = Math.hypot(ax + B.GM * F.x / r ** 3, ay + B.GM * F.y / r ** 3) / G0;   // 느끼는 가속도 (중력 빼고)
+  heatStep(F, dt, B, rho, sp, aoa);
+  if (F.crashed) return "crash";
   F.vx += ax * dt; F.vy += ay * dt;
   F.x += F.vx * dt; F.y += F.vy * dt;
   r = Math.hypot(F.x, F.y);
@@ -564,7 +721,7 @@ function physStep(F, dt) {
     const tilt = Math.abs(wrapPi(F.ang - Math.atan2(uy, ux)));
     if (!B.solid) { F.crashed = `${B.name}의 짙은 대기 속 압력에 부서졌다`; return "crash"; }
     if (F.landed || vr >= 0 || (speed <= safe && tilt < 0.6)) {
-      if (!F.landed) { ev = "land"; F.landed = true; F.landedBody = F.body; }
+      if (!F.landed) { ev = "land"; F.landed = true; F.landedBody = F.body; F.touch = { speed, tilt, safe, body: F.body }; }
       F.x = ux * B.R; F.y = uy * B.R; F.vx = 0; F.vy = 0;
     } else {
       F.crashed = speed > safe ? `${B.name}에 ${speed.toFixed(1)} m/s로 부딪혔다 (안전 ${safe} m/s)` : "옆으로 넘어지며 부서졌다";
@@ -603,8 +760,9 @@ function canRails(F) {
 /** 시간 dt 만큼 진행. 사건 목록 */
 function advance(F, dt, warp) {
   const evs = [];
+  const flush = () => { if (F.evq && F.evq.length) { evs.push(...F.evq); F.evq = []; } };
   if (F.crashed) return evs;
-  if (F.landed && warp > PHYS_MAX_WARP) { F.t += dt; return evs; }
+  if (F.landed && warp > PHYS_MAX_WARP) { F.t += dt; coolRails(F, dt); return evs; }
   if (warp <= PHYS_MAX_WARP || !canRails(F)) {
     const n = Math.min(800, Math.ceil(dt / 0.02));
     const h = dt / n;
@@ -612,6 +770,7 @@ function advance(F, dt, warp) {
       const ev = physStep(F, h);
       F.t += h;
       if (ev) evs.push(ev);
+      flush();
       if (F.crashed) return evs;
       const s = checkSOI(F);
       if (s) evs.push(s);
@@ -619,9 +778,9 @@ function advance(F, dt, warp) {
     return evs;
   }
   // 궤도 따라 (해석적)
+  coolRails(F, dt);
   let left = dt, steps = 0;
-  let el = elements(BODIES[F.body].GM, F.x, F.y, F.vx, F.vy), base = { x: F.x, y: F.y, vx: F.vx, vy: F.vy }, acc = 0;
-  // 자세 유지 (진행방향 등)
+  let el = elements(BODIES[F.body].GM, F.x, F.y, F.vx, F.vy), acc = 0;
   while (left > 0 && steps < 4000) {
     steps++;
     const B = BODIES[F.body], r = Math.hypot(F.x, F.y), sp = Math.hypot(F.vx, F.vy) + 1;
@@ -639,6 +798,7 @@ function advance(F, dt, warp) {
       h = Math.min(h, 200);
       const n = Math.ceil(h / 1);
       for (let i = 0; i < n; i++) physStep(F, h / n);
+      flush();
       F.t += h; left -= h; el = elements(B.GM, F.x, F.y, F.vx, F.vy); acc = 0;
       if (checkSOI(F)) { evs.push("soi"); el = elements(BODIES[F.body].GM, F.x, F.y, F.vx, F.vy); }
       if (F.crashed || !canRails(F)) { evs.push("rails-off"); break; }
@@ -663,11 +823,11 @@ function advance(F, dt, warp) {
    ============================================================ */
 const SAVE_KEY = "rocket_save_v1";
 const INCOME_CAP = 8 * 3600;      // 자리 비워도 8시간까지
-const SAT_MAX = 3, ROVER_MAX = 2;
+const SAT_MAX = 3, ROVER_MAX = 2, CRAFT_MAX = 5, CRAFT_KEEP = 40;
 function defaultSave() {
   return {
     v: 1, sw: 500, owned: [...STARTER], up: { area: 0, isp: 0, fuel: 0, thrust: 0, turn: 0 },
-    miles: {}, sats: [], rovers: [], time: 0, lastIncome: Date.now(),
+    miles: {}, sats: [], rovers: [], crafts: [], time: 0, lastIncome: Date.now(),
     design: { parts: [{ id: "n1", x: 0, y: 0 }, { id: "t1", x: 0, y: 1 }, { id: "t1", x: 0, y: 2 }, { id: "e1", x: 0, y: 3 }] },
     designs: {}, flights: 0, best: 0,
   };
@@ -710,7 +870,9 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const n0 = (v) => Math.round(v).toLocaleString("ko-KR");
 const sw = (v) => `${n0(v)} SW`;
+const DEG = 180 / Math.PI;
 function dist(m) {
+  if (!isFinite(m)) return "-";
   const a = Math.abs(m);
   if (a < 1e4) return `${m.toFixed(0)} m`;
   if (a < 1e7) return `${(m / 1000).toFixed(a < 1e5 ? 2 : 1)} km`;
@@ -727,13 +889,14 @@ function toast(msg) {
   const d = document.createElement("div");
   d.textContent = msg;
   $("toast").appendChild(d);
+  while ($("toast").children.length > 5) $("toast").firstChild.remove();
   setTimeout(() => d.remove(), 4100);
 }
 function addSW(v, why) {
   v = Math.round(v);
   if (v <= 0) return;
   S.sw += v;
-  if (why) toast(`${why} +${sw(v)}`);
+  if (why) { toast(`${why} +${sw(v)}`); sfx.reward(); }
   refreshMoney();
   save();
 }
@@ -742,6 +905,79 @@ function refreshMoney() {
   const r = incomeRate();
   $("income").textContent = r ? `+${n0(r)}/분` : "";
 }
+
+/* ============================================================
+   소리 (WebAudio로 직접 만든다 — 파일 없음)
+   ============================================================ */
+const SND = { ctx: null, on: true, eng: null, engF: null, wind: null, master: null, noise: null };
+try { SND.on = localStorage.getItem("rocket_sound") !== "0"; } catch (e) { /* 막힘 */ }
+function sndInit() {
+  if (SND.ctx || !SND.on) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  const c = SND.ctx = new AC();
+  const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }   // 갈색 잡음
+  SND.noise = buf;
+  SND.master = c.createGain(); SND.master.gain.value = 0.6; SND.master.connect(c.destination);
+  const loop = (freq, type) => {
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = buf; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = 0;
+    s.connect(f); f.connect(g); g.connect(SND.master); s.start();
+    return [g, f];
+  };
+  [SND.eng, SND.engF] = loop(300, "lowpass");
+  [SND.wind] = loop(900, "bandpass");
+}
+function sndSet(g, v) { if (SND.ctx && g) g.gain.setTargetAtTime(v, SND.ctx.currentTime, 0.08); }
+function tone(freq, dur, type, vol, to) {
+  if (!SND.on || !SND.ctx) return;
+  const c = SND.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(SND.master); o.start(t); o.stop(t + dur + 0.02);
+}
+function burst(dur, freq, vol, type) {
+  if (!SND.on || !SND.ctx) return;
+  const c = SND.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
+  s.buffer = SND.noise; f.type = type; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(SND.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+}
+const sfx = {
+  click: () => tone(660, 0.05, "square", 0.04),
+  drop: () => tone(420, 0.08, "triangle", 0.14, 300),
+  remove: () => tone(260, 0.09, "triangle", 0.12, 140),
+  stage: () => { burst(0.35, 1500, 0.5, "highpass"); tone(90, 0.25, "sine", 0.3, 40); },
+  ignite: () => burst(0.9, 400, 0.7, "lowpass"),
+  boom: () => { burst(2.4, 320, 1, "lowpass"); tone(70, 1.3, "sine", 0.5, 25); },
+  pop: () => { burst(0.5, 700, 0.6, "lowpass"); tone(140, 0.3, "sine", 0.2, 50); },
+  chute: () => burst(0.7, 2500, 0.3, "bandpass"),
+  land: () => tone(110, 0.3, "sine", 0.4, 55),
+  reward: () => { tone(880, 0.12, "sine", 0.14); setTimeout(() => tone(1320, 0.2, "sine", 0.14), 110); },
+  warn: () => tone(1050, 0.12, "square", 0.07),
+  zone: () => tone(520, 0.25, "sine", 0.08, 780),
+  beep: () => tone(880, 0.12, "square", 0.1),
+};
+function sndUpdate() {
+  if (!SND.ctx) return;
+  const ok = SND.on && F && !F.crashed && !$("tab-flight").hidden;
+  if (!ok) { sndSet(SND.eng, 0); sndSet(SND.wind, 0); return; }
+  const B = BODIES[F.body], rho = atmRho(B, Math.hypot(F.x, F.y) - B.R);
+  sndSet(SND.eng, F.thrustNow > 0 ? (0.25 + 0.55 * F.throttle) * (rho > 0 ? 1 : 0.35) : 0);
+  SND.engF.frequency.setTargetAtTime(160 + 520 * F.throttle, SND.ctx.currentTime, 0.1);
+  sndSet(SND.wind, Math.min(0.4, (F.q || 0) / 25000 + (F.heatFlux || 0) / 4e6));
+}
+function sndButton() { $("sndBtn").textContent = SND.on ? "🔊" : "🔇"; }
+$("sndBtn").onclick = () => {
+  SND.on = !SND.on;
+  try { localStorage.setItem("rocket_sound", SND.on ? "1" : "0"); } catch (e) { /* 막힘 */ }
+  if (SND.on) { sndInit(); if (SND.ctx) SND.ctx.resume(); } else { sndSet(SND.eng, 0); sndSet(SND.wind, 0); }
+  sndButton();
+};
+document.addEventListener("pointerdown", () => { sndInit(); if (SND.ctx && SND.ctx.state === "suspended") SND.ctx.resume(); }, { capture: true });
 
 /* ---------- 목표·보상 ---------- */
 const MILES = [];
@@ -773,8 +1009,10 @@ function roverValue(b) { return 8000 * BODIES[b].F; }
 function incomeRate() {
   let r = 0;
   const cnt = {};
-  for (const s of S.sats) { cnt["s" + s.body] = (cnt["s" + s.body] || 0) + 1; if (cnt["s" + s.body] <= SAT_MAX) r += 4 * BODIES[s.body].F; }
-  for (const s of S.rovers) { cnt["r" + s.body] = (cnt["r" + s.body] || 0) + 1; if (cnt["r" + s.body] <= ROVER_MAX) r += 10 * BODIES[s.body].F; }
+  const add = (k, max, v) => { cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] <= max) r += v; };
+  for (const s of S.sats) add("s" + s.body, SAT_MAX, 4 * BODIES[s.body].F);
+  for (const s of S.rovers) add("r" + s.body, ROVER_MAX, 10 * BODIES[s.body].F);
+  for (const s of S.crafts || []) add("c" + s.body, CRAFT_MAX, 1 * BODIES[s.body].F);
   return r;
 }
 function tickIncome() {
@@ -822,12 +1060,24 @@ function drawPart(ctx, id, x, y, cs, alpha) {
   } else if (d.cat === "추진기") {
     ctx.fillStyle = "#59606C"; ctx.fillRect(w * 0.2, pad, w * 0.6, h * 0.35);
     const g = ctx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, "#3A3F48"); g.addColorStop(0.5, "#8C929C"); g.addColorStop(1, "#2C3038");
-    ctx.fillStyle = d.ispA < 150 ? "#C79A3A" : g;
+    ctx.fillStyle = d.ispA < 150 && d.ispV < 1000 ? "#C79A3A" : g;
     ctx.beginPath(); ctx.moveTo(w * 0.3, h * 0.35); ctx.lineTo(w * 0.7, h * 0.35); ctx.lineTo(w - pad, h - pad); ctx.lineTo(pad, h - pad); ctx.closePath(); ctx.fill(); ctx.stroke();
     if (id === "e5") { ctx.fillStyle = "#6FD3FF"; ctx.fillRect(w * 0.3, h * 0.6, w * 0.4, h * 0.12); }
+  } else if (d.cat === "열 방패") {
+    const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#6B5440"); g.addColorStop(1, "#3B2C21");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(pad, h * 0.15); ctx.lineTo(w - pad, h * 0.15); ctx.quadraticCurveTo(w - pad, h - pad, w / 2, h - pad);
+    ctx.quadraticCurveTo(pad, h - pad, pad, h * 0.15); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(0,0,0,.25)";
+    for (let i = 0; i < d.w * 4; i++) ctx.fillRect(pad + (i + 0.3) * (w - 2 * pad) / (d.w * 4), h * 0.35, cs * 0.05, h * 0.3);
   } else if (id === "d1") {
     ctx.fillStyle = "#30353D"; ctx.fillRect(pad, h * 0.3, w - 2 * pad, h * 0.4);
     ctx.fillStyle = "#FFB020"; for (let i = 0; i < 4; i++) ctx.fillRect(pad + i * (w - 2 * pad) / 4, h * 0.42, (w - 2 * pad) / 8, h * 0.16);
+  } else if (d.fin) {
+    ctx.fillStyle = "#C8CDD6"; ctx.fillRect(w * 0.38, pad, w * 0.24, h - 2 * pad);
+    ctx.fillStyle = "#E2662F";
+    ctx.beginPath(); ctx.moveTo(w * 0.38, h * 0.3); ctx.lineTo(pad, h - pad); ctx.lineTo(w * 0.38, h - pad); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(w * 0.62, h * 0.3); ctx.lineTo(w - pad, h - pad); ctx.lineTo(w * 0.62, h - pad); ctx.closePath(); ctx.fill();
   } else if (d.chute) {
     ctx.fillStyle = "#4A5160"; ctx.fillRect(w * 0.2, h * 0.45, w * 0.6, h * 0.5);
     ctx.fillStyle = "#FF8F3A"; ctx.beginPath(); ctx.arc(w / 2, h * 0.5, w * 0.3, Math.PI, 0); ctx.fill();
@@ -856,9 +1106,9 @@ function partIcon(id, size) {
 }
 
 /* ============================================================
-   조립
+   조립 (끌어다 놓기)
    ============================================================ */
-let sel = null, hover = null;
+let sel = null, hover = null, drag = null;
 const bc = $("buildCanvas"), bx = bc.getContext("2d");
 function area() { return AREA[S.up.area]; }
 function cellPx() {
@@ -866,11 +1116,10 @@ function cellPx() {
   const avail = Math.min(window.innerHeight * 0.7, 900);
   return Math.max(16, Math.min(46, Math.floor(avail / h), Math.floor(((window.innerWidth < 980 ? window.innerWidth - 70 : 560)) / w)));
 }
-function fits(id, x, y, ignore) {
+function fits(id, x, y) {
   const d = PARTS[id], [W, H] = area();
   if (x < 0 || y < 0 || x + d.w > W || y + d.h > H) return false;
   for (const p of S.design.parts) {
-    if (p === ignore) continue;
     const e = PARTS[p.id];
     if (x < p.x + e.w && p.x < x + d.w && y < p.y + e.h && p.y < y + d.h) return false;
   }
@@ -879,17 +1128,87 @@ function fits(id, x, y, ignore) {
 function partAt(cx, cy) {
   return S.design.parts.find((p) => { const d = PARTS[p.id]; return cx >= p.x && cx < p.x + d.w && cy >= p.y && cy < p.y + d.h; });
 }
+/** 화면 좌표 → 조립대 칸 (밖이면 null) */
+function gridCellAt(ev) {
+  const rc = bc.getBoundingClientRect();
+  if (ev.clientX < rc.left || ev.clientX > rc.right || ev.clientY < rc.top || ev.clientY > rc.bottom) return null;
+  const cs = cellPx();
+  const sx = (ev.clientX - rc.left) * bc.width / rc.width, sy = (ev.clientY - rc.top) * bc.height / rc.height;
+  return [Math.floor((sx - 1) / cs), Math.floor((sy - 1) / cs)];
+}
+function startDrag(ev, o) {
+  drag = { ...o, sx: ev.clientX, sy: ev.clientY, moved: false };
+  window.addEventListener("pointermove", dragMove, { passive: false });
+  window.addEventListener("pointerup", dragEnd);
+  window.addEventListener("pointercancel", dragCancel);
+}
+function stopDragListen() {
+  window.removeEventListener("pointermove", dragMove);
+  window.removeEventListener("pointerup", dragEnd);
+  window.removeEventListener("pointercancel", dragCancel);
+}
+function dragMove(ev) {
+  if (!drag) return;
+  const dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
+  if (!drag.moved) {
+    if (Math.hypot(dx, dy) < 6) return;
+    // 휴대폰에서 부품 목록을 옆으로 넘기는 건 끌기가 아니다
+    if (drag.src === "palette" && ev.pointerType === "touch" && window.innerWidth < 980 && Math.abs(dx) > Math.abs(dy)) { stopDragListen(); drag = null; return; }
+    drag.moved = true;
+    if (drag.part) S.design.parts.splice(S.design.parts.indexOf(drag.part), 1);
+    const cs = cellPx(), d = PARTS[drag.id], g = document.createElement("canvas");
+    g.width = d.w * cs; g.height = d.h * cs; g.className = "ghost";
+    drawPart(g.getContext("2d"), drag.id, 0, 0, cs);
+    document.body.appendChild(g);
+    drag.ghost = g;
+    sfx.click();
+  }
+  ev.preventDefault();
+  const cs = cellPx();
+  drag.ghost.style.left = (ev.clientX - (drag.gx + 0.5) * cs) + "px";
+  drag.ghost.style.top = (ev.clientY - (drag.gy + 0.5) * cs) + "px";
+  const cell = gridCellAt(ev);
+  hover = cell ? [cell[0] - drag.gx, cell[1] - drag.gy] : null;
+  drawBuild();
+}
+function dragEnd(ev) {
+  stopDragListen();
+  if (!drag) return;
+  const D = drag;
+  drag = null;
+  if (D.ghost) D.ghost.remove();
+  if (!D.moved) { if (D.onClick) D.onClick(); return; }
+  const cell = gridCellAt(ev);
+  if (cell) {
+    const x = cell[0] - D.gx, y = cell[1] - D.gy;
+    if (fits(D.id, x, y)) { S.design.parts.push({ id: D.id, x, y }); sfx.drop(); }
+    else if (D.part) { S.design.parts.push(D.part); toast("거기엔 놓을 수 없어요"); }
+    else toast("거기엔 놓을 수 없어요");
+  } else if (D.part) { sfx.remove(); toast(`${PARTS[D.id].name}을(를) 뺐어요`); }
+  hover = null;
+  save(); drawBuild();
+}
+function dragCancel() {
+  stopDragListen();
+  if (drag) { if (drag.ghost) drag.ghost.remove(); if (drag.moved && drag.part) S.design.parts.push(drag.part); }
+  drag = null; hover = null; drawBuild();
+}
 function renderPalette() {
   const box = $("palette");
   box.innerHTML = "";
   for (const id of Object.keys(PARTS).filter((k) => S.owned.includes(k))) {
-    const d = PARTS[id], b = document.createElement("button");
-    b.className = "pitem"; b.setAttribute("aria-pressed", sel === id);
+    const d = PARTS[id], b = document.createElement("div");
+    b.className = "pitem"; b.setAttribute("aria-pressed", sel === id); b.setAttribute("role", "button"); b.tabIndex = 0;
     b.appendChild(partIcon(id, 40));
     const t = document.createElement("div");
     t.innerHTML = `<div class="pn">${esc(d.name)}</div><div class="pd">${d.w}×${d.h} · ${specText(id)}</div>`;
     b.appendChild(t);
-    b.onclick = () => { sel = sel === id ? null : id; renderPalette(); drawBuild(); };
+    const toggle = () => { sel = sel === id ? null : id; sfx.click(); renderPalette(); drawBuild(); };
+    b.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      startDrag(ev, { src: "palette", id, part: null, gx: Math.floor((d.w - 1) / 2), gy: Math.floor((d.h - 1) / 2), onClick: toggle });
+    });
+    b.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); } });
     box.appendChild(b);
   }
 }
@@ -897,7 +1216,7 @@ function specText(id) {
   const d = PARTS[id], u = S.up;
   if (d.thr) return `${n0(d.thr * (1 + 0.05 * u.thrust))} kN · Isp ${n0(d.ispA * (1 + 0.04 * u.isp))}/${n0(d.ispV * (1 + 0.04 * u.isp))}s`;
   if (d.fuel) return `연료 ${(d.fuel * (1 + 0.06 * u.fuel)).toFixed(2)} t`;
-  return `${d.m} t`;
+  return `${d.m} t · ${n0(d.maxT)} K`;
 }
 function drawBuild() {
   const [W, H] = area(), cs = cellPx();
@@ -910,9 +1229,10 @@ function drawBuild() {
   bx.fillStyle = "rgba(255,176,32,.07)";
   for (const y of rows) bx.fillRect(1, y * cs + 1, W * cs, cs);
   for (const p of S.design.parts) if (PARTS[p.id]) drawPart(bx, p.id, p.x * cs + 1, p.y * cs + 1, cs);
-  if (hover && sel) {
-    const d = PARTS[sel], ok = fits(sel, hover[0], hover[1]);
-    drawPart(bx, sel, hover[0] * cs + 1, hover[1] * cs + 1, cs, 0.5);
+  const hid = drag && drag.moved ? drag.id : sel;
+  if (hover && hid) {
+    const d = PARTS[hid], ok = fits(hid, hover[0], hover[1]);
+    drawPart(bx, hid, hover[0] * cs + 1, hover[1] * cs + 1, cs, 0.45);
     bx.strokeStyle = ok ? "#3DD6F5" : "#FF4D6A"; bx.lineWidth = 2;
     bx.strokeRect(hover[0] * cs + 2, hover[1] * cs + 2, d.w * cs - 2, d.h * cs - 2);
   }
@@ -928,8 +1248,10 @@ function renderStats() {
   $("launchBtn").disabled = !!r.err;
   let sh = "";
   if (!r.err) {
-    const dv = deltaV(r.stages), tot = dv.reduce((a, x) => a + x.dv, 0);
+    const dv = deltaV(r.stages), tot = dv.reduce((a, x) => a + x.dv, 0), shp = aeroShape(r.stages);
     html += `<div><span>총 Δv (진공)</span><b>${n0(tot)} m/s</b></div><div><span>발사 추력비 (TWR)</span><b style="color:${dv[0].twr > 1 ? "var(--ok)" : "var(--bad)"}">${dv[0].twr.toFixed(2)}</b></div>`;
+    html += `<div><span>공기저항 계수</span><b>${shp.cdNose.toFixed(2)}${shp.nose ? " (노즈콘)" : ""}</b></div>`;
+    if (shp.fins) html += `<div><span>안정 날개</span><b>${shp.fins}개</b></div>`;
     dv.forEach((x, i) => {
       sh += `<div class="stage"><b>${i + 1}단</b> · Δv ${n0(x.dv)} m/s${i === 0 ? ` (지상 ${n0(x.dvA)})` : ""} · TWR ${(i === 0 ? x.twr : x.twrV || 0).toFixed(2)}</div>`;
     });
@@ -938,26 +1260,34 @@ function renderStats() {
   $("stats").innerHTML = html;
   $("stages").innerHTML = sh + `<p class="muted" style="margin:8px 0 0">지구 궤도엔 Δv 약 3,400 m/s, 달까지 약 4,300 m/s가 필요해요.</p>`;
 }
-function buildPos(ev) {
-  const rc = bc.getBoundingClientRect(), cs = cellPx();
-  const sx = (ev.clientX - rc.left) * bc.width / rc.width, sy = (ev.clientY - rc.top) * bc.height / rc.height;
-  return [Math.floor((sx - 1) / cs), Math.floor((sy - 1) / cs)];
-}
 bc.addEventListener("pointermove", (ev) => {
-  const [cx, cy] = buildPos(ev);
-  if (sel) { const d = PARTS[sel]; hover = [cx - Math.floor((d.w - 1) / 2), cy - Math.floor((d.h - 1) / 2)]; }
+  if (drag) return;
+  const cell = gridCellAt(ev);
+  if (sel && cell) { const d = PARTS[sel]; hover = [cell[0] - Math.floor((d.w - 1) / 2), cell[1] - Math.floor((d.h - 1) / 2)]; }
   else hover = null;
   drawBuild();
 });
-bc.addEventListener("pointerleave", () => { hover = null; drawBuild(); });
+bc.addEventListener("pointerleave", () => { if (!drag) { hover = null; drawBuild(); } });
 bc.addEventListener("contextmenu", (ev) => ev.preventDefault());
+function placeSel(cx, cy) {
+  const d = PARTS[sel], x = cx - Math.floor((d.w - 1) / 2), y = cy - Math.floor((d.h - 1) / 2);
+  if (!fits(sel, x, y)) return false;
+  S.design.parts.push({ id: sel, x, y }); sfx.drop(); save(); drawBuild();
+  return true;
+}
+function removePart(p) { S.design.parts.splice(S.design.parts.indexOf(p), 1); sfx.remove(); save(); drawBuild(); }
 bc.addEventListener("pointerdown", (ev) => {
-  const [cx, cy] = buildPos(ev);
-  const at = partAt(cx, cy);
-  const d = sel && PARTS[sel], x = d ? cx - Math.floor((d.w - 1) / 2) : 0, y = d ? cy - Math.floor((d.h - 1) / 2) : 0;
-  if (ev.button !== 2 && d && fits(sel, x, y)) { S.design.parts.push({ id: sel, x, y }); save(); }
-  else if (at) { S.design.parts.splice(S.design.parts.indexOf(at), 1); save(); }
-  drawBuild();
+  ev.preventDefault();
+  const cell = gridCellAt(ev);
+  if (!cell) return;
+  const [cx, cy] = cell, at = partAt(cx, cy);
+  if (ev.button === 2) { if (at) removePart(at); return; }
+  if (at) {
+    startDrag(ev, { src: "grid", id: at.id, part: at, gx: cx - at.x, gy: cy - at.y,
+      onClick: () => { if (!(sel && placeSel(cx, cy))) removePart(at); } });
+    return;
+  }
+  if (sel) placeSel(cx, cy);
 });
 function renderDesigns() {
   const s = $("designSel");
@@ -999,7 +1329,7 @@ function renderShop() {
     b.onclick = () => {
       if (S.sw < cost || (S.up[k] || 0) !== lv) return;
       S.sw -= cost; S.up[k] = lv + 1; save(); refreshMoney(); renderShop(); renderPalette(); drawBuild();
-      toast(`${u.emoji} ${u.name} Lv.${lv + 1}`);
+      toast(`${u.emoji} ${u.name} Lv.${lv + 1}`); sfx.reward();
     };
     c.appendChild(b); ub.appendChild(c);
   }
@@ -1022,7 +1352,7 @@ function renderShop() {
       b.onclick = () => {
         if (S.sw < d.price || S.owned.includes(id)) return;
         S.sw -= d.price; S.owned.push(id); save(); refreshMoney(); renderShop(); renderPalette();
-        toast(`🛒 ${d.name} 구매!`);
+        toast(`🛒 ${d.name} 구매!`); sfx.reward();
       };
       c.appendChild(b);
     }
@@ -1031,14 +1361,14 @@ function renderShop() {
 }
 function renderRecord() {
   $("miles").innerHTML = MILES.map((m) => `<div class="${S.miles[m.id] ? "done" : ""}"><span>${S.miles[m.id] ? "✓" : "○"} ${esc(m.name)}</span><b class="num">${sw(m.reward)}</b></div>`).join("");
-  const rows = [];
   const by = {};
-  for (const s of S.sats) by["🛰️ " + BODIES[s.body].name + " 궤도 위성"] = (by["🛰️ " + BODIES[s.body].name + " 궤도 위성"] || 0) + 1;
-  for (const s of S.rovers) by["🚙 " + BODIES[s.body].name + " 로버"] = (by["🚙 " + BODIES[s.body].name + " 로버"] || 0) + 1;
-  for (const [k, v] of Object.entries(by)) rows.push(`<div><span>${esc(k)}</span><b>${v}개</b></div>`);
-  $("assets").innerHTML = rows.join("") || `<p class="muted">아직 없어요. 통신 위성이나 탐사 로버를 사서 보내 보세요.</p>`;
-  $("incomeText").textContent = `· 분당 ${sw(incomeRate())} (천체마다 위성 ${SAT_MAX}·로버 ${ROVER_MAX}개까지)`;
-  $("incomeText").textContent += ` · 비행 ${S.flights}번 · 최고 고도 ${dist(S.best || 0)}`;
+  const add = (k) => { by[k] = (by[k] || 0) + 1; };
+  for (const s of S.sats) add(`🛰️ ${BODIES[s.body].name} 궤도 통신 위성`);
+  for (const s of S.rovers) add(`🚙 ${BODIES[s.body].name} 탐사 로버`);
+  for (const s of S.crafts || []) add(`🚀 ${BODIES[s.body].name} 궤도에 남은 우주선`);
+  const rows = Object.entries(by).map(([k, v]) => `<div><span>${esc(k)}</span><b>${v}개</b></div>`);
+  $("assets").innerHTML = rows.join("") || `<p class="muted">아직 없어요. 궤도에서 비행을 끝내거나, 통신 위성·탐사 로버를 보내 보세요.</p>`;
+  $("incomeText").textContent = `· 분당 ${sw(incomeRate())} (천체마다 위성 ${SAT_MAX}·로버 ${ROVER_MAX}·우주선 ${CRAFT_MAX}개까지) · 비행 ${S.flights}번 · 최고 고도 ${dist(S.best || 0)}`;
 }
 $("exchangeBtn").onclick = () => toast("💱 SW 환전은 아직 막혀 있어요");
 
@@ -1046,7 +1376,7 @@ $("exchangeBtn").onclick = () => toast("💱 SW 환전은 아직 막혀 있어�
    비행
    ============================================================ */
 const fc = $("flightCanvas"), fx = fc.getContext("2d");
-let F = null, warpI = 0, mapMode = false, mapFocus = "cur", zoom = 1, mapZoom = 1, flightTimeReal = 0;
+let F = null, warpI = 0, mapMode = false, mapFocus = "cur", zoom = 1, mapZoom = 1;
 const WARPS = [1, 2, 4, 10, 50, 100, 1000, 1e4, 1e5, 1e6, 1e7];
 const keys = {};
 const stars = Array.from({ length: 220 }, () => [Math.random(), Math.random(), Math.random() * 1.4 + 0.3]);
@@ -1057,8 +1387,9 @@ function startFlight() {
   if (f.err) { toast(f.err); return; }
   F = f; warpI = 0; mapMode = false; zoom = 1; mapZoom = 1; debris = [];
   F.chute = partCount(F, "chute") * PARTS.u1.chute;
-  F.rewardAlt = 0;
+  F.landBonus = {}; F.orbitMsg = {}; F.zone = null; F.zoneT = 0; F.warnT = 0; F.destruct = 0;
   showTab("flight");
+  setWarp(0);
   updateCtrl();
 }
 function stage() {
@@ -1067,11 +1398,11 @@ function stage() {
     F.ignited = true;
     S.flights++;
     achieve("launch");
-    toast("🔥 점화!");
+    toast("🔥 점화!"); sfx.ignite();
   } else if (F.stages.length > 1) {
     const S0 = F.stages.pop();
     debris.push({ parts: S0.parts, t: 0, x: F.x, y: F.y, vx: F.vx, vy: F.vy, ang: F.ang, body: F.body });
-    toast("💥 단 분리");
+    toast("💥 단 분리"); sfx.stage();
   }
   updateCtrl();
 }
@@ -1101,18 +1432,18 @@ function updateCtrl() {
   $("thr").value = Math.round(F.throttle * 100);
   $("focusBtn").hidden = !mapMode;
   $("mapBtn").classList.toggle("on", mapMode);
+  $("boomBtn").textContent = F.destruct > 0 ? "✋ 자폭 취소" : "💣 자폭";
 }
 function deploySat() {
   if (!F || F.crashed) return;
-  let body = F.body;
+  const body = F.body;
   if (!stableOrbit(F)) { toast("대기·땅에 닿지 않는 안정된 궤도에서만 배치할 수 있어요"); return; }
   removeOne(F, "sat");
   const n = S.sats.filter((s) => s.body === body).length;
   S.sats.push({ body, at: Date.now() });
-  const v = satValue(body) * (n === 0 ? 2 : Math.max(0.2, 1 / (n + 1)));
-  addSW(v, `🛰️ ${BODIES[body].name} 궤도에 위성 배치`);
+  addSW(satValue(body) * (n === 0 ? 2 : Math.max(0.2, 1 / (n + 1))), `🛰️ ${BODIES[body].name} 궤도에 위성 배치`);
   if (n >= SAT_MAX) toast(`${BODIES[body].name} 위성은 ${SAT_MAX}개까지만 수익이 나요`);
-  renderRecord(); updateCtrl();
+  sfx.stage(); renderRecord(); updateCtrl();
 }
 function deployRover() {
   if (!F || F.crashed) return;
@@ -1127,11 +1458,27 @@ function deployRover() {
   renderRecord(); updateCtrl();
 }
 function openChute() {
-  if (!F || !F.chute || F.chuteOpen) return;
+  if (!F || !F.chute || F.chuteOpen || F.crashed) return;
   const B = BODIES[F.body];
   if (!B.atm || Math.hypot(F.x, F.y) - B.R > B.atm.top) { toast("대기가 있어야 펴져요"); return; }
-  if (F.q > 25000) { toast("🪂 너무 빨라서 낙하산이 찢어졌다!"); F.chute = 0; updateCtrl(); return; }
-  F.chuteOpen = true; toast("🪂 낙하산 펼침"); updateCtrl();
+  if (F.q > 25000) { toast("🪂 너무 빨라서 낙하산이 찢어졌다! (공기압 25 kPa 아래에서)"); F.chute = 0; sfx.pop(); updateCtrl(); return; }
+  F.chuteOpen = true; toast("🪂 낙하산 펼침"); sfx.chute(); updateCtrl();
+}
+function toggleDestruct() {
+  if (!F || F.crashed) return;
+  if (F.destruct > 0) { F.destruct = 0; $("destruct").hidden = true; toast("✋ 자폭 취소"); updateCtrl(); return; }
+  F.destruct = 3; F.destructBeep = 4;
+  $("destruct").hidden = false;
+  updateCtrl();
+}
+function explode(why) {
+  if (!F || F.boomFx) return;
+  F.boomFx = { t0: performance.now(), ps: Array.from({ length: 90 }, () => {
+    const a = Math.random() * Math.PI * 2, v = 40 + Math.random() * 260;
+    return { vx: Math.cos(a) * v, vy: Math.sin(a) * v, s: 2 + Math.random() * 6, life: 0.6 + Math.random() * 1.4, c: Math.random() };
+  }) };
+  sfx.boom();
+  if (why) toast("💥 " + why);
 }
 function endFlight() {
   if (!F) return;
@@ -1139,11 +1486,23 @@ function endFlight() {
   const lines = [];
   if (F.ignited && gotAlt > 0) { addSW(gotAlt); lines.push(`최고 고도 ${dist(F.maxAlt)} 보상 +${sw(gotAlt)}`); }
   if (F.orbitPay) lines.push(`지구 궤도 비행 보상 +${sw(F.orbitPay)}`);
+  for (const [b, v] of Object.entries(F.landBonus || {})) if (v > 1) lines.push(`${BODIES[b].name} 착륙 보너스 +${sw(v)}`);
+  if (!F.crashed && stableOrbit(F)) {
+    const B = BODIES[F.body], el = elements(B.GM, F.x, F.y, F.vx, F.vy);
+    S.crafts = S.crafts || [];
+    S.crafts.push({ body: F.body, el: { mu: el.mu, a: el.a, e: el.e, p: el.p, w: el.w, s: el.s, nu: el.nu }, t0: F.t, n: S.flights });
+    while (S.crafts.length > CRAFT_KEEP) S.crafts.shift();
+    const k = S.crafts.filter((c) => c.body === F.body).length;
+    lines.push(`🛰️ 우주선이 ${B.name}의 위성으로 남았어요` + (k <= CRAFT_MAX ? ` (분당 +${n0(B.F)} SW)` : ` (${B.name}엔 ${CRAFT_MAX}대까지만 수익)`));
+  }
   S.best = Math.max(S.best || 0, F.maxAlt);
   S.time = F.t;
   const head = F.crashed ? `💥 ${esc(F.crashed)}` : F.landed && !F.prelaunch ? `🛬 ${BODIES[F.body].name}에 착륙한 채 비행을 끝냈어요` : "🏁 비행 끝";
   F = null;
+  sndUpdate();
+  $("destruct").hidden = true;
   save(true);
+  refreshMoney();
   renderRecord();
   showModal(`<h2>${head}</h2><div class="list">${lines.map((l) => `<div>${esc(l)}</div>`).join("") || "<div>받은 보상 없음</div>"}</div>
     <button class="btn primary" style="width:100%;margin-top:12px" onclick="closeModal();showTab('build')">조립대로</button>`);
@@ -1151,19 +1510,44 @@ function endFlight() {
 function showModal(h) { $("modalBody").innerHTML = h; $("modal").hidden = false; }
 function closeModal() { $("modal").hidden = true; }
 
+/** 지금 구역 [키, 글, 색] */
+function zoneOf(F) {
+  const B = BODIES[F.body], alt = Math.hypot(F.x, F.y) - B.R;
+  if (F.landed) return F.prelaunch ? ["pad", "🏗️ 발사대", "#8A94A6"] : ["land", `🛬 ${B.name} 지표`, "#35D07F"];
+  if (B.atm && alt < B.atm.top) return alt < B.atm.top * 0.3 ? ["low", `🌫️ 하층 대기`, "#7FB2F0"] : ["high", "☁️ 상층 대기", "#B9D4F7"];
+  const el = elements(B.GM, F.x, F.y, F.vx, F.vy);
+  if (!isFinite(el.ra) || el.ra > B.soi) return ["esc", "🚀 탈출 궤도", "#FF9F5A"];
+  if (stableOrbit(F)) return ["orbit", `🛰️ ${B.name} 궤도`, "#3DD6F5"];
+  if (!B.atm && alt < 10000) return ["lowalt", "⛰️ 저고도", "#D9B98A"];
+  return ["space", "🌌 우주 (준궤도)", "#B9A2FF"];
+}
+const ZONE_MSG = { high: "☁️ 상층 대기에 들어섰다", space: "🌌 우주에 들어섰다!", esc: "🚀 탈출 궤도 — 이대로면 중력권을 벗어나요", lowalt: "⛰️ 지표에 가까워졌다" };
 function checkFlightEvents(evs) {
   const B = BODIES[F.body], r = Math.hypot(F.x, F.y), alt = r - B.R;
   for (const e of evs) {
     if (e === "enter" || e === "exit") {
-      toast(`🌐 ${B.name} 중력권`);
+      toast(`🌐 ${B.name} 중력권`); sfx.zone();
       if (F.body === "sun") achieve("soi_sun"); else if (F.body !== "earth") achieve("soi_" + F.body);
     }
+    if (e.startsWith("burn:")) { toast(`🔥 ${e.slice(5)}이(가) 열을 못 견디고 타서 떨어져 나갔다!`); sfx.pop(); updateCtrl(); }
     if (e === "land" && !F.prelaunch) {
-      if (F.body === "earth") { if (F.wasSpace) { achieve("return"); toast("🛬 지구 귀환!"); } else toast("🛬 착륙"); }
-      else if (B.solid) { achieve("land_" + F.body); toast(`🛬 ${B.name} 착륙!`); }
+      sfx.land();
+      const T = F.touch || { speed: 0, tilt: 0 };
+      let base = 0;
+      if (F.body === "earth") base = F.wasSpace ? 800 : 0;
+      else if (B.solid) base = 3000 * B.F;
+      if (base && !F.landBonus[F.body]) {
+        const [gname, gk] = T.speed <= 1 ? ["완벽한 착륙", 1] : T.speed <= 3 ? ["훌륭한 착륙", 0.6] : ["안전 착륙", 0.3];
+        const upright = T.tilt < 5 / DEG ? 1.2 : 1;
+        const v = Math.round(base * gk * upright);
+        F.landBonus[F.body] = v;
+        addSW(v, `🛬 ${gname}! ${T.speed.toFixed(1)} m/s${upright > 1 ? " · 똑바로" : ""}`);
+      } else toast(`🛬 착륙 (${T.speed.toFixed(1)} m/s)`);
+      if (F.body === "earth") { if (F.wasSpace) achieve("return"); }
+      else if (B.solid) achieve("land_" + F.body);
       updateCtrl();
     }
-    if (e === "rails-off") { setWarp(Math.min(warpI, WARPS.indexOf(PHYS_MAX_WARP))); }
+    if (e === "rails-off") setWarp(Math.min(warpI, WARPS.indexOf(PHYS_MAX_WARP)));
   }
   if (F.body === "earth" && !F.landed) {
     F.maxAlt = Math.max(F.maxAlt, alt);
@@ -1174,11 +1558,22 @@ function checkFlightEvents(evs) {
   } else if (F.body !== "earth") { F.wasSpace = true; F.maxAlt = Math.max(F.maxAlt, 100000); }
   if (stableOrbit(F)) {
     achieve("orbit_" + F.body);
+    if (!F.orbitMsg[F.body]) { F.orbitMsg[F.body] = 1; toast(`🛰️ 우주선이 ${B.name}의 인공위성이 되었다!`); sfx.zone(); }
     if (F.body === "earth" && !F.orbitPay) { F.orbitPay = 1000; addSW(1000, "🌍 지구 궤도 비행"); }
   }
+  // 구역 바뀜 알림 (1초 넘게 머물 때만)
+  const z = zoneOf(F)[0];
+  if (z !== F.zone) {
+    if (F.zoneNext !== z) { F.zoneNext = z; F.zoneT = performance.now(); }
+    else if (performance.now() - F.zoneT > 1000) {
+      const before = F.zone;
+      F.zone = z;
+      if (before && ZONE_MSG[z] && !(before === "orbit" && z === "space")) { toast(ZONE_MSG[z]); sfx.zone(); }
+    }
+  } else F.zoneNext = null;
   if (F.crashed) {
-    toast("💥 " + F.crashed);
-    setTimeout(() => { if (F && F.crashed) endFlight(); }, 1800);
+    explode(F.crashed);
+    setTimeout(() => { if (F && F.crashed) endFlight(); }, 2200);
   }
 }
 
@@ -1194,12 +1589,21 @@ function rocketBox(stages) {
   for (const S0 of stages) for (const p of S0.parts) { const d = PARTS[p.id]; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x + d.w); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y + d.h); }
   return { x0, x1, y0, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
 }
+/** 로켓을 바닥 기준점(sx,sy)에 rot 만큼 돌려 그린다 */
 function drawRocketAt(ctx, stages, sx, sy, rot, cs, flame, box) {
   box = box || rocketBox(stages);
   ctx.save();
   ctx.translate(sx, sy); ctx.rotate(rot);
-  ctx.translate(0, -(box.y1 - box.cy) * cs);        // 기준점 = 로켓 바닥
-  for (const S0 of stages) for (const p of S0.parts) drawPart(ctx, p.id, (p.x - box.cx) * cs, (p.y - box.cy) * cs, cs);
+  ctx.translate(0, -(box.y1 - box.cy) * cs);
+  for (const S0 of stages) for (const p of S0.parts) {
+    const px = (p.x - box.cx) * cs, py = (p.y - box.cy) * cs, d = PARTS[p.id];
+    drawPart(ctx, p.id, px, py, cs);
+    if (p.T > 650) {                         // 달아오른 부품
+      const k = Math.min(1, (p.T - 650) / Math.max(100, d.maxT - 650));
+      ctx.fillStyle = `rgba(255,${Math.round(150 - 110 * k)},40,${0.15 + 0.55 * k})`;
+      ctx.fillRect(px, py, d.w * cs, d.h * cs);
+    }
+  }
   if (flame && flame.thr > 0) {
     const S0 = stages[stages.length - 1];
     for (const e of S0.engines) {
@@ -1213,10 +1617,10 @@ function drawRocketAt(ctx, stages, sx, sy, rot, cs, flame, box) {
     }
   }
   if (flame && flame.chute) {
-    const top = (box.y0 - box.cy) * cs;
+    const top = (box.y0 - box.cy) * cs, k = flame.chuteK;
     ctx.strokeStyle = "#ddd"; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(-cs * 2, top - cs * 3); ctx.moveTo(0, top); ctx.lineTo(cs * 2, top - cs * 3); ctx.stroke();
-    ctx.fillStyle = "#FF8F3A"; ctx.beginPath(); ctx.ellipse(0, top - cs * 3, cs * 2.4, cs * 1.2, 0, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(-cs * 2 * k, top - cs * 3); ctx.moveTo(0, top); ctx.lineTo(cs * 2 * k, top - cs * 3); ctx.stroke();
+    ctx.fillStyle = "#FF8F3A"; ctx.beginPath(); ctx.ellipse(0, top - cs * 3, cs * 2.4 * k + 1, cs * 1.2 * k + 1, 0, Math.PI, 0); ctx.fill();
   }
   ctx.restore();
 }
@@ -1227,8 +1631,11 @@ function lerpColor(a, b, t) {
 }
 function drawClose(W, H) {
   const B = BODIES[F.body], r = Math.hypot(F.x, F.y), alt = r - B.R, up = Math.atan2(F.y, F.x);
-  const box = rocketBox(F.stages), hM = (box.y1 - box.y0) * CELL;
-  const cs = Math.max(4, Math.min(40, (H * 0.28) / (box.y1 - box.y0))) * zoom, ppm = cs / CELL;
+  const box = rocketBox(F.stages);
+  const cs = Math.max(4, Math.min(40, (H * 0.28) / Math.max(1, box.y1 - box.y0))) * zoom, ppm = cs / CELL;
+  // 흔들림 (공기압·추력이 클 때)
+  const shake = F.crashed ? 0 : Math.min(4, (F.q || 0) / 8000 + (F.heatFlux || 0) / 6e5 + (F.thrustNow > 0 && alt < 2000 ? 1.5 : 0));
+  const ox = (Math.random() - 0.5) * shake, oy = (Math.random() - 0.5) * shake;
   // 하늘
   const t = B.atm ? Math.min(1, Math.max(0, alt / B.atm.top)) : 1;
   fx.fillStyle = B.atm ? lerpColor(B.atm.sky, "#000004", Math.pow(t, 0.6)) : "#000004";
@@ -1238,10 +1645,10 @@ function drawClose(W, H) {
     for (const [sx, sy, s] of stars) { fx.globalAlpha = Math.min(1, (t - 0.4) * 2) * 0.8; fx.fillRect(sx * W, sy * H, s, s); }
     fx.globalAlpha = 1;
   }
-  const cr = Math.PI / 2 - up;
+  const cr = Math.PI / 2 - up, AX = W / 2 + ox, AY = H * 0.55 + oy;
   const toS = (X, Y) => {
     const dx = X - F.x, dy = Y - F.y, c = Math.cos(cr), s = Math.sin(cr);
-    return [W / 2 + (dx * c - dy * s) * ppm, H * 0.55 - (dx * s + dy * c) * ppm];
+    return [AX + (dx * c - dy * s) * ppm, AY - (dx * s + dy * c) * ppm];
   };
   // 땅
   const Rp = B.R * ppm;
@@ -1258,7 +1665,6 @@ function drawClose(W, H) {
       i ? fx.lineTo(sx, sy) : fx.moveTo(sx, sy);
     }
     fx.lineTo(W + 5000, H + 5000); fx.lineTo(-5000, H + 5000); fx.closePath(); fx.fill();
-    // 발사대
     if (F.body === "earth" && alt < 3000) {
       const [px, py] = toS(0, B.R);
       fx.fillStyle = "#555"; fx.fillRect(px - 4 * cs, py - 2, 8 * cs, 4);
@@ -1272,21 +1678,55 @@ function drawClose(W, H) {
     if (sx < -500 || sx > W + 500 || sy < -500 || sy > H + 500) continue;
     drawRocketAt(fx, [{ parts: d.parts, engines: [] }], sx, sy, up - d.ang, cs, null);
   }
-  // 로켓
-  const S0 = F.stages[F.stages.length - 1], burn = F.thrustNow > 0;
-  drawRocketAt(fx, F.stages, W / 2, H * 0.55, up - F.ang, cs,
-    burn || F.chuteOpen ? { thr: burn ? F.throttle : 0, p: Math.min(1, atmRho(B, alt) / 1.225), chute: F.chuteOpen, none: !burn } : null, box);
-  if (!burn && F.chuteOpen) { /* 낙하산만 */ }
-  // 속도 방향 표시
-  const sp = Math.hypot(F.vx, F.vy);
-  if (sp > 2 && !F.landed) {
-    const va = Math.atan2(F.vy, F.vx) + cr;
+  const rot = up - F.ang, L = (box.y1 - box.cy) * cs;
+  const RCX = AX + L * Math.sin(rot), RCY = AY - L * Math.cos(rot);          // 로켓 가운데 (화면)
+  const sp = Math.hypot(F.vx, F.vy), va = Math.atan2(F.vy, F.vx) + cr;          // 진행방향 (화면 각)
+  if (!F.crashed && F.stages.length) {
+    // 재진입 플라스마 (열유속이 클수록 밝고 크게)
+    const hf = F.heatFlux || 0;
+    if (hf > 3e4 && sp > 50) {
+      const k = Math.min(1, hf / 1.5e6), half = (box.y1 - box.y0) * cs / 2;
+      const fxp = RCX + Math.cos(va) * half, fyp = RCY - Math.sin(va) * half;
+      fx.save(); fx.globalCompositeOperation = "lighter";
+      const rad = cs * (box.x1 - box.x0) * (0.9 + 1.8 * k);
+      const g = fx.createRadialGradient(fxp, fyp, 0, fxp, fyp, rad);
+      g.addColorStop(0, `rgba(255,240,200,${0.55 * k + 0.1})`); g.addColorStop(0.4, `rgba(255,140,50,${0.45 * k})`); g.addColorStop(1, "rgba(255,60,20,0)");
+      fx.fillStyle = g; fx.beginPath(); fx.arc(fxp, fyp, rad, 0, 7); fx.fill();
+      fx.strokeStyle = `rgba(255,160,80,${0.35 * k})`; fx.lineWidth = 2;
+      for (let i = 0; i < 10; i++) {                                          // 뒤로 흐르는 불꽃 꼬리
+        const off = (Math.random() - 0.5) * cs * (box.x1 - box.x0) * 1.6, ln = half * (2 + 3 * k) * (0.6 + Math.random());
+        const px = Math.cos(va + Math.PI / 2) * off, py = -Math.sin(va + Math.PI / 2) * off;
+        fx.beginPath(); fx.moveTo(fxp + px, fyp + py); fx.lineTo(fxp + px - Math.cos(va) * ln, fyp + py + Math.sin(va) * ln); fx.stroke();
+      }
+      fx.restore();
+    }
+    const burn = F.thrustNow > 0;
+    drawRocketAt(fx, F.stages, AX, AY, rot, cs,
+      burn || F.chuteOpen ? { thr: burn ? F.throttle : 0, p: Math.min(1, atmRho(B, alt) / 1.225), chute: F.chuteOpen, chuteK: Math.min(1, (F.chuteT || 0) / 3) } : null, box);
+  }
+  // 폭발
+  if (F.boomFx) {
+    const el = (performance.now() - F.boomFx.t0) / 1000;
+    fx.save(); fx.globalCompositeOperation = "lighter";
+    const fl = Math.max(0, 1 - el * 1.5);
+    if (fl > 0) { const g = fx.createRadialGradient(RCX, RCY, 0, RCX, RCY, 160); g.addColorStop(0, `rgba(255,240,200,${fl})`); g.addColorStop(1, "rgba(255,80,0,0)"); fx.fillStyle = g; fx.beginPath(); fx.arc(RCX, RCY, 160, 0, 7); fx.fill(); }
+    fx.globalCompositeOperation = "source-over";             // 불꽃·연기는 밝은 하늘에서도 보이게 보통 합성
+    for (const p of F.boomFx.ps) {
+      const a = 1 - el / p.life;
+      if (a <= 0) continue;
+      const hot = Math.max(0, 1 - el / (p.life * 0.5));
+      fx.fillStyle = p.c > 0.45 ? `rgba(255,${Math.round(60 + 150 * hot * p.c)},${Math.round(20 + 40 * hot)},${a})` : `rgba(${50 + Math.round(40 * p.c)},${45 + Math.round(40 * p.c)},${45 + Math.round(40 * p.c)},${a * 0.85})`;
+      fx.beginPath(); fx.arc(RCX + p.vx * el, RCY + p.vy * el + 30 * el * el, p.s * (1 + el), 0, 7); fx.fill();
+    }
+    fx.restore();
+  }
+  // 진행방향 표시
+  if (sp > 2 && !F.landed && !F.crashed) {
     fx.strokeStyle = "#5BE37D"; fx.lineWidth = 2;
     const rr = Math.min(W, H) * 0.3;
-    fx.beginPath(); fx.arc(W / 2 + Math.cos(va) * rr, H * 0.55 - Math.sin(va) * rr, 6, 0, 7); fx.stroke();
-    fx.beginPath(); fx.moveTo(W / 2 + Math.cos(va) * (rr - 12), H * 0.55 - Math.sin(va) * (rr - 12)); fx.lineTo(W / 2 + Math.cos(va) * (rr - 6), H * 0.55 - Math.sin(va) * (rr - 6)); fx.stroke();
+    fx.beginPath(); fx.arc(AX + Math.cos(va) * rr, AY - Math.sin(va) * rr, 6, 0, 7); fx.stroke();
+    fx.beginPath(); fx.moveTo(AX + Math.cos(va) * (rr - 12), AY - Math.sin(va) * (rr - 12)); fx.lineTo(AX + Math.cos(va) * (rr - 6), AY - Math.sin(va) * (rr - 6)); fx.stroke();
   }
-  void hM; void S0;
 }
 function conicPts(el, soi) {
   const pts = [];
@@ -1326,7 +1766,6 @@ function drawMap(W, H) {
     if (stroke) { fx.setLineDash(dash || []); fx.strokeStyle = stroke; fx.stroke(); fx.setLineDash([]); }
   };
   const label = (X, Y, txt, col) => { const [sx, sy] = toS(X, Y); fx.fillStyle = col || "#A8B2C1"; fx.font = "12px sans-serif"; fx.fillText(txt, sx + 8, sy - 8); };
-  // 보여 줄 천체: 초점 천체와 그 자식, 그 손자 (태양이면 행성 + 달)
   const show = [focus, ...focus.children];
   for (const c of focus.children) show.push(...c.children);
   fx.lineWidth = 1;
@@ -1337,11 +1776,19 @@ function drawMap(W, H) {
     if (b.atm) circle(p[0], p[1], b.R + b.atm.top, "rgba(120,170,255,.12)");
     circle(p[0], p[1], b.R, b.color);
     if (b.ring) { const [sx, sy] = toS(p[0], p[1]); fx.strokeStyle = "rgba(229,207,143,.7)"; fx.beginPath(); fx.ellipse(sx, sy, Math.max(6, b.R * 2.2 * ppm), Math.max(2, b.R * 0.6 * ppm), 0.3, 0, 7); fx.stroke(); }
-    // 부모와 화면에서 너무 붙은 위성(지구-달 등)은 이름을 안 쓴다
     const pp = b.parent && b !== focus ? absPos(BODIES[b.parent], t) : null;
     if (!pp || b.parent === focus.id || Math.hypot(p[0] - pp[0], p[1] - pp[1]) * ppm > 24) label(p[0], p[1], b.name);
   }
   if (focus !== cur && !show.includes(cur)) { circle(rpos[0], rpos[1], cur.R, cur.color); label(rpos[0], rpos[1], cur.name); }
+  // 궤도에 남은 우주선들
+  for (const c of S.crafts || []) {
+    const b = BODIES[c.body];
+    if (!show.includes(b) && b !== cur) continue;
+    const st = propagate(c.el, t - c.t0);
+    if (!st) continue;
+    const bp = absPos(b, t), [sx, sy] = toS(bp[0] + st[0], bp[1] + st[1]);
+    fx.fillStyle = "#C8CDD6"; fx.fillRect(sx - 2, sy - 2, 4, 4);
+  }
   // 로켓 궤도
   if (!F.landed && el.p > 1) {
     const pts = conicPts(el, cur.soi === Infinity ? 1e13 : cur.soi);
@@ -1365,42 +1812,133 @@ function drawMap(W, H) {
   fx.fillStyle = "#FF5A36"; fx.beginPath(); fx.moveTo(rx + 7 * Math.cos(F.ang), ry - 7 * Math.sin(F.ang));
   fx.lineTo(rx + 5 * Math.cos(F.ang + 2.5), ry - 5 * Math.sin(F.ang + 2.5)); fx.lineTo(rx + 5 * Math.cos(F.ang - 2.5), ry - 5 * Math.sin(F.ang - 2.5)); fx.closePath(); fx.fill();
 }
+
+/* ---------- 계기판 ---------- */
+const attCv = $("attCv"), ag = attCv.getContext("2d");
+function drawAttitude() {
+  const W = attCv.width, R = W / 2 - 6, up = Math.atan2(F.y, F.x), rel = wrapPi(F.ang - up);
+  ag.clearRect(0, 0, W, W);
+  ag.save(); ag.translate(W / 2, W / 2);
+  ag.beginPath(); ag.arc(0, 0, R, 0, 7); ag.clip();
+  ag.fillStyle = "#24589A"; ag.fillRect(-R, -R, 2 * R, R);
+  ag.fillStyle = "#6B4A2B"; ag.fillRect(-R, 0, 2 * R, R);
+  ag.strokeStyle = "rgba(255,255,255,.85)"; ag.lineWidth = 2;
+  ag.beginPath(); ag.moveTo(-R, 0); ag.lineTo(R, 0); ag.stroke();
+  ag.strokeStyle = "rgba(255,255,255,.4)"; ag.lineWidth = 1.5;
+  for (let a = 0; a < 360; a += 15) {                    // 15°마다 눈금
+    const r1 = a % 45 === 0 ? R * 0.78 : R * 0.86, ca = Math.cos(a / DEG), sa = Math.sin(a / DEG);
+    ag.beginPath(); ag.moveTo(ca * r1, sa * r1); ag.lineTo(ca * R, sa * R); ag.stroke();
+  }
+  const sp = Math.hypot(F.vx, F.vy);
+  if (sp > 1 && !F.landed) {
+    const pv = wrapPi(Math.atan2(F.vy, F.vx) - up), a = -Math.PI / 2 - pv;
+    ag.strokeStyle = "#5BE37D"; ag.lineWidth = 3;
+    ag.beginPath(); ag.arc(Math.cos(a) * R * 0.62, Math.sin(a) * R * 0.62, 9, 0, 7); ag.stroke();
+    const b = a + Math.PI;
+    ag.beginPath(); ag.moveTo(Math.cos(b) * R * 0.62 - 7, Math.sin(b) * R * 0.62 - 7); ag.lineTo(Math.cos(b) * R * 0.62 + 7, Math.sin(b) * R * 0.62 + 7);
+    ag.moveTo(Math.cos(b) * R * 0.62 + 7, Math.sin(b) * R * 0.62 - 7); ag.lineTo(Math.cos(b) * R * 0.62 - 7, Math.sin(b) * R * 0.62 + 7); ag.stroke();
+  }
+  ag.rotate(-rel);                                       // 로켓 방향 화살표 (위 = 수직)
+  ag.fillStyle = "#fff"; ag.strokeStyle = "#000"; ag.lineWidth = 1.5;
+  ag.beginPath(); ag.moveTo(0, -R * 0.82); ag.lineTo(12, -R * 0.45); ag.lineTo(4, -R * 0.5); ag.lineTo(4, R * 0.3); ag.lineTo(-4, R * 0.3); ag.lineTo(-4, -R * 0.5); ag.lineTo(-12, -R * 0.45); ag.closePath();
+  ag.fill(); ag.stroke();
+  ag.restore();
+  ag.strokeStyle = "#8A94A6"; ag.lineWidth = 3; ag.beginPath(); ag.arc(W / 2, W / 2, R, 0, 7); ag.stroke();
+  const tilt = Math.abs(rel) * DEG, pitch = 90 - tilt;
+  $("hAng").textContent = `${pitch.toFixed(0)}°`;
+  $("hAng2").textContent = tilt < 0.5 ? "수직" : `수직에서 ${rel < 0 ? "오른쪽" : "왼쪽"} ${tilt.toFixed(0)}°`;
+}
+const altCv = $("altCv"), lg = altCv.getContext("2d");
+function drawAltStrip() {
+  const W = altCv.width, H = altCv.height, B = BODIES[F.body], alt = Math.max(0, Math.hypot(F.x, F.y) - B.R);
+  const top = B.atm ? B.atm.top : 0, pad = 24, x0 = 40, bw = 26;
+  const maxA = Math.max(top * 3, 150000, alt * 1.3);
+  const f = (a) => Math.log10(1 + a / 500), y = (a) => H - pad - (H - 2 * pad) * f(a) / f(maxA);
+  lg.clearRect(0, 0, W, H);
+  lg.fillStyle = "rgba(8,11,18,.75)"; lg.beginPath(); lg.roundRect ? lg.roundRect(0, 0, W, H, 16) : lg.rect(0, 0, W, H); lg.fill();
+  lg.fillStyle = "#3A2B20"; lg.fillRect(x0, y(0), bw, H - pad - y(0) + 6);
+  if (top) {
+    lg.fillStyle = "#3F7CC4"; lg.fillRect(x0, y(top * 0.3), bw, y(0) - y(top * 0.3));
+    lg.fillStyle = "#7FA9DD"; lg.fillRect(x0, y(top), bw, y(top * 0.3) - y(top));
+  }
+  lg.fillStyle = "#1B1535"; lg.fillRect(x0, pad, bw, y(top) - pad);
+  lg.font = "bold 18px sans-serif"; lg.fillStyle = "#A8B2C1"; lg.textAlign = "right";
+  if (top) {
+    lg.strokeStyle = "#FFB020"; lg.lineWidth = 2; lg.beginPath(); lg.moveTo(x0 - 6, y(top)); lg.lineTo(x0 + bw + 6, y(top)); lg.stroke();
+    lg.save(); lg.translate(22, (y(top) + y(0)) / 2); lg.rotate(-Math.PI / 2); lg.textAlign = "center"; lg.fillText("대기권", 0, 0); lg.restore();
+  }
+  lg.save(); lg.translate(22, (pad + y(top)) / 2); lg.rotate(-Math.PI / 2); lg.textAlign = "center"; lg.fillText("우주", 0, 0); lg.restore();
+  const ya = y(alt);
+  lg.fillStyle = "#FF5A36"; lg.beginPath(); lg.moveTo(x0 + bw + 4, ya); lg.lineTo(x0 + bw + 22, ya - 10); lg.lineTo(x0 + bw + 22, ya + 10); lg.closePath(); lg.fill();
+  lg.fillStyle = "#fff"; lg.fillRect(x0, ya - 2, bw, 4);
+}
+function setBar(id, frac, text, color, alarm) {
+  const e = $(id);
+  e.style.width = Math.max(0, Math.min(100, frac * 100)) + "%";
+  if (color) e.style.background = color;
+  e.parentElement.nextElementSibling.textContent = text;
+  e.parentElement.parentElement.classList.toggle("alarm", !!alarm);
+}
 function drawHUD() {
   const B = BODIES[F.body], r = Math.hypot(F.x, F.y), alt = r - B.R, sp = Math.hypot(F.vx, F.vy);
   const vr = (F.x * F.vx + F.y * F.vy) / r;
   const el = elements(B.GM, F.x, F.y, F.vx, F.vy);
-  const S0 = F.stages[F.stages.length - 1], m = flightMass(F);
-  const [Fv] = S0.engines.length ? engineOut(S0.engines, atmRho(B, alt) / 1.225, 1) : [0];
+  const S0 = F.stages[F.stages.length - 1] || { fuel: 0, fuelMax: 0, engines: [] }, m = flightMass(F);
+  const rho = atmRho(B, alt);
+  const [Fv] = S0.engines.length ? engineOut(S0.engines, rho / 1.225, 1) : [0];
   const g = B.GM / r / r;
   const dvLeft = deltaV(F.stages).reduce((a, x) => a + x.dv, 0);
+  const [, ztxt, zcol] = zoneOf(F);
+  $("hZone").textContent = ztxt; $("hZone").style.background = zcol;
+  $("hAlt").textContent = dist(alt);
+  $("hSpd").textContent = `${sp < 1000 ? sp.toFixed(1) : n0(sp)} m/s`;
+  $("hVs").textContent = `${vr >= 0 ? "▲" : "▼"} ${Math.abs(vr) < 1000 ? Math.abs(vr).toFixed(1) : n0(Math.abs(vr))}`;
+  $("hVs").style.color = vr >= 0 ? "var(--ok)" : "var(--gold)";
   const esc_ = !isFinite(el.ra) || el.ra > B.soi;
-  $("hud").innerHTML =
-    `<div>🌐 <b>${B.name}</b> · ${F.landed ? (F.prelaunch ? "발사대" : "착륙") : stableOrbit(F) ? "궤도" : esc_ ? "탈출 궤도" : alt < (B.atm ? B.atm.top : 0) ? "대기권" : "비행"}</div>` +
-    `<div>고도 <b>${dist(alt)}</b></div>` +
-    `<div>속도 <b>${sp.toFixed(1)} m/s</b> · 수직 ${vr.toFixed(1)}</div>` +
-    (F.landed ? "" : `<div>Ap <b>${esc_ ? "탈출" : dist(el.ra - B.R)}</b> · Pe <b>${dist(el.rp - B.R)}</b></div>`) +
-    (F.landed || esc_ || el.rp <= B.R ? "" : `<div>궤도 주기 ${dur(el.period)}</div>`) +
-    `<div>무게 ${(m / 1000).toFixed(2)} t · TWR ${(Fv / (m * g)).toFixed(2)}</div>` +
-    `<div>남은 Δv ${n0(dvLeft)} m/s · ${F.stages.length}단</div>` +
-    `<div>연료 ${(S0.fuel / 1000).toFixed(2)} / ${(S0.fuelMax / 1000).toFixed(2)} t</div><div class="fuelbar"><i style="width:${S0.fuelMax ? S0.fuel / S0.fuelMax * 100 : 0}%"></i></div>` +
-    (B.atm && alt < B.atm.top ? `<div>동압 ${(F.q / 1000 || 0).toFixed(1)} kPa</div>` : "") +
-    `<div class="muted">시간 ${dur(F.t)}</div>`;
+  $("hOrbitRow").hidden = F.landed;
+  $("hAp").textContent = esc_ ? "탈출" : dist(el.ra - B.R);
+  $("hPe").textContent = dist(el.rp - B.R);
+  $("hPe").style.color = el.rp - B.R < (B.atm ? B.atm.top : 0) ? "var(--gold)" : "var(--cyan)";
+  $("hInfo").innerHTML = `🌐 ${B.name}` + (F.landed || esc_ || el.rp <= B.R ? "" : ` · 궤도 주기 ${dur(el.period)}`) + ` · ⏱️ ${dur(F.t)}`;
+  // 막대
+  setBar("bFuel", S0.fuelMax ? S0.fuel / S0.fuelMax : 0, `${(S0.fuel / 1000).toFixed(2)} t`, null, S0.fuelMax && S0.fuel / S0.fuelMax < 0.1 && F.ignited);
+  setBar("bThr", F.throttle, `${Math.round(F.throttle * 100)}%`);
+  let hotT = 0, hotName = "";
+  for (const St of F.stages) for (const p of St.parts) if ((p.T || 0) / PARTS[p.id].maxT > hotT) { hotT = p.T / PARTS[p.id].maxT; hotName = Math.round(p.T) + " K"; }
+  setBar("bHeat", hotT, hotName, hotT > 0.8 ? "var(--bad)" : hotT > 0.55 ? "var(--gold)" : "#7A8597", hotT > 0.8);
+  const q = F.q || 0;
+  setBar("bQ", Math.min(1, (F.stress || 0) / STRESS_MAX + q / 60000 * 0.3), `${(q / 1000).toFixed(1)} kPa`, (F.stress || 0) > STRESS_MAX * 0.6 ? "var(--bad)" : "var(--cyan)", (F.stress || 0) > STRESS_MAX * 0.6);
+  const chips = [`TWR <b>${(Fv / (m * g)).toFixed(2)}</b>`, `Δv <b>${n0(dvLeft)}</b>`, `${F.stages.length}단`];
+  if (rho > 0) chips.push(`마하 <b>${(F.mach || 0).toFixed(2)}</b>`, `받음각 <b>${Math.abs((F.aoa || 0) * DEG).toFixed(0)}°</b>`);
+  if (F.gNow) chips.push(`<b>${F.gNow.toFixed(1)}</b> G`);
+  if ((F.heatFlux || 0) > 1e4) chips.push(`열유속 <b>${n0(F.heatFlux / 1000)}</b> kW/m²`);
+  $("chips").innerHTML = chips.map((c) => `<span>${c}</span>`).join("");
+  $("gauges").style.bottom = ($("ctrl").offsetHeight + 6) + "px";
+  drawAttitude();
+  drawAltStrip();
+  if (hotT > 0.8 && performance.now() - F.warnT > 700) { F.warnT = performance.now(); sfx.warn(); }
 }
 let lastT = performance.now(), evAcc = 0;
 function loop(now) {
   const real = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   if (F && !$("tab-flight").hidden) {
-    // 입력
     F.turnIn = (keys.a || keys.arrowleft || hold.left ? 1 : 0) - (keys.d || keys.arrowright || hold.right ? 1 : 0);
     if (keys.shift) F.throttle = Math.min(1, F.throttle + real * 0.8);
     if (keys.control) F.throttle = Math.max(0, F.throttle - real * 0.8);
     if (F.turnIn || keys.shift || keys.control) updateCtrl();
+    // 자폭 카운트다운
+    if (F.destruct > 0 && !F.crashed) {
+      F.destruct -= real;
+      const sec = Math.ceil(F.destruct);
+      $("dCount").textContent = Math.max(0, sec);
+      if (sec < F.destructBeep) { F.destructBeep = sec; if (sec > 0) sfx.beep(); }
+      if (F.destruct <= 0) { $("destruct").hidden = true; F.crashed = "💣 자폭 프로토콜 실행 — 기체를 스스로 파괴했다"; checkFlightEvents([]); }
+    }
     let warp = WARPS[warpI];
     if (warp > PHYS_MAX_WARP && !canRails(F)) { setWarp(WARPS.indexOf(F.ignited && F.throttle > 0 ? 1 : PHYS_MAX_WARP)); warp = WARPS[warpI]; }
     if (!F.crashed) {
       const evs = advance(F, real * warp, warp);
-      // 떨어져 나간 단은 몇 초만 보여 준다 (중력 + 공기저항 대충)
       for (const d of debris) {
         const Bd = BODIES[d.body], rr = Math.hypot(d.x, d.y);
         d.vx -= Bd.GM * d.x / rr ** 3 * real * warp; d.vy -= Bd.GM * d.y / rr ** 3 * real * warp;
@@ -1415,9 +1953,10 @@ function loop(now) {
     if (F) {
       const [W, H] = resizeFlight();
       mapMode ? drawMap(W, H) : drawClose(W, H);
-      drawHUD();
+      if (F.stages.length) drawHUD();
     }
   }
+  sndUpdate();
   requestAnimationFrame(loop);
 }
 const hold = { left: false, right: false };
@@ -1432,7 +1971,9 @@ $("stageBtn").onclick = stage;
 $("chuteBtn").onclick = openChute;
 $("satBtn").onclick = deploySat;
 $("roverBtn").onclick = deployRover;
-$("endBtn").onclick = () => { if (F && (F.crashed || confirm("비행을 끝낼까요? (로켓은 사라져요)"))) endFlight(); };
+$("boomBtn").onclick = toggleDestruct;
+$("dCancel").onclick = toggleDestruct;
+$("endBtn").onclick = () => { if (F && (F.crashed || confirm("비행을 끝낼까요?" + (stableOrbit(F) ? " (우주선은 궤도에 위성으로 남아요)" : " (로켓은 사라져요)")))) endFlight(); };
 $("warpUp").onclick = () => setWarp(warpI + 1);
 $("warpDown").onclick = () => setWarp(warpI - 1);
 $("mapBtn").onclick = () => { mapMode = !mapMode; updateCtrl(); };
@@ -1448,15 +1989,16 @@ fc.addEventListener("wheel", (e) => {
   const k = e.deltaY < 0 ? 1.15 : 1 / 1.15;
   if (mapMode) mapZoom *= k; else zoom = Math.min(8, Math.max(0.02, zoom * k));
 }, { passive: false });
-document.querySelectorAll("[data-sas]").forEach((b) => b.onclick = () => { if (F) { F.sas = b.dataset.sas; F.sasAng = F.ang; updateCtrl(); } });
+document.querySelectorAll("[data-sas]").forEach((b) => b.onclick = () => { if (F) { F.sas = b.dataset.sas; F.sasAng = F.ang; sfx.click(); updateCtrl(); } });
 window.addEventListener("keydown", (e) => {
-  if ($("tab-flight").hidden || !F || e.target.tagName === "INPUT" && e.target.type !== "range") return;
+  if ($("tab-flight").hidden || !F || (e.target.tagName === "INPUT" && e.target.type !== "range")) return;
   const k = e.key.toLowerCase();
   if (document.activeElement && document.activeElement.tagName === "BUTTON") document.activeElement.blur();
   keys[k] = true;
   if (k === " ") { e.preventDefault(); if (!e.repeat) stage(); }
   if (k === "z") { F.throttle = 1; updateCtrl(); }
   if (k === "x") { F.throttle = 0; updateCtrl(); }
+  if (k === "p" && !e.repeat) openChute();
   if (k === "m" && !e.repeat) { mapMode = !mapMode; updateCtrl(); }
   if (k === "." && !e.repeat) setWarp(warpI + 1);
   if (k === "," && !e.repeat) setWarp(warpI - 1);
@@ -1475,9 +2017,12 @@ function showTab(name) {
   if (name === "build") { renderPalette(); drawBuild(); renderDesigns(); }
   if (name === "shop") renderShop();
   if (name === "record") renderRecord();
-  if (name === "flight" && !F) {
-    $("hud").innerHTML = "조립대에서 로켓을 만들고 <b>발사대로</b>를 눌러 주세요.";
+  const noF = name === "flight" && !F;
+  for (const id of ["hud", "gauges", "altCv"]) $(id).style.visibility = noF ? "hidden" : "";
+  if (noF) {
     const [W, H] = resizeFlight(); fx.fillStyle = "#03050A"; fx.fillRect(0, 0, W, H);
+    fx.fillStyle = "#A8B2C1"; fx.font = "15px sans-serif"; fx.textAlign = "center";
+    fx.fillText("조립대에서 로켓을 만들고 '발사대로'를 눌러 주세요", W / 2, H / 2); fx.textAlign = "left";
   }
 }
 document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => showTab(b.dataset.tab));
@@ -1487,9 +2032,11 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { if 
 window.addEventListener("pagehide", () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 막힘 */ } });
 
 (async () => {
+  sndButton();
   await loadSave();
   S.owned = [...new Set([...STARTER, ...(S.owned || [])])].filter((k) => PARTS[k]);
   S.up = Object.assign({ area: 0, isp: 0, fuel: 0, thrust: 0, turn: 0 }, S.up);
+  S.crafts = S.crafts || [];
   tickIncome();
   refreshMoney();
   showTab("build");
