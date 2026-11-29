@@ -1409,11 +1409,25 @@ from fastapi.responses import Response
 소설_AI한도 = {"text": 20, "cover": 8}          # 하루 (관리자는 없음)
 소설_AI모델 = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
 소설_이미지모델 = "gemini-3.1-flash-image"
+소설_FLUX모델 = "@cf/black-forest-labs/flux-1-schnell"     # .env CF_ACCOUNT_ID·CF_API_TOKEN 있으면
 소설_분량 = {"short": 2000, "normal": 4000, "long": 7000}
 _소설작업 = {}
 _소설작업락 = threading.Lock()
 _소설_이미지막힘 = [0.0]
 _제미나이 = [None]
+
+
+def _봇환경(이름):
+    """봇 폴더 .env 값 (웹 환경변수에 없으면)"""
+    값 = os.environ.get(이름, "")
+    if not 값:
+        try:
+            for 줄 in open(os.path.join(BOT_DIR, ".env"), encoding="utf-8"):
+                if 줄.strip().startswith(이름 + "="):
+                    값 = 줄.split("=", 1)[1].strip().strip("'\"")
+        except OSError:
+            pass
+    return 값
 
 
 def _제미나이클라이언트():
@@ -1741,8 +1755,27 @@ async def 소설AI이어쓰기(request: Request):
     return {"ok": True, "job": _소설AI시작(user, "text", 일)}
 
 
+def _소설표지_클라우드플레어(영어):
+    """Cloudflare Workers AI FLUX.1 schnell (무료 하루 1만 뉴런 ≈ 표지 180장). 정사각형만 나와서 가운데를 2:3 으로 자른다"""
+    계정, 토큰 = _봇환경("CF_ACCOUNT_ID"), _봇환경("CF_API_TOKEN")
+    if not (계정 and 토큰):
+        return None
+    r = httpx.post(f"https://api.cloudflare.com/client/v4/accounts/{계정}/ai/run/{소설_FLUX모델}", headers={"Authorization": f"Bearer {토큰}"},
+                   json={"prompt": 영어[:2000], "steps": 8}, timeout=90)
+    j = r.json()
+    if not j.get("success"):
+        raise RuntimeError(f"Cloudflare {r.status_code} {j.get('errors')}")
+    from PIL import Image
+    im = Image.open(io.BytesIO(base64.b64decode(j["result"]["image"]))).convert("RGB")
+    w, h = im.size
+    cw = min(w, round(h * 2 / 3))
+    b = io.BytesIO()
+    im.crop(((w - cw) // 2, 0, (w - cw) // 2 + cw, h)).save(b, "JPEG", quality=90)
+    return b.getvalue()
+
+
 def _소설표지그림(영어):
-    """표지 그림 bytes — Gemini 이미지(무료 키는 막힘, 한 시간 쉼) → Pollinations"""
+    """표지 그림 bytes — Gemini 이미지(무료 키는 막힘, 한 시간 쉼) → Cloudflare FLUX → Pollinations"""
     if time.time() > _소설_이미지막힘[0]:
         try:
             from google.genai import types
@@ -1752,8 +1785,14 @@ def _소설표지그림(영어):
                 if p.inline_data and p.inline_data.data:
                     return p.inline_data.data
         except Exception as e:
-            print(f"[{datetime.now()}] 라노벨 표지: Gemini 이미지 실패 → Pollinations ({str(e)[:80]})")
+            print(f"[{datetime.now()}] 라노벨 표지: Gemini 이미지 실패 → Cloudflare·Pollinations ({str(e)[:80]})")
             _소설_이미지막힘[0] = time.time() + 3600
+    try:
+        그림 = _소설표지_클라우드플레어(영어)
+        if 그림:
+            return 그림
+    except Exception as e:
+        print(f"[{datetime.now()}] 라노벨 표지: Cloudflare 실패 → Pollinations ({str(e)[:120]})")
     r = httpx.get(f"https://image.pollinations.ai/prompt/{quote(영어)}", params={"width": 768, "height": 1152, "nologo": "true", "seed": secrets.randbelow(10**9)},
                   timeout=120, follow_redirects=True)
     r.raise_for_status()
@@ -1772,11 +1811,13 @@ async def 소설AI표지(nid: int, request: Request):
     def 일():
         from google.genai import types
         글 = (f"제목: {n['title']}\n주제: {n['theme']}\n태그: {', '.join(n['tags'])}\n소개: {(n['synopsis'] or '')[:800]}\n" + (f"작가 요청: {추가}\n" if 추가 else ""))
-        영어 = n["title"]
+        영어 = ("Anime key visual illustration, tall portrait framing with the main character centered, fantasy light novel heroine, "
+              "dramatic lighting, detailed background, clean image without any text, letters, logo, title or watermark")
         for 모델 in 소설_AI모델[::-1]:
             try:
                 r = _제미나이클라이언트().models.generate_content(model=모델, contents=글 + "\n위 라이트노벨의 표지 그림을 그릴 영어 프롬프트를 60단어 이내로 한 문단만 써라. "
-                    "인물·배경·분위기·구도를 구체적으로, 'Japanese light novel cover illustration, anime style, vertical composition, no text, no letters' 를 꼭 넣어라.",
+                    "인물·배경·분위기·구도를 구체적으로, 'Anime key visual illustration, tall portrait framing with the main character centered' 로 시작하고 "
+                    "'clean image without any text, letters, logo, title or watermark' 로 끝내라. 'cover'·'book'·'title' 같은 낱말은 쓰지 마라(글자를 그려 넣음).",
                     config=types.GenerateContentConfig(max_output_tokens=400))
                 영어 = (r.text or "").strip()[:900] or 영어
                 break
