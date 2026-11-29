@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>라노벨 · 우리거래소</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --bg: #0D1017; --surface: #151A23; --surface-2: #1D242F; --ink: #E8ECF2; --ink-2: #A8B2C1;
+  --muted: #6B7585; --line: #272F3C; --hot: #FF5A7A; --cyan: #3DD6F5; --gold: #FFB020; --ok: #35D07F; --bad: #FF4D6A;
+  --paper: #F6F1E7; --paper-ink: #2B2620;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); overflow-x: hidden;
+  font: 15px/1.6 "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--cyan); }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; border-radius: 6px; }
+
+header { display: flex; align-items: center; gap: 18px; padding: 12px 24px; background: var(--surface);
+  border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
+.brand { font-weight: 800; font-size: 18px; letter-spacing: -0.03em; }
+.brand span { color: var(--hot); }
+nav.menu { display: flex; gap: 4px; margin-right: auto; flex-wrap: wrap; }
+nav.menu a { padding: 6px 12px; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 700; font-size: 14px; }
+nav.menu a[aria-current="page"] { background: rgba(255,90,122,.14); color: var(--hot); }
+.login { background: #5865F2; color: #fff; padding: 7px 13px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 13px; }
+.wrap { max-width: 1180px; margin: 18px auto 60px; padding: 0 18px; }
+.muted { color: var(--muted); font-size: 13px; }
+.btn { border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; font-weight: 700; background: var(--surface-2); color: var(--ink-2); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover:not(:disabled) { border-color: var(--muted); color: var(--ink); }
+.btn.primary { background: var(--hot); color: #fff; border-color: var(--hot); }
+.btn.cyan { background: var(--cyan); color: #04202A; border-color: var(--cyan); }
+.btn.big { padding: 13px 22px; font-size: 16px; border-radius: 12px; }
+.btn.small { padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+.btn.danger { color: var(--bad); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+input, select, textarea { background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; width: 100%; }
+textarea { resize: vertical; line-height: 1.7; }
+label.f { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; font-weight: 700; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+.toast { position: fixed; left: 50%; top: 74px; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.toast div { background: rgba(20,25,35,.96); border: 1px solid var(--hot); padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 14px; animation: fade 3.6s forwards; }
+@keyframes fade { 0%{opacity:0} 8%{opacity:1} 80%{opacity:1} 100%{opacity:0} }
+
+/* 표지 */
+.cover { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--surface-2);
+  box-shadow: 0 10px 24px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.06); }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover .ph { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 14% 10%; text-align: center; }
+.cover .ph b { font-size: clamp(14px, 2.2vw, 22px); line-height: 1.3; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.4); word-break: keep-all; }
+.cover .ph small { margin-top: 10px; color: rgba(255,255,255,.75); font-size: 12px; }
+.cover::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: linear-gradient(90deg, rgba(0,0,0,.35), transparent); }
+
+/* 서재 */
+.libbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.libbar input { max-width: 320px; }
+.libbar select { width: auto; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
+.chip { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; }
+.chip[aria-pressed="true"] { border-color: var(--hot); color: var(--hot); background: rgba(255,90,122,.1); }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 26px 20px; }
+.book { text-decoration: none; color: var(--ink); display: flex; flex-direction: column; gap: 9px; }
+.book .cover { transition: transform .15s; }
+.book:hover .cover { transform: translateY(-4px); }
+.book .t { font-weight: 800; font-size: 14.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.book .a { color: var(--muted); font-size: 12.5px; margin-top: -5px; }
+.empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+
+/* 상세 */
+.detail { display: grid; grid-template-columns: minmax(220px, 340px) minmax(0, 1fr); gap: 38px; align-items: start; }
+.detail h1 { font-size: 32px; letter-spacing: -0.03em; margin: 4px 0 14px; line-height: 1.25; word-break: keep-all; }
+.meta { display: grid; grid-template-columns: 56px 1fr; gap: 8px 10px; font-size: 15px; margin-bottom: 18px; }
+.meta dt { color: var(--muted); font-weight: 700; }
+.meta dd { margin: 0; }
+.tag { display: inline-block; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; font-size: 13px; margin: 0 4px 4px 0; color: var(--ink-2); }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin: 26px 0 8px; }
+.synopsis { white-space: pre-wrap; color: var(--ink-2); line-height: 1.8; }
+.toc { list-style: none; padding: 0; margin: 0; }
+.toc li a { display: flex; justify-content: space-between; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.toc li a:hover { color: var(--hot); }
+.toc li a span { color: var(--muted); font-size: 13px; }
+.owner { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+/* 읽기 */
+.reader { --fs: 18px; }
+.rbar { position: sticky; top: 57px; z-index: 5; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rbar select { width: auto; max-width: 46vw; }
+.page { max-width: 760px; margin: 24px auto; padding: 38px clamp(18px, 5vw, 56px); border-radius: 14px; background: var(--surface); }
+.reader.light .page { background: var(--paper); color: var(--paper-ink); }
+.page h2 { font-size: calc(var(--fs) + 6px); margin: 0 0 24px; }
+.page .txt { font-size: var(--fs); line-height: 1.95; word-break: keep-all; overflow-wrap: anywhere; }
+.page .txt p { margin: 0; min-height: 1em; }
+.page .txt p.gap { height: .9em; }
+.pnav { display: flex; justify-content: space-between; gap: 10px; max-width: 760px; margin: 0 auto; }
+
+/* 쓰기 */
+.editor { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; align-items: start; }
+.chlist { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow: auto; margin: 8px 0; }
+.chlist button { text-align: left; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 13.5px; color: var(--ink-2); }
+.chlist button[aria-pressed="true"] { border-color: var(--hot); color: var(--ink); }
+.aibox { background: linear-gradient(135deg, rgba(255,90,122,.08), rgba(61,214,245,.06)); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 12px; }
+.aibox h3 { margin: 0 0 6px; font-size: 14px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.spin { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sp .8s linear infinite; }
+@keyframes sp { to { transform: rotate(360deg); } }
+
+@media (max-width: 760px) {
+  header { padding: 10px 14px; gap: 10px; }
+  .shelf { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 20px 14px; }
+  .detail { grid-template-columns: 1fr; gap: 20px; }
+  .detail .cover { max-width: 240px; margin: 0 auto; }
+  .detail h1 { font-size: 25px; }
+  .editor { grid-template-columns: 1fr; }
+  .rbar { top: 0; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">우리<span>거래소</span></div>
+  <nav class="menu"><a href="./">거래소</a><a href="rpg">RPG</a><a href="trpg">TRPG</a><a href="rocket">로켓</a><a href="novel" aria-current="page">라노벨</a></nav>
+  <span id="loginBox"></span>
+</header>
+<div class="wrap" id="app"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const n0 = (v) => Math.round(v || 0).toLocaleString("ko-KR");
+const app = $("app");
+let ME = null, LIB = null;
+const ui = { q: "", tag: "", sort: "new" };
+
+function toast(msg) {
+  const d = document.createElement("div"); d.textContent = msg; $("toast").appendChild(d);
+  setTimeout(() => d.remove(), 3700);
+}
+async function api(path, opt = {}) {
+  const r = await fetch(path, { credentials: "same-origin", ...opt,
+    headers: { "Content-Type": "application/json", "X-Requested-With": "uri-web", ...(opt.headers || {}) },
+    body: opt.body && typeof opt.body !== "string" ? JSON.stringify(opt.body) : opt.body });
+  let j = null;
+  try { j = await r.json(); } catch (e) { /* 빈 응답 */ }
+  if (!r.ok) throw new Error((j && j.detail) || `오류 (${r.status})`);
+  return j;
+}
+function hue(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+function coverHTML(b) {
+  if (b.cover) return `<div class="cover"><img src="${esc(b.cover)}" alt="${esc(b.title)} 표지" loading="lazy"></div>`;
+  const h = hue(b.title);
+  return `<div class="cover"><div class="ph" style="background:linear-gradient(160deg,hsl(${h},55%,42%),hsl(${(h + 50) % 360},60%,22%))">
+    <b>${esc(b.title)}</b><small>${esc(b.author || "")}</small></div></div>`;
+}
+function progress(id) { try { return +localStorage.getItem("novel_p_" + id) || 0; } catch (e) { return 0; } }
+function setProgress(id, i) { try { localStorage.setItem("novel_p_" + id, i); } catch (e) { /* 막힘 */ } }
+function ago(iso) {
+  if (!iso) return "";
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  return s < 3600 ? `${Math.max(1, Math.floor(s / 60))}분 전` : s < 86400 ? `${Math.floor(s / 3600)}시간 전` : s < 86400 * 30 ? `${Math.floor(s / 86400)}일 전` : iso.slice(0, 10);
+}
+
+/* ---------- 서재 ---------- */
+async function loadLib(force) {
+  if (!LIB || force) {
+    const j = await api("api/novels");
+    LIB = j.novels; ME = j.me;
+    $("loginBox").innerHTML = ME ? `<span class="muted">${esc(ME.name)}</span>` : `<a class="login" href="login">디스코드 로그인</a>`;
+  }
+  return LIB;
+}
+async function viewLibrary() {
+  app.innerHTML = `<div class="empty"><span class="spin"></span></div>`;
+  await loadLib(true);
+  const tags = {};
+  for (const b of LIB) for (const t of [b.theme, ...b.tags].filter(Boolean)) tags[t] = (tags[t] || 0) + 1;
+  const topTags = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 24).map((x) => x[0]);
+  app.innerHTML = `
+    <div class="libbar">
+      <h2 style="margin:0;margin-right:auto">📚 라노벨 서재 <span class="muted">${LIB.length}권</span></h2>
+      <input id="q" placeholder="제목·작가·태그 검색" value="${esc(ui.q)}">
+      <select id="sort"><option value="new">최근 업데이트</option><option value="views">많이 본</option><option value="chars">긴 글</option><option value="old">오래된</option></select>
+      <a class="btn primary" href="#/write">✍️ 소설 쓰기</a>
+    </div>
+    <div class="chips">${["", ...topTags].map((t) => `<button class="chip" data-tag="${esc(t)}" aria-pressed="${ui.tag === t}">${t ? "#" + esc(t) : "전체"}</button>`).join("")}</div>
+    <div class="shelf" id="shelf"></div>
+    <p class="muted" style="margin-top:30px">디스코드 <b>라노벨방</b> 포럼에 글을 올리면 여기에 자동으로 책이 생겨요. 웹에서 직접 쓰거나 AI와 같이 쓸 수도 있어요.</p>`;
+  $("sort").value = ui.sort;
+  $("q").oninput = (e) => { ui.q = e.target.value; drawShelf(); };
+  $("sort").onchange = (e) => { ui.sort = e.target.value; drawShelf(); };
+  app.querySelectorAll(".chip").forEach((c) => c.onclick = () => { ui.tag = c.dataset.tag; app.querySelectorAll(".chip").forEach((x) => x.setAttribute("aria-pressed", x === c)); drawShelf(); });
+  drawShelf();
+}
+function drawShelf() {
+  const q = ui.q.trim().toLowerCase();
+  let list = LIB.filter((b) => (!ui.tag || b.theme === ui.tag || b.tags.includes(ui.tag))
+    && (!q || [b.title, b.author, b.theme, ...b.tags].join(" ").toLowerCase().includes(q)));
+  const key = { new: (b) => -new Date(b.updated), views: (b) => -b.views, chars: (b) => -b.chars, old: (b) => +new Date(b.created) }[ui.sort];
+  list = list.slice().sort((a, b) => key(a) - key(b));
+  $("shelf").innerHTML = list.map((b) => `<a class="book" href="#/book/${b.id}">${coverHTML(b)}<div class="t">${esc(b.title)}</div><div class="a">${esc(b.author)} · ${b.chapters}화</div></a>`).join("")
+    || `<div class="empty" style="grid-column:1/-1">아직 책이 없어요.</div>`;
+}
+
+/* ---------- 상세 ---------- */
+async function viewBook(id) {
+  app.innerHTML = `<div class="empty"><span class="spin"></span></div>`;
+  await loadLib();
+  let b;
+  try { b = (await api(`api/novels/${id}`)).novel; } catch (e) { app.innerHTML = `<div class="empty">${esc(e.message)}<br><br><a href="#/">서재로</a></div>`; return; }
+  try { if (!sessionStorage.getItem("nv" + id)) { sessionStorage.setItem("nv" + id, 1); api(`api/novels/${id}/view`, { method: "POST" }); } } catch (e) { /* 무시 */ }
+  const p = progress(id), first = b.chapterList[0];
+  app.innerHTML = `
+    <p><a href="#/">← 서재</a></p>
+    <div class="detail">
+      <div>${coverHTML(b)}
+        ${b.canEdit ? `<div class="owner">
+          <label class="btn small">🖼️ 표지 올리기<input type="file" accept="image/*" id="coverFile" hidden></label>
+          <button class="btn small" id="aiCover">🎨 AI 표지</button>
+          ${b.source !== "discord" ? `<a class="btn small" href="#/edit/${b.id}">✏️ 편집</a><button class="btn small danger" id="delBook">삭제</button>`
+            : (ME && ME.admin ? `<button class="btn small danger" id="delBook">${b.hidden ? "다시 보이기" : "숨기기"}</button>` : "")}
+        </div>` : ""}
+      </div>
+      <div>
+        <h1>${esc(b.title)}</h1>
+        <dl class="meta">
+          <dt>주제</dt><dd>${esc(b.theme || "-")}</dd>
+          <dt>태그</dt><dd>${b.tags.length ? b.tags.map((t) => `<span class="tag">#${esc(t)}</span>`).join("") : "-"}</dd>
+          <dt>작가</dt><dd>${esc(b.author)}</dd>
+          <dt>분량</dt><dd>${b.chapterList.length}화 · ${n0(b.chars)}자 · 조회 ${n0(b.views)}</dd>
+          <dt>연재</dt><dd>${b.source === "discord" ? `디스코드 포럼${b.thread ? ` · <a href="${esc(b.thread)}" target="_blank" rel="noopener">글 보기</a>` : ""}` : "웹"} · ${ago(b.updated)} 업데이트</dd>
+        </dl>
+        <div class="actions">
+          <a class="btn primary big" ${first ? `href="#/read/${b.id}/${p && b.chapterList.some((c) => c.idx === p) ? p : first.idx}"` : "aria-disabled=true"}>📖 ${p > 1 ? `이어 읽기 (${p}화)` : "바로 읽기"}</a>
+          <a class="btn big" href="api/novels/${b.id}/epub" download>⬇️ e북 형식으로 다운로드</a>
+        </div>
+        <p class="muted">EPUB 파일이에요. 리디북스·구글 플레이 북·애플 북스 같은 e북 앱에서 열 수 있어요.</p>
+        ${b.synopsis ? `<h3>소개</h3><div class="synopsis">${esc(b.synopsis)}</div>` : ""}
+        <h3>목차</h3>
+        <ul class="toc">${b.chapterList.map((c) => `<li><a href="#/read/${b.id}/${c.idx}">${esc(c.title)}<span>${c.idx === p ? "📍 " : ""}${n0(c.chars)}자</span></a></li>`).join("") || `<li class="muted">아직 내용이 없어요.</li>`}</ul>
+      </div>
+    </div>`;
+  if (b.canEdit) {
+    $("coverFile").onchange = (e) => uploadCover(b.id, e.target.files[0], () => viewBook(id));
+    $("aiCover").onclick = () => aiCover(b.id, $("aiCover"), () => viewBook(id));
+    if ($("delBook")) $("delBook").onclick = async () => {
+      const disc = b.source === "discord";
+      if (!confirm(disc ? "이 책을 서재에서 숨기거나 다시 보이게 할까요?" : `'${b.title}'을(를) 지울까요? 되돌릴 수 없어요.`)) return;
+      try { await api(`api/novels/${b.id}`, { method: "DELETE" }); toast(disc ? "바꿨어요" : "지웠어요"); location.hash = disc ? `#/book/${b.id}` : "#/"; if (disc) viewBook(id); } catch (err) { toast(err.message); }
+    };
+  }
+}
+function uploadCover(id, file, done) {
+  if (!file) return;
+  if (file.size > 8e6) { toast("그림이 너무 커요 (8MB까지)"); return; }
+  const fr = new FileReader();
+  fr.onload = async () => {
+    try { await api(`api/novels/${id}/cover`, { method: "POST", body: { data: fr.result } }); toast("표지를 바꿨어요"); done && done(); } catch (e) { toast(e.message); }
+  };
+  fr.readAsDataURL(file);
+}
+async function waitJob(jid, onTick) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 300000) {
+    await new Promise((r) => setTimeout(r, 2500));
+    const j = await api(`api/novel-ai/job/${jid}`);
+    if (onTick) onTick(Math.round((Date.now() - t0) / 1000));
+    if (j.status === "done") return j.result;
+    if (j.status === "error") throw new Error(j.error);
+  }
+  throw new Error("너무 오래 걸려요. 잠시 뒤 다시 해 주세요.");
+}
+async function aiCover(id, btn, done, extra) {
+  if (extra === undefined) { extra = prompt("표지에 넣고 싶은 장면·분위기 (비워도 돼요)", ""); if (extra === null) return; }
+  const old = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = `<span class="spin"></span> 그리는 중`;
+  try {
+    const { job } = await api(`api/novels/${id}/cover-ai`, { method: "POST", body: { extra } });
+    await waitJob(job, (s) => { btn.innerHTML = `<span class="spin"></span> 그리는 중 ${s}초`; });
+    toast("🎨 AI 표지 완성!"); done && done();
+  } catch (e) { toast(e.message); }
+  btn.disabled = false; btn.innerHTML = old;
+}
+
+/* ---------- 읽기 ---------- */
+const RS = { fs: 18, light: false };
+try { Object.assign(RS, JSON.parse(localStorage.getItem("novel_reader") || "{}")); } catch (e) { /* 막힘 */ }
+function saveRS() { try { localStorage.setItem("novel_reader", JSON.stringify(RS)); } catch (e) { /* 막힘 */ } }
+function paras(txt) {
+  return String(txt || "").replace(/\r/g, "").split("\n").map((l) => l.trim() ? `<p>${esc(l)}</p>` : `<p class="gap"></p>`).join("");
+}
+async function viewRead(id, idx) {
+  app.innerHTML = `<div class="empty"><span class="spin"></span></div>`;
+  let j;
+  try { j = await api(`api/novels/${id}/chapters/${idx}`); } catch (e) { app.innerHTML = `<div class="empty">${esc(e.message)}<br><br><a href="#/book/${id}">책으로</a></div>`; return; }
+  const c = j.chapter;
+  setProgress(id, c.idx);
+  app.innerHTML = `
+    <div class="reader ${RS.light ? "light" : ""}" id="reader" style="--fs:${RS.fs}px">
+      <div class="rbar">
+        <a class="btn small" href="#/book/${id}">← ${esc(j.title)}</a>
+        <select id="chSel">${j.chapterList.map((x) => `<option value="${x.idx}" ${x.idx === c.idx ? "selected" : ""}>${esc(x.title)}</option>`).join("")}</select>
+        <span style="margin-left:auto"></span>
+        <button class="btn small" id="fsDn">가−</button><button class="btn small" id="fsUp">가+</button>
+        <button class="btn small" id="theme">${RS.light ? "🌙 어둡게" : "☀️ 종이"}</button>
+      </div>
+      <article class="page"><h2>${esc(c.title)}</h2><div class="txt">${paras(c.body)}</div></article>
+      <div class="pnav">
+        ${c.prev ? `<a class="btn" href="#/read/${id}/${c.prev}">← 이전 화</a>` : "<span></span>"}
+        <span class="muted" style="align-self:center">${c.idx} / ${c.last}</span>
+        ${c.next ? `<a class="btn primary" href="#/read/${id}/${c.next}">다음 화 →</a>` : `<a class="btn" href="#/book/${id}">끝 · 목차로</a>`}
+      </div>
+    </div>`;
+  window.scrollTo(0, 0);
+  $("chSel").onchange = (e) => { location.hash = `#/read/${id}/${e.target.value}`; };
+  const R = $("reader");
+  $("fsDn").onclick = () => { RS.fs = Math.max(13, RS.fs - 1); R.style.setProperty("--fs", RS.fs + "px"); saveRS(); };
+  $("fsUp").onclick = () => { RS.fs = Math.min(30, RS.fs + 1); R.style.setProperty("--fs", RS.fs + "px"); saveRS(); };
+  $("theme").onclick = () => { RS.light = !RS.light; R.classList.toggle("light", RS.light); $("theme").textContent = RS.light ? "🌙 어둡게" : "☀️ 종이"; saveRS(); };
+}
+document.addEventListener("keydown", (e) => {
+  if (!location.hash.startsWith("#/read/") || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+  const a = [...document.querySelectorAll(".pnav a")];
+  if (e.key === "ArrowRight") { const n = a.find((x) => x.textContent.includes("다음")); if (n) location.hash = n.getAttribute("href"); }
+  if (e.key === "ArrowLeft") { const p = a.find((x) => x.textContent.includes("이전")); if (p) location.hash = p.getAttribute("href"); }
+});
+
+/* ---------- 쓰기 ---------- */
+let ED = null;     // { id, title, theme, tags, synopsis, chapters:[{title, body}], cur, dirty }
+const DRAFT = "novel_draft";
+function edDraftSave() { if (ED && !ED.id) try { localStorage.setItem(DRAFT, JSON.stringify(ED)); } catch (e) { /* 막힘 */ } }
+async function viewEdit(id) {
+  await loadLib();
+  if (!ME) { app.innerHTML = `<div class="empty">소설을 쓰려면 로그인해 주세요.<br><br><a class="login" href="login">디스코드 로그인</a></div>`; return; }
+  if (id) {
+    app.innerHTML = `<div class="empty"><span class="spin"></span></div>`;
+    let b;
+    try { b = (await api(`api/novels/${id}?full=1`)).novel; } catch (e) { app.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    if (!b.canEdit || b.source === "discord") { app.innerHTML = `<div class="empty">이 책은 여기서 고칠 수 없어요.</div>`; return; }
+    ED = { id: b.id, title: b.title, theme: b.theme, tags: b.tags.join(", "), synopsis: b.synopsis, cover: b.cover,
+      chapters: b.chapterList.map((c) => ({ title: c.title, body: c.body })), cur: 0, dirty: false };
+  } else {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(DRAFT) || "null"); } catch (e) { d = null; }
+    ED = d && !d.id ? d : { id: null, title: "", theme: "", tags: "", synopsis: "", chapters: [{ title: "1화", body: "" }], cur: 0, dirty: false };
+  }
+  if (!ED.chapters.length) ED.chapters.push({ title: "1화", body: "" });
+  drawEdit();
+}
+function drawEdit() {
+  const c = ED.chapters[ED.cur];
+  app.innerHTML = `
+    <p><a href="${ED.id ? `#/book/${ED.id}` : "#/"}">← ${ED.id ? "책으로" : "서재"}</a></p>
+    <div class="editor">
+      <div class="panel">
+        <div style="max-width:170px;margin:0 auto 10px">${coverHTML({ title: ED.title || "제목 없음", author: ME.name, cover: ED.cover })}</div>
+        ${ED.id ? `<div class="row" style="justify-content:center"><label class="btn small">🖼️ 올리기<input type="file" accept="image/*" id="coverFile" hidden></label><button class="btn small" id="aiCover">🎨 AI 표지</button></div>`
+          : `<p class="muted" style="text-align:center">한 번 저장하면 표지를 올리거나 AI로 그릴 수 있어요.</p>`}
+        <label class="f">제목</label><input id="fTitle" maxlength="60" value="${esc(ED.title)}">
+        <label class="f">주제 (장르)</label><input id="fTheme" maxlength="40" value="${esc(ED.theme)}" placeholder="예: 판타지, 학원 로맨스">
+        <label class="f">태그 (쉼표로)</label><input id="fTags" value="${esc(ED.tags)}" placeholder="예: 액션, 회귀, 먼치킨">
+        <label class="f">소개</label><textarea id="fSyn" rows="4" maxlength="2000">${esc(ED.synopsis)}</textarea>
+        <label class="f">회차 (${ED.chapters.length}화)</label>
+        <div class="chlist" id="chlist">${ED.chapters.map((x, i) => `<button data-i="${i}" aria-pressed="${i === ED.cur}">${i + 1}. ${esc(x.title || "제목 없음")} <span class="muted">${n0(x.body.length)}자</span></button>`).join("")}</div>
+        <div class="row"><button class="btn small" id="addCh">＋ 새 화</button><button class="btn small" id="upCh">↑</button><button class="btn small" id="dnCh">↓</button><button class="btn small danger" id="delCh">이 화 삭제</button></div>
+        <button class="btn primary" id="saveBtn" style="width:100%;margin-top:14px">💾 저장${ED.id ? "" : "하고 책 만들기"}</button>
+        <p class="muted" id="saveInfo">${ED.dirty ? "저장 안 한 변경이 있어요" : ""}</p>
+      </div>
+      <div>
+        <div class="panel">
+          <label class="f" style="margin-top:0">${ED.cur + 1}화 제목</label><input id="cTitle" maxlength="100" value="${esc(c.title)}">
+          <label class="f">본문 <span id="cCount">${n0(c.body.length)}자</span></label>
+          <textarea id="cBody" rows="24" placeholder="여기에 본문을 써요. 빈 줄로 문단을 나눠요.">${esc(c.body)}</textarea>
+        </div>
+        <div class="aibox">
+          <h3>🤖 AI와 같이 쓰기</h3>
+          ${!ED.id && ED.chapters.length === 1 && !ED.chapters[0].body.trim() ? `
+            <p class="muted" style="margin:0 0 6px">아이디어만 적으면 AI가 제목·소개·태그와 1화를 써 줘요.</p>
+            <textarea id="aiPremise" rows="3" placeholder="예: 돼지로 환생한 기사가 신전을 지키며 성장하는 이야기"></textarea>
+            <div class="row" style="margin-top:8px"><select id="aiLen" style="width:auto"><option value="short">짧게 (~2천 자)</option><option value="normal" selected>보통 (~4천 자)</option><option value="long">길게 (~7천 자)</option></select>
+              <button class="btn cyan" id="aiDraft">✨ AI로 처음부터 쓰기</button></div>` : `
+            <p class="muted" style="margin:0 0 6px">지금까지 쓴 내용을 읽고 다음 화를 이어 써요. 결과는 새 화로 들어가니 고치고 저장하세요.</p>
+            <textarea id="aiDir" rows="2" placeholder="다음 화에서 일어났으면 하는 일 (비워도 돼요)"></textarea>
+            <div class="row" style="margin-top:8px"><select id="aiLen" style="width:auto"><option value="short">짧게 (~2천 자)</option><option value="normal" selected>보통 (~4천 자)</option><option value="long">길게 (~7천 자)</option></select>
+              <button class="btn cyan" id="aiNext">✨ AI로 다음 화 쓰기</button></div>`}
+          <p class="muted" style="margin:6px 0 0">AI 글쓰기는 하루 20번, 표지는 8번까지예요.</p>
+        </div>
+      </div>
+    </div>`;
+  const touch = () => { ED.dirty = true; $("saveInfo").textContent = "저장 안 한 변경이 있어요"; edDraftSave(); };
+  $("fTitle").oninput = (e) => { ED.title = e.target.value; touch(); };
+  $("fTheme").oninput = (e) => { ED.theme = e.target.value; touch(); };
+  $("fTags").oninput = (e) => { ED.tags = e.target.value; touch(); };
+  $("fSyn").oninput = (e) => { ED.synopsis = e.target.value; touch(); };
+  $("cTitle").oninput = (e) => { c.title = e.target.value; touch(); const b = $("chlist").children[ED.cur]; if (b) b.firstChild.textContent = `${ED.cur + 1}. ${c.title || "제목 없음"} `; };
+  $("cBody").oninput = (e) => { c.body = e.target.value; $("cCount").textContent = n0(c.body.length) + "자"; touch(); };
+  $("chlist").querySelectorAll("button").forEach((b) => b.onclick = () => { ED.cur = +b.dataset.i; drawEdit(); });
+  $("addCh").onclick = () => { ED.chapters.push({ title: `${ED.chapters.length + 1}화`, body: "" }); ED.cur = ED.chapters.length - 1; touch(); drawEdit(); };
+  $("upCh").onclick = () => { const i = ED.cur; if (i > 0) { [ED.chapters[i - 1], ED.chapters[i]] = [ED.chapters[i], ED.chapters[i - 1]]; ED.cur--; touch(); drawEdit(); } };
+  $("dnCh").onclick = () => { const i = ED.cur; if (i < ED.chapters.length - 1) { [ED.chapters[i + 1], ED.chapters[i]] = [ED.chapters[i], ED.chapters[i + 1]]; ED.cur++; touch(); drawEdit(); } };
+  $("delCh").onclick = () => {
+    if (ED.chapters.length <= 1) { toast("한 화는 남아야 해요"); return; }
+    if (!confirm(`${ED.cur + 1}화를 지울까요?`)) return;
+    ED.chapters.splice(ED.cur, 1); ED.cur = Math.max(0, ED.cur - 1); touch(); drawEdit();
+  };
+  $("saveBtn").onclick = saveEdit;
+  if (ED.id) {
+    $("coverFile").onchange = (e) => uploadCover(ED.id, e.target.files[0], async () => { ED.cover = (await api(`api/novels/${ED.id}`)).novel.cover; drawEdit(); });
+    $("aiCover").onclick = () => aiCover(ED.id, $("aiCover"), async () => { ED.cover = (await api(`api/novels/${ED.id}`)).novel.cover; drawEdit(); });
+  }
+  if ($("aiDraft")) $("aiDraft").onclick = aiDraft;
+  if ($("aiNext")) $("aiNext").onclick = aiNext;
+}
+async function saveEdit() {
+  const body = { title: ED.title.trim(), theme: ED.theme, tags: ED.tags, synopsis: ED.synopsis, chapters: ED.chapters.map((c, i) => ({ title: c.title.trim() || `${i + 1}화`, body: c.body })) };
+  if (!body.title) { toast("제목을 적어 주세요"); return; }
+  const btn = $("saveBtn"); btn.disabled = true;
+  try {
+    if (ED.id) await api(`api/novels/${ED.id}`, { method: "PUT", body });
+    else {
+      const j = await api("api/novels", { method: "POST", body });
+      ED.id = j.id;
+      try { localStorage.removeItem(DRAFT); } catch (e) { /* 막힘 */ }
+      history.replaceState(null, "", `#/edit/${j.id}`);
+    }
+    ED.dirty = false; LIB = null;
+    toast("💾 저장했어요"); drawEdit();
+  } catch (e) { toast(e.message); btn.disabled = false; }
+}
+async function runAI(btn, start, apply) {
+  const old = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = `<span class="spin"></span> 쓰는 중`;
+  try {
+    const { job } = await start();
+    const r = await waitJob(job, (s) => { btn.innerHTML = `<span class="spin"></span> 쓰는 중 ${s}초`; });
+    apply(r);
+    ED.dirty = true; edDraftSave(); drawEdit();
+    toast("✨ AI가 다 썼어요. 읽어 보고 저장하세요");
+  } catch (e) { toast(e.message); btn.disabled = false; btn.innerHTML = old; }
+}
+function aiDraft() {
+  const premise = $("aiPremise").value.trim();
+  if (!premise) { toast("어떤 이야기인지 적어 주세요"); return; }
+  runAI($("aiDraft"), () => api("api/novel-ai/draft", { method: "POST", body: { premise, theme: ED.theme, tags: ED.tags, length: $("aiLen").value } }), (r) => {
+    ED.title = ED.title || r.title || ""; ED.theme = ED.theme || r.theme || "";
+    ED.tags = ED.tags || (r.tags || []).join(", "); ED.synopsis = ED.synopsis || r.synopsis || "";
+    const t = String(r.chapterTitle || "").replace(/^\s*(제\s*)?\d+\s*화\s*[:：.\-]?\s*/, "").trim();
+    ED.chapters = [{ title: t ? `1화: ${t}` : "1화", body: r.body || "" }]; ED.cur = 0;
+  });
+}
+function aiNext() {
+  const prev = ED.chapters.map((c, i) => `[${i + 1}화 ${c.title}]\n${c.body}`).join("\n\n");
+  const lastEmpty = !ED.chapters[ED.chapters.length - 1].body.trim();
+  const no = lastEmpty ? ED.chapters.length : ED.chapters.length + 1;
+  runAI($("aiNext"), () => api("api/novel-ai/next", { method: "POST", body: { title: ED.title, theme: ED.theme, tags: ED.tags, synopsis: ED.synopsis,
+    previous: prev, direction: $("aiDir").value, length: $("aiLen").value, chapterNo: no } }), (r) => {
+    const t = String(r.chapterTitle || "").replace(/^\s*(제\s*)?\d+\s*화\s*[:：.\-]?\s*/, "").trim();
+    const ch = { title: t ? `${no}화: ${t}` : `${no}화`, body: r.body || "" };
+    if (lastEmpty) ED.chapters[ED.chapters.length - 1] = ch; else ED.chapters.push(ch);
+    ED.cur = ED.chapters.length - 1;
+  });
+}
+window.addEventListener("beforeunload", (e) => { if (ED && ED.dirty && ED.id && location.hash.startsWith("#/edit")) { e.preventDefault(); e.returnValue = ""; } });
+
+/* ---------- 길 찾기 ---------- */
+function route() {
+  const h = location.hash.replace(/^#/, "") || "/";
+  const m = h.match(/^\/(book|read|edit|write)(?:\/(\d+))?(?:\/(\d+))?/);
+  if (ED && ED.dirty && ED.id && !h.startsWith("/edit/" + ED.id) && !confirm("저장 안 한 변경이 있어요. 나갈까요?")) { history.replaceState(null, "", `#/edit/${ED.id}`); return; }
+  if (!m || !h.startsWith("/edit") && !h.startsWith("/write")) ED = null;
+  if (!m) return viewLibrary();
+  if (m[1] === "book") return viewBook(+m[2]);
+  if (m[1] === "read") return viewRead(+m[2], +m[3] || 1);
+  if (m[1] === "edit") return viewEdit(+m[2]);
+  if (m[1] === "write") return viewEdit(null);
+}
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>

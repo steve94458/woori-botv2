@@ -170,10 +170,10 @@ for 주식 in 초기주식:
         "INSERT OR IGNORE INTO stocks (symbol, name, price, is_premium) VALUES (?, ?, ?, ?)",
         주식
     )
-cursor.execute('INSERT OR IGNORE INTO ai_channels VALUES (?)', ("100000000000000016",))
-cursor.execute('INSERT OR IGNORE INTO allowed_channels VALUES (?)', ("100000000000000016",))
-cursor.execute('INSERT OR IGNORE INTO allowed_channels VALUES (?)', ("100000000000000011",))
-cursor.execute('INSERT OR IGNORE INTO allowed_channels VALUES (?)', ("100000000000000013",))
+cursor.execute('INSERT OR IGNORE INTO ai_channels VALUES (?)', ("100000000000000017",))
+cursor.execute('INSERT OR IGNORE INTO allowed_channels VALUES (?)', ("100000000000000017",))
+cursor.execute('INSERT OR IGNORE INTO allowed_channels VALUES (?)', ("100000000000000012",))
+cursor.execute('INSERT OR IGNORE INTO allowed_channels VALUES (?)', ("100000000000000014",))
 conn.commit()
 
 try:
@@ -376,7 +376,7 @@ def 제미나이요청(**kw):
 최대_대출금 = 100_000_000       # 1억
 대출_이자율 = 0.02              # 10분마다 원금의 2% (단리)
 대출_기한_일 = 10               # 상환 기한
-대출알림채널 = 100000000000000011
+대출알림채널 = 100000000000000012
 
 주식추가_비용 = 1_000_000       # 일반 유저가 종목을 만들 때 내는 돈
 일반유저_시초가 = 10_000        # 일반 유저가 만든 종목의 고정 시초가
@@ -611,7 +611,7 @@ class 화이트리스트모달(discord.ui.Modal, title="화이트리스트 추�
         if not (3 <= len(닉) <= 16) or not all(c.isascii() and (c.isalnum() or c == "_") for c in 닉):
             await interaction.response.send_message("마인크래프트 닉네임은 영문·숫자·_ 3~16자예요. 다시 신청해주세요.", ephemeral=True)
             return
-        관리자 = await bot.fetch_user(100000000000000018)
+        관리자 = await bot.fetch_user(100000000000000020)
         뷰 = discord.ui.View(timeout=None)
         뷰.add_item(화리승인("ok", interaction.user.id, 닉))
         뷰.add_item(화리승인("no", interaction.user.id, 닉))
@@ -962,7 +962,7 @@ async def on_message(message):
     if len(channels) > 0 and str(message.channel.id) not in [s[0] for s in channels]:
         return
     elif len(channels) == 0:
-        cursor.execute("INSERT INTO allowed_channels VALUES (?)", (str(100000000000000011),))
+        cursor.execute("INSERT INTO allowed_channels VALUES (?)", (str(100000000000000012),))
         conn.commit()
  
     cursor.execute("SELECT * FROM ai_channels WHERE channel_id = ?", (str(message.channel.id),))
@@ -1122,17 +1122,17 @@ async def on_ready():
         await 음악복원()               # 재시작 전 음악방송을 같은 자리부터 이어서 튼다
     except Exception as e:
         print(f"[{datetime.now()}] 음악방송 복원 오류: {e}")
-    서버감시시작(bot, 알림받을사람=[100000000000000018], 관리자역할={관리자, 부관리자})
+    서버감시시작(bot, 알림받을사람=[100000000000000020], 관리자역할={관리자, 부관리자})
     tools.봇 = bot
     tools.기본_프롬프트 = 기본_프롬프트
     print(f"{bot.user} 온라인!")
 
 @bot.event
 async def on_member_join(member):
-    채널 = bot.get_channel(100000000000000012)
+    채널 = bot.get_channel(100000000000000013)
     embed = discord.Embed(
         title="마크",
-        description=f"어서 오세요, {member.mention}님!  **마크**서버에 오신것을 환영합니다!!\n\n <#100000000000000013>에서 역할을 받고 <#100000000000000003>에서 다른 사람들과 대화하세요 .",
+        description=f"어서 오세요, {member.mention}님!  **마크**서버에 오신것을 환영합니다!!\n\n <#100000000000000014>에서 역할을 받고 <#100000000000000004>에서 다른 사람들과 대화하세요 .",
         color=0x87CEEB
     )
     embed.set_thumbnail(url=member.display_avatar.url)
@@ -1490,7 +1490,7 @@ def 채굴정보_갱신(user_id, **값):
         )
 
 거래알림_기준 = 0.10
-주가알림채널 = 100000000000000011
+주가알림채널 = 100000000000000012
  
  
 async def 거래알림(이름, 코드, 이전가, 새가격):
@@ -1960,6 +1960,244 @@ async def 칭호(ctx, 용도: str = None, *, 내용: str = None):
 소개글_최대 = 1000
 cursor.execute("CREATE TABLE IF NOT EXISTS user_intro (user_id TEXT PRIMARY KEY, text TEXT NOT NULL, writer TEXT, updated TEXT)")
 conn.commit()
+
+
+# ------------------------------------------------------------
+# 라노벨 포럼 → 웹 (2026-11-29). 포럼 글 하나 = 소설 한 권 (웹 /novel 에 보임, 저장은 tools 라노벨 칸)
+#   첫 메시지: `태그: a, b` / `주제: …` / `목차:` + `- 1장: 제목` 줄, `소개: …`. 머리말 없이 짧은 글(60자 이하)이면 그게 주제, 300자까지는 소개, 그보다 길면 본문.
+#   본문 = 글쓴이(글 주인)의 그 뒤 메시지들 (.txt 첨부도 읽음). 메시지 첫 줄이 `1화`·`2장: 제목`·`# 제목`·`Chapter 3` 처럼 생겼으면 거기서 새 화,
+#   그런 줄이 하나도 없으면 메시지 하나가 한 화(앞 메시지가 1,800자↑면 2000자 제한에 잘린 걸로 보고 이어 붙임). 화 제목은 그 줄 → 목차 → `N화`. 본문이 `소설_최소글자` 미만이면 소설로 안 만든다(안내·잡담 글).
+#   표지 = 글쓴이 메시지의 첫 그림 첨부 (웹에서 바꾼 표지는 안 덮음). 글·메시지가 바뀌면 `소설예약`이 몇 초 모았다가 통째로 다시 읽는다.
+# ------------------------------------------------------------
+소설_포럼 = 100000000000000019
+소설_최소글자 = 300
+소설_지연초 = 6
+_소설_머리 = re.compile(r"^\s*(태그|주제|장르|소개|줄거리|목차)\s*[:：]\s*(.*)$")
+_소설_화제목 = re.compile(r"^\s*(?:#{1,3}\s*(?P<h>.+)|(?:제\s*)?(?P<n>\d{1,4})\s*(?:화|장|편|회)(?![가-힣])\s*[:：.\-)]?\s*(?P<t>.*)|(?:chapter|ep\.?|episode)\s*(?P<n2>\d{1,4})\s*[:：.\-)]?\s*(?P<t2>.*))\s*$", re.I)
+_소설작업 = {}
+_소설_처음 = False
+
+
+def 소설_머리말(글):
+    """첫 메시지 → (주제, 태그, 목차, 소개, 본문으로 쓸 글)"""
+    주제, 태그, 목차, 소개, 나머지, 칸 = "", [], [], [], [], None
+    for 줄 in (글 or "").splitlines():
+        m = _소설_머리.match(줄)
+        if m:
+            키, 값 = m.groups()
+            칸 = None
+            if 키 == "태그":
+                태그 += [t.strip(" #") for t in re.split(r"[,，/#]", 값) if t.strip(" #")]
+            elif 키 in ("주제", "장르"):
+                주제 = 값.strip()
+            elif 키 in ("소개", "줄거리"):
+                칸 = "소개"
+                if 값.strip():
+                    소개.append(값.strip())
+            else:
+                칸 = "목차"
+            continue
+        if 칸 == "목차" and 줄.strip():
+            목차.append(re.sub(r"^\s*[-*•·]\s*", "", 줄).strip())
+        elif 칸 == "소개":
+            소개.append(줄)
+        else:
+            나머지.append(줄)
+    남은글 = "\n".join(나머지).strip()
+    본문 = ""
+    if 남은글:
+        if not (주제 or 태그 or 목차) and len(남은글) <= 60:
+            주제 = 남은글
+        elif len(남은글) <= 300 and not 소개:
+            소개 = [남은글]
+        else:
+            본문 = 남은글
+    return 주제[:40], 태그[:15], 목차, "\n".join(소개).strip(), 본문
+
+
+def 소설_회차나누기(조각들, 목차):
+    """글쓴이 메시지 글들 → [(제목, 본문)]"""
+    조각들 = [c for c in 조각들 if c.strip()]
+    def 머리(c):
+        첫 = next((l for l in c.splitlines() if l.strip()), "")
+        return _소설_화제목.match(첫) if len(첫) <= 60 else None
+    def 제목(m, i):
+        if m:
+            g = m.groupdict()
+            if g["h"]:
+                return g["h"].strip()
+            n = g["n"] or g["n2"]
+            t = (g["t"] or g["t2"] or "").strip()
+            if not t and 목차 and int(n) - 1 < len(목차):
+                return 목차[int(n) - 1]
+            return f"{n}화" + (f": {t}" if t else "")
+        return 목차[i] if i < len(목차) else f"{i + 1}화"
+    def 첫줄뺌(c):
+        줄 = c.splitlines()
+        k = next(i for i, l in enumerate(줄) if l.strip())
+        return "\n".join(줄[k + 1:]).strip("\n")
+    if not any(머리(c) for c in 조각들):
+        묶음 = []                       # 앞 메시지가 2000자 제한 근처(1,800자↑)면 잘린 것으로 보고 이어 붙인다
+        for i, c in enumerate(조각들):
+            if 묶음 and len(조각들[i - 1]) >= 1800:
+                묶음[-1].append(c)
+            else:
+                묶음.append([c])
+        return [(제목(None, i), "\n".join(x.strip("\n") for x in g).strip()) for i, g in enumerate(묶음)]
+    회차 = []
+    for c in 조각들:
+        m = 머리(c)
+        if m or not 회차:
+            회차.append([제목(m, len(회차)), [첫줄뺌(c) if m else c]])
+        else:
+            회차[-1][1].append(c)
+    return [(t, "\n\n".join(x.strip("\n") for x in 몸).strip()) for t, 몸 in 회차]
+
+
+async def 소설동기화(thread_id):
+    """포럼 글 하나를 다시 읽어 소설로 저장 (없어졌거나 짧으면 지운다)"""
+    try:
+        th = bot.get_channel(thread_id) or await bot.fetch_channel(thread_id)
+    except discord.NotFound:
+        tools.소설삭제_디코(thread_id)
+        return
+    except discord.HTTPException as e:
+        print(f"[{datetime.now()}] 라노벨 글 못 읽음 {thread_id}: {e}")
+        return
+    if not isinstance(th, discord.Thread) or th.parent_id != 소설_포럼:
+        return
+    메시지들 = [m async for m in th.history(limit=3000, oldest_first=True)]
+    첫 = next((m for m in 메시지들 if m.id == th.id), None)
+    주인 = th.owner_id or (첫.author.id if 첫 else None)
+    주제, 태그, 목차, 소개, 첫본문 = 소설_머리말(첫.content if 첫 else "")
+    태그 = (태그 + [t.name for t in getattr(th, "applied_tags", [])])[:15]
+    조각들, 표지 = ([첫본문] if 첫본문 else []), None
+    for m in 메시지들:
+        if m.author.id != 주인 or m.author.bot:
+            continue
+        for a in m.attachments:
+            이름 = (a.filename or "").lower()
+            if 표지 is None and (a.content_type or "").startswith("image/") and a.size <= 8_000_000:
+                try:
+                    표지 = (await a.read(), 이름.rsplit(".", 1)[-1] if "." in 이름 else "jpg")
+                except discord.HTTPException:
+                    pass
+            elif m.id != th.id and 이름.endswith(".txt") and a.size <= 2_000_000:
+                try:
+                    조각들.append((await a.read()).decode("utf-8", "replace"))
+                except discord.HTTPException:
+                    pass
+        if m.id != th.id and m.content.strip():
+            조각들.append(m.content)
+    if sum(len(c) for c in 조각들) < 소설_최소글자:
+        tools.소설삭제_디코(th.id)
+        return
+    회차 = 소설_회차나누기(조각들, 목차)
+    멤버 = th.guild.get_member(주인) if 주인 else None
+    if 멤버 is None and 주인:
+        try:
+            멤버 = await th.guild.fetch_member(주인)
+        except discord.HTTPException:
+            멤버 = None
+    이름 = 멤버.display_name if 멤버 else (첫.author.display_name if 첫 else "익명")
+    nid = tools.소설저장_디코(th.id, 주인 or 0, 이름, th.name, 주제, 태그, 소개, 회차, 표지, 생성=th.created_at.astimezone().isoformat(timespec="seconds") if th.created_at else None)
+    print(f"[{datetime.now()}] 라노벨 동기화: #{nid} {th.name} ({len(회차)}화)")
+
+
+async def _소설지연(thread_id):
+    await asyncio.sleep(소설_지연초)
+    _소설작업.pop(thread_id, None)
+    try:
+        await 소설동기화(thread_id)
+    except Exception as e:
+        print(f"[{datetime.now()}] 라노벨 동기화 실패 {thread_id}: {e!r}")
+
+
+def 소설예약(thread_id):
+    t = _소설작업.get(thread_id)
+    if t and not t.done():
+        t.cancel()
+    _소설작업[thread_id] = asyncio.create_task(_소설지연(thread_id))
+
+
+def _소설글인가(ch):
+    return isinstance(ch, discord.Thread) and ch.parent_id == 소설_포럼
+
+
+async def _소설_메시지(m):
+    if _소설글인가(m.channel) and not m.author.bot:
+        소설예약(m.channel.id)
+
+
+async def _소설_원본바뀜(p):
+    ch = bot.get_channel(p.channel_id)
+    if ch is None:
+        if p.channel_id:
+            tools.cursor.execute("SELECT 1 FROM novels WHERE thread_id = ?", (str(p.channel_id),))
+            if tools.cursor.fetchone():
+                소설예약(p.channel_id)
+        return
+    if _소설글인가(ch):
+        소설예약(ch.id)
+
+
+async def _소설_글삭제(p):
+    if p.parent_id == 소설_포럼:
+        tools.소설삭제_디코(p.thread_id)
+
+
+async def _소설_글생성(th):
+    if _소설글인가(th):
+        소설예약(th.id)
+
+
+async def _소설_글수정(before, after):
+    if _소설글인가(after) and (before.name != after.name or before.applied_tags != after.applied_tags):
+        소설예약(after.id)
+
+
+async def 소설전체동기화():
+    """켤 때 한 번: 포럼의 글을 전부 다시 읽고, 사라진 글의 소설은 지운다"""
+    포럼 = bot.get_channel(소설_포럼)
+    if 포럼 is None:
+        try:
+            포럼 = await bot.fetch_channel(소설_포럼)
+        except discord.HTTPException as e:
+            print(f"[{datetime.now()}] 라노벨 포럼을 못 찾음: {e}")
+            return
+    글들 = list(포럼.threads)
+    try:
+        글들 += [t async for t in 포럼.archived_threads(limit=None)]
+    except discord.HTTPException as e:
+        print(f"[{datetime.now()}] 라노벨 보관 글 못 읽음: {e}")
+        return
+    있음 = {str(t.id) for t in 글들}
+    for t in 글들:
+        try:
+            await 소설동기화(t.id)
+        except Exception as e:
+            print(f"[{datetime.now()}] 라노벨 동기화 실패 {t.name}: {e!r}")
+        await asyncio.sleep(1)
+    tools.cursor.execute("SELECT thread_id FROM novels WHERE source = 'discord'")
+    for (tid,) in tools.cursor.fetchall():
+        if tid not in 있음:
+            tools.소설삭제_디코(tid)
+
+
+async def _소설_준비():
+    global _소설_처음
+    if not _소설_처음:
+        _소설_처음 = True
+        asyncio.create_task(소설전체동기화())
+
+
+bot.add_listener(_소설_메시지, "on_message")
+bot.add_listener(_소설_원본바뀜, "on_raw_message_edit")
+bot.add_listener(_소설_원본바뀜, "on_raw_message_delete")
+bot.add_listener(_소설_글삭제, "on_raw_thread_delete")
+bot.add_listener(_소설_글생성, "on_thread_create")
+bot.add_listener(_소설_글수정, "on_thread_update")
+bot.add_listener(_소설_준비, "on_ready")
 
 
 # ------------------------------------------------------------
@@ -3208,9 +3446,9 @@ async def _거래량순위(ctx):
 음악봇 = None
 
 음악채널코드 = {
-    "1": 100000000000000004,
-    "2": 100000000000000009,
-    "3": 100000000000000017,
+    "1": 100000000000000005,
+    "2": 100000000000000010,
+    "3": 100000000000000018,
 }
 
 # 대기열의 각 곡: {"파일": 경로, "이름": 표시이름, "삭제": 재생 후 파일 삭제 여부, "반복": 플레이리스트 이름(반복 재생일 때만)}
@@ -5845,7 +6083,7 @@ async def 서버끄기(ctx, 옵션: str = None):
 복권_환원율 = 0.9
 복권_추첨요일 = 6             # 일요일
 복권_추첨시 = 21
-복권알림채널 = 100000000000000011
+복권알림채널 = 100000000000000012
 
 cursor.execute("CREATE TABLE IF NOT EXISTS lottery_tickets (round TEXT, user_id TEXT, qty INTEGER DEFAULT 0, PRIMARY KEY (round, user_id))")
 cursor.execute("CREATE TABLE IF NOT EXISTS lottery_draws (round TEXT PRIMARY KEY, winner TEXT, pot INTEGER, tickets INTEGER, drawn_at TEXT)")
@@ -5971,8 +6209,8 @@ async def 서버주소(ctx):
 
 #관리자 명령어 구역
 
-관리자=100000000000000005
-부관리자=100000000000000008
+관리자=100000000000000006
+부관리자=100000000000000009
 관리자만 = commands.check(_관리자인가)       # has_any_role 은 DM 에서 늘 실패해서 대신 씀
 
 
@@ -6448,7 +6686,7 @@ async def 유통량(ctx, 코드: str = None, 수량: str = None):
 # 여기서는 틱_초마다 엔진을 돌리고 알림만 보낸다. 장이 닫혀 있으면 엔진이 아무것도 안 한다.
 # 코인은 코인시세갱신 루프가 업비트 시세로 따로 갱신한다.
 # ============================================================
-주가알림채널 = 100000000000000011
+주가알림채널 = 100000000000000012
 
 호재_문구 = [
     "신제품 발표가 시장의 호평을 받았습니다",

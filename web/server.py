@@ -19,6 +19,8 @@ from datetime import datetime, timedelta
 from urllib.parse import urlencode
 import math
 import json
+import io
+import re
 import httpx
 from fastapi import FastAPI, Request, HTTPException, Query
 from fastapi.responses import RedirectResponse, FileResponse, JSONResponse
@@ -1359,6 +1361,397 @@ import TRPG  # noqa: E402
 with _db락:
     tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_saves (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated TEXT)")
     tools.conn.commit()
+
+
+# ============================================================
+# 라노벨 (웹) — 목록·읽기·쓰기·EPUB·AI. 저장은 tools 라노벨 칸, 디스코드 포럼 글은 봇이 넣는다.
+#   AI 글은 Gemini(`소설_AI모델`), 표지는 Gemini 이미지 → 무료 키에선 막혀 있어(한도 0) Pollinations 로 넘어간다.
+#   AI 는 오래 걸려서(nginx 60초 한도) 작업을 만들고 `/api/novel-ai/job/{id}` 로 결과를 물어본다.
+# ============================================================
+import base64
+from urllib.parse import quote
+from fastapi.responses import Response
+
+소설_서버 = 100000000000000003                # 라노벨 포럼이 있는 서버 (글 링크용)
+소설_AI한도 = {"text": 20, "cover": 8}          # 하루 (관리자는 없음)
+소설_AI모델 = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+소설_이미지모델 = "gemini-3.1-flash-image"
+소설_분량 = {"short": 2000, "normal": 4000, "long": 7000}
+_소설작업 = {}
+_소설작업락 = threading.Lock()
+_소설_이미지막힘 = [0.0]
+_제미나이 = [None]
+
+
+def _제미나이클라이언트():
+    if _제미나이[0] is None:
+        from google import genai
+        키 = os.environ.get("GEMINI_API_KEY", "")
+        if not 키:
+            for 줄 in open(os.path.join(BOT_DIR, ".env"), encoding="utf-8"):
+                if 줄.strip().startswith("GEMINI_API_KEY"):
+                    키 = 줄.split("=", 1)[1].strip().strip("'\"")
+        _제미나이[0] = genai.Client(api_key=키)
+    return _제미나이[0]
+
+
+def _소설관리자(uid):
+    with _db락:
+        try:
+            import RPG
+            return bool(RPG.관리자인가(uid))
+        except Exception:
+            return False
+
+
+def _소설공개(n):
+    return {
+        "id": n["id"], "title": n["title"], "theme": n["theme"], "tags": n["tags"], "synopsis": n["synopsis"],
+        "cover": f"novel/cover/{n['id']}?v={quote(n['cover'])}" if n["cover"] else None,
+        "author": n["author_name"] or "익명", "authorId": str(n["author_id"] or ""), "source": n["source"],
+        "thread": f"https://discord.com/channels/{소설_서버}/{n['thread_id']}" if n["source"] == "discord" and n["thread_id"] else None,
+        "chapters": n.get("chapters", len(n.get("chapterList", []))), "chars": n.get("chars", sum(c["chars"] or 0 for c in n.get("chapterList", []))),
+        "views": n["views"] or 0, "updated": n["updated"], "created": n["created"], "hidden": bool(n["hidden"]),
+    }
+
+
+def _소설가져오기(nid):
+    with _db락:
+        n = tools.소설(nid)
+    if not n:
+        raise HTTPException(status_code=404, detail="없는 소설이에요.")
+    return n
+
+
+def _소설주인(request, nid, 웹만=False):
+    user = _로그인유저(request)
+    n = _소설가져오기(nid)
+    if str(n["author_id"]) != str(user["id"]) and not _소설관리자(user["id"]):
+        raise HTTPException(status_code=403, detail="작가만 고칠 수 있어요.")
+    if 웹만 and n["source"] == "discord":
+        raise HTTPException(status_code=400, detail="디스코드 포럼 소설은 포럼에서 고쳐요.")
+    return user, n
+
+
+def _소설글(v, 최대):
+    return str(v or "").replace("\r", "")[:최대]
+
+
+def _소설태그(v):
+    if isinstance(v, str):
+        v = re.split(r"[,，#]", v)
+    return [str(t).strip()[:20] for t in (v or []) if str(t).strip()][:15]
+
+
+@app.get("/novel")
+def 소설화면():
+    return FileResponse(os.path.join(STATIC_DIR, "novel.html"), headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/novel/cover/{nid}")
+def 소설표지(nid: int):
+    n = _소설가져오기(nid)
+    if not n["cover"]:
+        raise HTTPException(status_code=404, detail="표지 없음")
+    p = os.path.join(tools.소설_표지폴더, os.path.basename(n["cover"]))
+    if not os.path.exists(p):
+        raise HTTPException(status_code=404, detail="표지 없음")
+    return FileResponse(p, headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/api/novels")
+def 소설목록API(request: Request):
+    user = request.session.get("user")
+    with _db락:
+        목록 = tools.소설목록()
+    return {"ok": True, "me": ({"id": str(user["id"]), "name": user["name"], "admin": _소설관리자(user["id"])} if user else None),
+            "novels": [_소설공개(n) for n in 목록]}
+
+
+@app.get("/api/novels/{nid}")
+def 소설상세API(nid: int, request: Request, full: int = 0):
+    n = _소설가져오기(nid)
+    user = request.session.get("user")
+    if n["hidden"] and not (user and _소설관리자(user["id"])):
+        raise HTTPException(status_code=404, detail="없는 소설이에요.")
+    d = _소설공개(n)
+    d["chapterList"] = [{"idx": c["idx"], "title": c["title"], "chars": c["chars"]} for c in n["chapterList"]]
+    d["canEdit"] = bool(user and (str(user["id"]) == str(n["author_id"]) or _소설관리자(user["id"])))
+    if full and d["canEdit"]:                 # 편집 화면: 본문까지
+        with _db락:
+            d["chapterList"] = [{"idx": c["idx"], "title": c["title"], "body": c["body"]} for c in tools.소설(nid, 본문=True)["chapterList"]]
+    return {"ok": True, "novel": d}
+
+
+@app.post("/api/novels/{nid}/view")
+def 소설조회수(nid: int, request: Request):
+    _쓰기요청_확인(request)
+    본 = request.session.get("novel_seen") or []
+    if nid not in 본:
+        request.session["novel_seen"] = (본 + [nid])[-200:]
+        _실행("UPDATE novels SET views = COALESCE(views, 0) + 1 WHERE id = ?", (nid,))
+    return {"ok": True}
+
+
+@app.get("/api/novels/{nid}/chapters/{idx}")
+def 소설회차API(nid: int, idx: int):
+    n = _소설가져오기(nid)
+    if n["hidden"]:
+        raise HTTPException(status_code=404, detail="없는 소설이에요.")
+    with _db락:
+        c = tools.소설회차(nid, idx)
+    if not c:
+        raise HTTPException(status_code=404, detail="없는 화예요.")
+    return {"ok": True, "chapter": c, "title": n["title"], "chapterList": [{"idx": x["idx"], "title": x["title"]} for x in n["chapterList"]]}
+
+
+@app.get("/api/novels/{nid}/epub")
+def 소설epubAPI(nid: int):
+    with _db락:
+        r = tools.소설epub(nid)
+    if not r:
+        raise HTTPException(status_code=404, detail="없는 소설이에요.")
+    이름, 데이터 = r
+    return Response(데이터, media_type="application/epub+zip",
+                    headers={"Content-Disposition": f"attachment; filename=\"novel_{nid}.epub\"; filename*=UTF-8''{quote(이름)}"})
+
+
+@app.post("/api/novels")
+async def 소설만들기(request: Request):
+    _쓰기요청_확인(request)
+    user = _로그인유저(request)
+    _속도제한(("novel", user["id"]), 2)
+    b = await request.json()
+    제목 = _소설글(b.get("title"), tools.소설_제목최대).strip()
+    if not 제목:
+        raise HTTPException(status_code=400, detail="제목을 적어 주세요.")
+    with _db락:
+        c = tools.cursor
+        c.execute("SELECT COUNT(*) FROM novels WHERE author_id = ? AND source != 'discord'", (str(user["id"]),))
+        if c.fetchone()[0] >= 50:
+            raise HTTPException(status_code=400, detail="웹 소설은 한 사람당 50권까지예요.")
+        지금 = datetime.now().isoformat(timespec="seconds")
+        c.execute("INSERT INTO novels (source, author_id, author_name, title, theme, tags, synopsis, created, updated) VALUES ('web', ?, ?, ?, ?, ?, ?, ?, ?)",
+                  (str(user["id"]), user["name"], 제목, _소설글(b.get("theme"), 40), json.dumps(_소설태그(b.get("tags")), ensure_ascii=False),
+                   _소설글(b.get("synopsis"), 2000), 지금, 지금))
+        nid = c.lastrowid
+        if b.get("chapters"):
+            tools.소설회차교체(nid, [(_소설글(x.get("title"), 100), _소설글(x.get("body"), tools.소설_회차최대)) for x in b["chapters"]])
+        tools.conn.commit()
+    return {"ok": True, "id": nid}
+
+
+@app.put("/api/novels/{nid}")
+async def 소설고치기(nid: int, request: Request):
+    _쓰기요청_확인(request)
+    _소설주인(request, nid, 웹만=True)
+    b = await request.json()
+    제목 = _소설글(b.get("title"), tools.소설_제목최대).strip()
+    if not 제목:
+        raise HTTPException(status_code=400, detail="제목을 적어 주세요.")
+    with _db락:
+        tools.cursor.execute("UPDATE novels SET title = ?, theme = ?, tags = ?, synopsis = ?, updated = ? WHERE id = ?",
+                             (제목, _소설글(b.get("theme"), 40), json.dumps(_소설태그(b.get("tags")), ensure_ascii=False), _소설글(b.get("synopsis"), 2000),
+                              datetime.now().isoformat(timespec="seconds"), nid))
+        if isinstance(b.get("chapters"), list):
+            tools.소설회차교체(nid, [(_소설글(x.get("title"), 100), _소설글(x.get("body"), tools.소설_회차최대)) for x in b["chapters"]])
+        tools.conn.commit()
+    return {"ok": True}
+
+
+@app.delete("/api/novels/{nid}")
+def 소설지우기(nid: int, request: Request):
+    _쓰기요청_확인(request)
+    user, n = _소설주인(request, nid)
+    with _db락:
+        if n["source"] == "discord":       # 포럼 글은 다시 동기화되니 숨긴다 (관리자만)
+            if not _소설관리자(user["id"]):
+                raise HTTPException(status_code=400, detail="디스코드 포럼 소설은 포럼 글을 지우면 사라져요.")
+            tools.cursor.execute("UPDATE novels SET hidden = 1 - COALESCE(hidden, 0) WHERE id = ?", (nid,))
+            tools.conn.commit()
+        else:
+            tools.소설삭제(nid)
+    return {"ok": True}
+
+
+def _소설표지넣기(nid, 데이터):
+    """그림 bytes → 세로 1200px 안 JPEG 로 저장"""
+    from PIL import Image
+    try:
+        im = Image.open(io.BytesIO(데이터))
+        im.load()
+    except Exception:
+        raise HTTPException(status_code=400, detail="그림 파일이 아니에요.")
+    im = im.convert("RGB")
+    if im.height > 1200:
+        im = im.resize((round(im.width * 1200 / im.height), 1200))
+    b = io.BytesIO()
+    im.save(b, "JPEG", quality=88)
+    with _db락:
+        return tools.소설표지저장(nid, b.getvalue(), "jpg")
+
+
+@app.post("/api/novels/{nid}/cover")
+async def 소설표지올리기(nid: int, request: Request):
+    _쓰기요청_확인(request)
+    _소설주인(request, nid)
+    b = await request.json()
+    s = str(b.get("data") or "")
+    if len(s) > 12_000_000:
+        raise HTTPException(status_code=413, detail="그림이 너무 커요 (8MB까지).")
+    try:
+        데이터 = base64.b64decode(s.split(",", 1)[-1])
+    except Exception:
+        raise HTTPException(status_code=400, detail="그림을 못 읽었어요.")
+    _소설표지넣기(nid, 데이터)
+    return {"ok": True}
+
+
+# ---------- AI ----------
+def _소설AI시작(user, 종류, 일):
+    """한도 확인 후 백그라운드 작업 → 작업 id"""
+    uid = str(user["id"])
+    with _소설작업락:
+        if any(j["user"] == uid and j["status"] == "run" for j in _소설작업.values()):
+            raise HTTPException(status_code=429, detail="AI가 아직 다른 걸 쓰는 중이에요.")
+    관리자 = _소설관리자(user["id"])
+    with _db락:
+        if not tools.소설AI사용(uid, 종류, None if 관리자 else 소설_AI한도[종류]):
+            raise HTTPException(status_code=429, detail=f"오늘 AI {'글쓰기' if 종류 == 'text' else '표지'}는 {소설_AI한도[종류]}번까지예요.")
+    jid = secrets.token_hex(8)
+    with _소설작업락:
+        for k in [k for k, j in _소설작업.items() if time.time() - j["t"] > 1800]:
+            del _소설작업[k]
+        _소설작업[jid] = {"user": uid, "status": "run", "t": time.time(), "result": None, "error": None}
+
+    def 실행():
+        try:
+            결과 = 일()
+            with _소설작업락:
+                _소설작업[jid].update(status="done", result=결과)
+        except HTTPException as e:
+            with _소설작업락:
+                _소설작업[jid].update(status="error", error=e.detail)
+        except Exception as e:
+            print(f"[{datetime.now()}] 라노벨 AI 실패: {e!r}")
+            with _소설작업락:
+                _소설작업[jid].update(status="error", error="AI가 지금 바빠요. 잠시 뒤 다시 해 주세요.")
+    threading.Thread(target=실행, daemon=True).start()
+    return jid
+
+
+@app.get("/api/novel-ai/job/{jid}")
+def 소설AI결과(jid: str, request: Request):
+    user = _로그인유저(request)
+    with _소설작업락:
+        j = _소설작업.get(jid)
+        if not j or j["user"] != str(user["id"]):
+            raise HTTPException(status_code=404, detail="없는 작업이에요.")
+        return {"ok": True, "status": j["status"], "result": j["result"], "error": j["error"]}
+
+
+_소설_AI지시 = ("너는 한국어 라이트노벨 작가다. 생생한 장면 묘사와 대사, 짧은 문단, 라이트노벨 특유의 경쾌한 문체로 쓴다. "
+             "15세 이용가 수위를 지키고(노골적 성묘사·과도한 잔혹 묘사 금지), 실존 인물을 비방하지 않는다. 결과는 요청한 JSON 으로만 답한다.")
+
+
+def _소설AI글(내용, 분량):
+    from google.genai import types
+    설정 = types.GenerateContentConfig(system_instruction=_소설_AI지시, response_mime_type="application/json",
+                                     max_output_tokens=min(30000, 분량 * 3), temperature=1.0)
+    마지막 = None
+    for 모델 in 소설_AI모델:
+        for 번 in range(2):
+            try:
+                r = _제미나이클라이언트().models.generate_content(model=모델, contents=내용, config=설정)
+                return json.loads(r.text)
+            except Exception as e:
+                마지막 = e
+                time.sleep(3 + 5 * 번)
+    raise 마지막
+
+
+@app.post("/api/novel-ai/draft")
+async def 소설AI처음(request: Request):
+    _쓰기요청_확인(request)
+    user = _로그인유저(request)
+    b = await request.json()
+    아이디어 = _소설글(b.get("premise"), 2000).strip()
+    if not 아이디어:
+        raise HTTPException(status_code=400, detail="어떤 이야기인지 적어 주세요.")
+    분량 = 소설_분량.get(b.get("length"), 4000)
+    주제, 태그 = _소설글(b.get("theme"), 40), ", ".join(_소설태그(b.get("tags")))
+
+    def 일():
+        d = _소설AI글(f"새 라이트노벨을 시작한다.\n아이디어: {아이디어}\n" + (f"주제/장르: {주제}\n" if 주제 else "") + (f"태그: {태그}\n" if 태그 else "")
+                     + f"1화 본문은 약 {분량}자. JSON: {{\"title\": 작품 제목(20자 이내), \"theme\": 장르(10자 이내), \"tags\": [태그 3~6개], "
+                       "\"synopsis\": 소개 2~4문장, \"chapterTitle\": 1화 제목(번호 없이), \"body\": 1화 본문(문단은 빈 줄로 구분)}", 분량)
+        return {k: d.get(k) for k in ("title", "theme", "tags", "synopsis", "chapterTitle", "body")}
+    return {"ok": True, "job": _소설AI시작(user, "text", 일)}
+
+
+@app.post("/api/novel-ai/next")
+async def 소설AI이어쓰기(request: Request):
+    _쓰기요청_확인(request)
+    user = _로그인유저(request)
+    b = await request.json()
+    분량 = 소설_분량.get(b.get("length"), 4000)
+    앞글 = _소설글(b.get("previous"), 200000)[-14000:]
+    지시 = _소설글(b.get("direction"), 1500).strip()
+    머리 = (f"작품 제목: {_소설글(b.get('title'), 60)}\n주제: {_소설글(b.get('theme'), 40)}\n태그: {', '.join(_소설태그(b.get('tags')))}\n"
+          f"소개: {_소설글(b.get('synopsis'), 2000)}\n")
+    n화 = int(b.get("chapterNo") or 1)
+
+    def 일():
+        d = _소설AI글(머리 + (f"\n지금까지 내용(끝부분):\n{앞글}\n" if 앞글 else "") + f"\n이어서 {n화}화를 써라. 약 {분량}자."
+                     + (f"\n작가의 요청: {지시}" if 지시 else "") + "\nJSON: {\"chapterTitle\": 이번 화 제목(번호 없이), \"body\": 본문(문단은 빈 줄로 구분)}", 분량)
+        return {"chapterTitle": d.get("chapterTitle"), "body": d.get("body")}
+    return {"ok": True, "job": _소설AI시작(user, "text", 일)}
+
+
+def _소설표지그림(영어):
+    """표지 그림 bytes — Gemini 이미지(무료 키는 막힘, 한 시간 쉼) → Pollinations"""
+    if time.time() > _소설_이미지막힘[0]:
+        try:
+            from google.genai import types
+            r = _제미나이클라이언트().models.generate_content(model=소설_이미지모델, contents=영어, config=types.GenerateContentConfig(
+                response_modalities=["IMAGE"], image_config=types.ImageConfig(aspect_ratio="2:3")))
+            for p in r.candidates[0].content.parts:
+                if p.inline_data and p.inline_data.data:
+                    return p.inline_data.data
+        except Exception as e:
+            print(f"[{datetime.now()}] 라노벨 표지: Gemini 이미지 실패 → Pollinations ({str(e)[:80]})")
+            _소설_이미지막힘[0] = time.time() + 3600
+    r = httpx.get(f"https://image.pollinations.ai/prompt/{quote(영어)}", params={"width": 768, "height": 1152, "nologo": "true", "seed": secrets.randbelow(10**9)},
+                  timeout=120, follow_redirects=True)
+    r.raise_for_status()
+    if not r.headers.get("content-type", "").startswith("image/"):
+        raise HTTPException(status_code=502, detail="그림 서비스가 그림을 안 줬어요.")
+    return r.content
+
+
+@app.post("/api/novels/{nid}/cover-ai")
+async def 소설AI표지(nid: int, request: Request):
+    _쓰기요청_확인(request)
+    user, n = _소설주인(request, nid)
+    b = await request.json()
+    추가 = _소설글(b.get("extra"), 500)
+
+    def 일():
+        from google.genai import types
+        글 = (f"제목: {n['title']}\n주제: {n['theme']}\n태그: {', '.join(n['tags'])}\n소개: {(n['synopsis'] or '')[:800]}\n" + (f"작가 요청: {추가}\n" if 추가 else ""))
+        영어 = n["title"]
+        for 모델 in 소설_AI모델[::-1]:
+            try:
+                r = _제미나이클라이언트().models.generate_content(model=모델, contents=글 + "\n위 라이트노벨의 표지 그림을 그릴 영어 프롬프트를 60단어 이내로 한 문단만 써라. "
+                    "인물·배경·분위기·구도를 구체적으로, 'Japanese light novel cover illustration, anime style, vertical composition, no text, no letters' 를 꼭 넣어라.",
+                    config=types.GenerateContentConfig(max_output_tokens=400))
+                영어 = (r.text or "").strip()[:900] or 영어
+                break
+            except Exception:
+                time.sleep(2)
+        _소설표지넣기(nid, _소설표지그림(영어))
+        return {"cover": f"novel/cover/{nid}?v={int(time.time())}"}
+    return {"ok": True, "job": _소설AI시작(user, "cover", 일)}
 
 
 @app.get("/rocket")

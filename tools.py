@@ -3123,7 +3123,7 @@ def AI플레이리스트(user_id, action, name=None, query=None, from_pos=None, 
     if action == "create":
         return M.플리생성(name)
     if action == "delete":
-        관리 = {100000000000000005, 100000000000000008}
+        관리 = {100000000000000006, 100000000000000009}
         if not (m and {r.id for r in m.roles} & 관리):
             return "플레이리스트 통째로 지우기는 관리자만 할 수 있습니다. 유저에게 그렇게 알려주세요."
         return M.플리제거(name)
@@ -3893,7 +3893,7 @@ def _관리자uid(user_id):
     봇 = _봇()
     for g in (봇.guilds if 봇 else []):
         m = g.get_member(int(user_id))
-        if m and {r.id for r in m.roles} & {100000000000000005, 100000000000000008}:
+        if m and {r.id for r in m.roles} & {100000000000000006, 100000000000000009}:
             return True
     return False
 
@@ -4637,3 +4637,234 @@ def 실행(이름, args, user_id, channel_id=None):
         return 결과["text"], 첨부
 
     return 결과, None
+
+# ============================================================
+# 라노벨 — 디스코드 포럼 글·웹에서 쓴 소설 (봇·웹 공용)
+#   봇이 포럼 글을 읽어 `소설저장_디코`로 넣고, 웹이 목록·읽기·쓰기·EPUB를 맡는다.
+#   표지 그림은 web/novel_covers/ (디스코드 첨부 = "{id}_discord.확장자", 웹·AI = "{id}_{시각}.확장자")
+# ============================================================
+import html as _html
+
+소설_표지폴더 = os.path.join(BASE_DIR, "web", "novel_covers")
+os.makedirs(소설_표지폴더, exist_ok=True)
+cursor.execute("""CREATE TABLE IF NOT EXISTS novels (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, thread_id TEXT UNIQUE, author_id TEXT, author_name TEXT,
+    title TEXT NOT NULL, theme TEXT, tags TEXT, synopsis TEXT, cover TEXT, created TEXT, updated TEXT,
+    views INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0)""")
+cursor.execute("""CREATE TABLE IF NOT EXISTS novel_chapters (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, novel_id INTEGER NOT NULL, idx INTEGER NOT NULL, title TEXT, body TEXT, updated TEXT)""")
+cursor.execute("CREATE INDEX IF NOT EXISTS idx_novel_chapters ON novel_chapters(novel_id, idx)")
+cursor.execute("CREATE TABLE IF NOT EXISTS novel_ai_usage (user_id TEXT, day TEXT, kind TEXT, n INTEGER, PRIMARY KEY (user_id, day, kind))")
+conn.commit()
+
+소설_제목최대 = 60
+소설_회차최대 = 60000          # 한 화 글자 수
+소설_회차수최대 = 500
+
+
+def _소설지금():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def _소설dict(r):
+    keys = ("id", "source", "thread_id", "author_id", "author_name", "title", "theme", "tags", "synopsis", "cover",
+            "created", "updated", "views", "hidden")
+    d = dict(zip(keys, r))
+    try:
+        d["tags"] = json.loads(d["tags"] or "[]")
+    except ValueError:
+        d["tags"] = []
+    return d
+
+
+_소설열 = "id, source, thread_id, author_id, author_name, title, theme, tags, synopsis, cover, created, updated, views, hidden"
+
+
+def 소설목록(숨김포함=False):
+    """모든 소설 (회차 수·글자 수 포함), 최근 수정 순"""
+    cursor.execute(f"SELECT {_소설열} FROM novels" + ("" if 숨김포함 else " WHERE hidden = 0") + " ORDER BY updated DESC")
+    목록 = [_소설dict(r) for r in cursor.fetchall()]
+    cursor.execute("SELECT novel_id, COUNT(*), COALESCE(SUM(LENGTH(body)), 0) FROM novel_chapters GROUP BY novel_id")
+    통계 = {n: (c, l) for n, c, l in cursor.fetchall()}
+    for d in 목록:
+        d["chapters"], d["chars"] = 통계.get(d["id"], (0, 0))
+    return 목록
+
+
+def 소설(nid, 본문=False):
+    cursor.execute(f"SELECT {_소설열} FROM novels WHERE id = ?", (nid,))
+    r = cursor.fetchone()
+    if not r:
+        return None
+    d = _소설dict(r)
+    cursor.execute("SELECT idx, title, LENGTH(body)" + (", body" if 본문 else "") + " FROM novel_chapters WHERE novel_id = ? ORDER BY idx", (nid,))
+    d["chapterList"] = [{"idx": x[0], "title": x[1], "chars": x[2], **({"body": x[3]} if 본문 else {})} for x in cursor.fetchall()]
+    return d
+
+
+def 소설회차(nid, idx):
+    cursor.execute("SELECT idx, title, body FROM novel_chapters WHERE novel_id = ? AND idx = ?", (nid, idx))
+    r = cursor.fetchone()
+    if not r:
+        return None
+    cursor.execute("SELECT MAX(idx) FROM novel_chapters WHERE novel_id = ?", (nid,))
+    끝 = cursor.fetchone()[0] or 0
+    return {"idx": r[0], "title": r[1], "body": r[2], "prev": r[0] - 1 if r[0] > 1 else None, "next": r[0] + 1 if r[0] < 끝 else None, "last": 끝}
+
+
+def 소설표지저장(nid, 데이터, 확장자, 디코=False):
+    """표지 파일을 저장하고 novels.cover 를 바꾼다. 예전 파일은 지운다"""
+    확장자 = 확장자.lower().lstrip(".")
+    if 확장자 not in ("jpg", "jpeg", "png", "webp", "gif"):
+        확장자 = "jpg"
+    이름 = f"{nid}_discord.{확장자}" if 디코 else f"{nid}_{int(time.time())}.{확장자}"
+    with open(os.path.join(소설_표지폴더, 이름), "wb") as f:
+        f.write(데이터)
+    cursor.execute("SELECT cover FROM novels WHERE id = ?", (nid,))
+    예전 = (cursor.fetchone() or [None])[0]
+    cursor.execute("UPDATE novels SET cover = ?, updated = ? WHERE id = ?", (이름, _소설지금(), nid))
+    conn.commit()
+    if 예전 and 예전 != 이름:
+        try:
+            os.remove(os.path.join(소설_표지폴더, os.path.basename(예전)))
+        except OSError:
+            pass
+    return 이름
+
+
+def 소설회차교체(nid, 회차들):
+    """회차 전부를 [(제목, 본문)] 으로 바꾼다"""
+    cursor.execute("DELETE FROM novel_chapters WHERE novel_id = ?", (nid,))
+    지금 = _소설지금()
+    for i, (제목, 본문) in enumerate(회차들[:소설_회차수최대], 1):
+        cursor.execute("INSERT INTO novel_chapters (novel_id, idx, title, body, updated) VALUES (?, ?, ?, ?, ?)",
+                       (nid, i, (제목 or f"{i}화")[:100], (본문 or "")[:소설_회차최대], 지금))
+
+
+def 소설저장_디코(thread_id, author_id, author_name, title, theme, tags, synopsis, 회차들, 표지=None, 생성=None):
+    """포럼 글 하나를 소설로 넣거나 고친다 (회차는 통째로 다시). 표지 = (bytes, 확장자) — 웹에서 바꾼 표지는 안 덮는다"""
+    thread_id = str(thread_id)
+    지금 = _소설지금()
+    cursor.execute("SELECT id, cover FROM novels WHERE thread_id = ?", (thread_id,))
+    r = cursor.fetchone()
+    값 = (str(author_id), author_name, title[:소설_제목최대], theme or "", json.dumps(tags or [], ensure_ascii=False), synopsis or "")
+    if r:
+        nid, 표지이름 = r
+        cursor.execute("UPDATE novels SET author_id=?, author_name=?, title=?, theme=?, tags=?, synopsis=?, updated=? WHERE id=?", 값 + (지금, nid))
+    else:
+        cursor.execute("INSERT INTO novels (source, thread_id, author_id, author_name, title, theme, tags, synopsis, created, updated) "
+                       "VALUES ('discord', ?, ?, ?, ?, ?, ?, ?, ?, ?)", (thread_id,) + 값 + (생성 or 지금, 지금))
+        nid, 표지이름 = cursor.lastrowid, None
+    소설회차교체(nid, 회차들)
+    conn.commit()
+    if 표지 and (not 표지이름 or "_discord." in 표지이름):
+        소설표지저장(nid, 표지[0], 표지[1], 디코=True)
+    return nid
+
+
+def 소설삭제(nid):
+    cursor.execute("SELECT cover FROM novels WHERE id = ?", (nid,))
+    r = cursor.fetchone()
+    cursor.execute("DELETE FROM novel_chapters WHERE novel_id = ?", (nid,))
+    cursor.execute("DELETE FROM novels WHERE id = ?", (nid,))
+    conn.commit()
+    if r and r[0]:
+        try:
+            os.remove(os.path.join(소설_표지폴더, os.path.basename(r[0])))
+        except OSError:
+            pass
+
+
+def 소설삭제_디코(thread_id):
+    cursor.execute("SELECT id FROM novels WHERE thread_id = ?", (str(thread_id),))
+    r = cursor.fetchone()
+    if r:
+        소설삭제(r[0])
+
+
+def 소설AI사용(user_id, 종류, 한도):
+    """하루 AI 사용 횟수를 하나 올린다. 한도를 넘으면 False"""
+    오늘 = datetime.now().strftime("%Y-%m-%d")
+    cursor.execute("SELECT n FROM novel_ai_usage WHERE user_id = ? AND day = ? AND kind = ?", (str(user_id), 오늘, 종류))
+    n = (cursor.fetchone() or [0])[0]
+    if 한도 is not None and n >= 한도:
+        return False
+    cursor.execute("INSERT INTO novel_ai_usage (user_id, day, kind, n) VALUES (?, ?, ?, 1) "
+                   "ON CONFLICT(user_id, day, kind) DO UPDATE SET n = n + 1", (str(user_id), 오늘, 종류))
+    conn.commit()
+    return True
+
+
+def _소설xhtml(제목, 몸):
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="ko" lang="ko">\n'
+            f'<head><meta charset="utf-8"/><title>{_html.escape(제목)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head>\n<body>\n{몸}\n</body>\n</html>\n')
+
+
+def _소설문단(글):
+    줄 = []
+    for l in (글 or "").replace("\r", "").split("\n"):
+        줄.append(f"<p>{_html.escape(l)}</p>" if l.strip() else '<p class="gap">&#160;</p>')
+    return "\n".join(줄)
+
+
+def 소설epub(nid):
+    """EPUB 3 파일 (파일 이름, bytes). 없으면 None"""
+    n = 소설(nid, 본문=True)
+    if not n:
+        return None
+    uid = f"urn:uuid:woori-novel-{nid}-{(n['updated'] or '').replace(':', '')}"
+    제목, 작가 = n["title"], n["author_name"] or "익명"
+    표지 = None
+    if n["cover"]:
+        p = os.path.join(소설_표지폴더, os.path.basename(n["cover"]))
+        if os.path.exists(p):
+            ext = p.rsplit(".", 1)[-1].lower()
+            표지 = (f"cover.{ext}", {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}.get(ext, "image/jpeg"), open(p, "rb").read())
+    회차 = n["chapterList"]
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr(zipfile.ZipInfo("mimetype"), "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        def w(이름, 내용):
+            z.writestr(이름, 내용, compress_type=zipfile.ZIP_DEFLATED)
+        w("META-INF/container.xml", '<?xml version="1.0"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+          '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+        w("OEBPS/style.css", "body{font-family:serif;line-height:1.8;margin:0 5%;} h1{font-size:1.4em;margin:1.5em 0 1em;} p{margin:0;text-indent:0;} p.gap{height:.8em;}"
+          " .title{text-align:center;margin-top:30%;} .meta{text-align:center;color:#666;} img.cover{max-width:100%;max-height:100%;display:block;margin:0 auto;}")
+        항목, 순서 = [], []
+        if 표지:
+            w(f"OEBPS/{표지[0]}", 표지[2])
+            항목.append(f'<item id="cover-image" href="{표지[0]}" media-type="{표지[1]}" properties="cover-image"/>')
+            w("OEBPS/cover.xhtml", _소설xhtml("표지", f'<img class="cover" src="{표지[0]}" alt="표지"/>'))
+            항목.append('<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>')
+            순서.append('<itemref idref="cover"/>')
+        머리 = (f'<div class="title"><h1>{_html.escape(제목)}</h1><p class="meta">{_html.escape(작가)}</p>'
+              + (f'<p class="meta">주제: {_html.escape(n["theme"])}</p>' if n["theme"] else "")
+              + (f'<p class="meta">태그: {_html.escape(", ".join(n["tags"]))}</p>' if n["tags"] else "") + "</div>"
+              + (f"<h1>소개</h1>{_소설문단(n['synopsis'])}" if n["synopsis"] else ""))
+        w("OEBPS/title.xhtml", _소설xhtml(제목, 머리))
+        항목.append('<item id="title" href="title.xhtml" media-type="application/xhtml+xml"/>')
+        순서.append('<itemref idref="title"/>')
+        목차li, ncx = [], []
+        for c in 회차:
+            파일 = f"ch{c['idx']:04d}.xhtml"
+            w(f"OEBPS/{파일}", _소설xhtml(c["title"], f"<h1>{_html.escape(c['title'])}</h1>\n{_소설문단(c['body'])}"))
+            항목.append(f'<item id="c{c["idx"]}" href="{파일}" media-type="application/xhtml+xml"/>')
+            순서.append(f'<itemref idref="c{c["idx"]}"/>')
+            목차li.append(f'<li><a href="{파일}">{_html.escape(c["title"])}</a></li>')
+            ncx.append(f'<navPoint id="n{c["idx"]}" playOrder="{c["idx"]}"><navLabel><text>{_html.escape(c["title"])}</text></navLabel><content src="{파일}"/></navPoint>')
+        w("OEBPS/nav.xhtml", _소설xhtml("목차", f'<nav epub:type="toc" id="toc"><h1>목차</h1><ol>{"".join(목차li)}</ol></nav>'))
+        항목.append('<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>')
+        w("OEBPS/toc.ncx", '<?xml version="1.0" encoding="utf-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">'
+          f'<head><meta name="dtb:uid" content="{uid}"/></head><docTitle><text>{_html.escape(제목)}</text></docTitle><navMap>{"".join(ncx)}</navMap></ncx>')
+        항목.append('<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>')
+        수정 = (n["updated"] or _소설지금())[:19] + "Z"
+        w("OEBPS/content.opf", '<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="ko">'
+          '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+          f'<dc:identifier id="bookid">{uid}</dc:identifier><dc:title>{_html.escape(제목)}</dc:title><dc:creator>{_html.escape(작가)}</dc:creator>'
+          f'<dc:language>ko</dc:language><meta property="dcterms:modified">{수정}</meta>'
+          + (f'<dc:subject>{_html.escape(n["theme"])}</dc:subject>' if n["theme"] else "")
+          + (f'<dc:description>{_html.escape(n["synopsis"][:500])}</dc:description>' if n["synopsis"] else "")
+          + ('<meta name="cover" content="cover-image"/>' if 표지 else "")
+          + f'</metadata><manifest>{"".join(항목)}</manifest><spine toc="ncx">{"".join(순서)}</spine></package>')
+    안전 = re.sub(r'[\\/:*?"<>|]+', "_", 제목).strip() or f"novel_{nid}"
+    return f"{안전}.epub", b.getvalue()
