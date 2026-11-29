@@ -18,6 +18,7 @@ import threading
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
 import math
+import json
 import httpx
 from fastapi import FastAPI, Request, HTTPException, Query
 from fastapi.responses import RedirectResponse, FileResponse, JSONResponse
@@ -1346,6 +1347,53 @@ async def RPG던전(action: str, request: Request):
 # ============================================================
 
 import TRPG  # noqa: E402
+
+
+# ============================================================
+# 로켓 게임 (웹 전용) — 진행은 브라우저가 계산하고 서버는 저장만 한다.
+# 화폐 SW(스페이스 원)는 봇 돈(users.money)과 완전히 따로다. 환전은 아직 막아 둠(API 없음).
+# ============================================================
+
+로켓_저장최대 = 200_000          # 저장 JSON 글자 수 한도
+
+with _db락:
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_saves (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated TEXT)")
+    tools.conn.commit()
+
+
+@app.get("/rocket")
+def 로켓화면():
+    return FileResponse(os.path.join(STATIC_DIR, "rocket.html"), headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/rocket/save")
+def 로켓불러오기(request: Request):
+    user = request.session.get("user")
+    if not user:
+        return {"ok": True, "loggedIn": False, "data": None}
+    행 = _조회("SELECT data FROM rocket_saves WHERE user_id = ?", (str(user["id"]),))
+    return {"ok": True, "loggedIn": True, "name": user["name"], "data": json.loads(행[0][0]) if 행 else None}
+
+
+@app.post("/api/rocket/save")
+async def 로켓저장(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("rocket", uid), 1.5)
+    원 = (await request.body()).decode("utf-8", "replace")
+    if len(원) > 로켓_저장최대:
+        raise HTTPException(status_code=413, detail="저장 데이터가 너무 커요.")
+    try:
+        몸 = json.loads(원)
+        data = 몸["data"]
+        if not isinstance(data, dict):
+            raise ValueError
+    except Exception:
+        raise HTTPException(status_code=400, detail="잘못된 저장 데이터예요.")
+    _실행("INSERT INTO rocket_saves (user_id, data, updated) VALUES (?, ?, ?) "
+          "ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated",
+          (uid, json.dumps(data, ensure_ascii=False), datetime.now().isoformat(timespec="seconds")))
+    return {"ok": True}
 
 
 @app.get("/trpg")
