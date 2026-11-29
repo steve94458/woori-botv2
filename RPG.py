@@ -1885,6 +1885,10 @@ def _펫찾기(이름, user_id=None):
 #   "광폭": {"턴": 6, "쉼": 3, "상시": {...}, "연속공격": {...}} — 적에게 맞거나 목숨을 잃으면 광폭(층 넘어서도 턴만큼).
 #     그동안 상시가 하나 더 붙고(레벨배율 곱함, 즉사는 안 곱함) 연속공격 표가 이걸로 바뀐다. 끝나면 쉼 턴 동안 맞아도 안 켜짐,
 #     광폭 중이거나 쉬는 중이어도 목숨을 잃으면 턴이 처음부터 (`전투.광폭상태`, `_광폭켜기`)
+#   "콤보": {"시작": 0.02, "증가": 0.00025, "최대": 0.5} — 보스 아닌 적을 한 방에(처음 맞은 그 공격으로, 이어진 스탠드 즉사 포함) 잡으면
+#     콤보 +1, 공격력 ×(1 + 콤보 × C) (C 는 시작에서 한 방 처치마다 +증가, 보너스는 최대까지 — 셋 다 레벨배율 곱함).
+#     보스 아닌 적이 한 방이 아닌 걸로 죽거나(두 번째 공격·도트 등) 내가 목숨을 잃으면 콤보·C 처음으로 (`전투.콤보`, `_콤보처치`).
+#     전투 화면 제목 끝(디코)·오른쪽 위(웹)에 표시
 #   "시간무시": true — 적의 시간 능력 무시: 적 산데비스탄 회피·더 월드 정지가 안 먹는다 (메이드 인 헤븐 가속은 그대로)
 #   조건 {"층턴": N} — 층(싸움)마다 N번째 턴에 한 번만 (확률 대신. 펫이 쓰러져 있었으면 그 뒤 처음 행동 때)
 #   상시 {"공격": 0.15, "치명": 0.1, "치명피해": 0.1} (선택) — 스탠드를 데리고 있으면 늘 공격력 ×(1+공격×배율), 치명 +치명×배율,
@@ -1970,7 +1974,7 @@ def 스탠드능력검사(a):
     """능력 dict 형식 확인. 문제 있으면 이유 문자열, 괜찮으면 None"""
     상시 = a.get("상시") if isinstance(a, dict) else None
     if not isinstance(a, dict) or not a.get("이름") or not isinstance(a.get("효과", []), list) \
-            or not (a.get("효과") or 상시 or a.get("부활충전") or a.get("악세강화") or a.get("시간무시") or a.get("연속공격") or a.get("광폭")):
+            or not (a.get("효과") or 상시 or a.get("부활충전") or a.get("악세강화") or a.get("시간무시") or a.get("연속공격") or a.get("광폭") or a.get("콤보")):
         return "이름과 효과 목록(또는 상시·부활충전)이 필요해요"
     if "부활충전" in a and not (isinstance(a["부활충전"], int) and 1 <= a["부활충전"] <= 3):
         return "부활충전은 1~3 정수"
@@ -1998,6 +2002,12 @@ def 스탠드능력검사(a):
             return "광폭 상시는 상시와 같은 형식"
         if 광.get("연속공격") and 스탠드능력검사({"이름": "-", "연속공격": 광["연속공격"]}):
             return "광폭 연속공격은 연속공격과 같은 형식"
+    if "콤보" in a:
+        콤 = a["콤보"]
+        if not (isinstance(콤, dict) and set(콤) <= {"시작", "증가", "최대"}
+                and all(isinstance(콤.get(k), (int, float)) and 0 <= 콤.get(k) <= 1 for k in ("시작", "증가", "최대"))
+                and 콤["최대"] > 0):
+            return "콤보는 {시작, 증가, 최대} (0~1, 레벨 100에 2배)"
     if "충전최대" in a and not (isinstance(a["충전최대"], int) and a["충전최대"] >= 1):
         return "충전최대는 1 이상 정수"
     if 상시 is not None:
@@ -2958,7 +2968,52 @@ class 전투:
                 if 상시.get("치명피해"):
                     s["치명배율"] = s.get("치명배율", 치명_배율) + 상시["치명피해"] * 배
                 s["회피"] += 상시.get("회피", 0) * 배
+            보너스 = self._콤보보너스()
+            if 보너스:
+                s["무기피해"] *= 1 + 보너스
+                s["공격력"] = round(s["공격력"] * (1 + 보너스))
         return s
+
+    # ---------- 스탠드 콤보 ----------
+    def _콤보능력(self):
+        p = getattr(self, "펫", None)
+        if not p or p["이름"] != "스탠드":
+            return None
+        return next((a for a in p.get("능력들") or [] if a.get("콤보")), None)
+
+    def _콤보보너스(self):
+        """지금 콤보 공격력 보너스 (0 이면 없음)"""
+        a = self._콤보능력()
+        st = getattr(self, "콤보", None)
+        if not a or not st or not st.get("수"):
+            return 0.0
+        배 = 스탠드_레벨배율(self.펫["능력lv"])
+        return min(float(a["콤보"]["최대"]) * 배, st["수"] * st["C"] * 배)
+
+    def _콤보처치(self, e, 한방):
+        """보스 아닌 적이 죽었을 때: 한 방이면 콤보 +1, 아니면 끊김"""
+        a = self._콤보능력()
+        if not a or e["보스"]:
+            return
+        설정 = a["콤보"]
+        st = self.__dict__.setdefault("콤보", {"수": 0, "C": float(설정.get("시작", 0))})
+        if not 한방:
+            self._콤보끊기()
+            return
+        전 = self._콤보보너스()
+        st["수"] += 1
+        st["C"] += float(설정.get("증가", 0))
+        if 전 < float(설정["최대"]) * 스탠드_레벨배율(self.펫["능력lv"]) - 1e-9 <= self._콤보보너스():
+            self._보류.append(f"🔥 {self.펫['별명']}: 「{a['이름']}」 {st['수']}콤보 — 공격력 +{self._콤보보너스() * 100:.0f}% (최대)")
+
+    def _콤보끊기(self):
+        a = self._콤보능력()
+        st = getattr(self, "콤보", None)
+        if not a or not st:
+            return
+        if st.get("수"):
+            self._보류.append(f"💔 콤보가 끊겼다 ({st['수']}콤보 · 공격력 +{self._콤보보너스() * 100:.0f}%)")
+        st.update(수=0, C=float(a["콤보"].get("시작", 0)))
 
     def _스탠드상시(self, 키):
         """데리고 있는 스탠드의 상시 수치 합 × 레벨배율 (없으면 0)"""
@@ -3099,6 +3154,11 @@ class 전투:
             if not self._시간무시():
                 self.기록(f"⏱️ {e['이름']}이(가) 느려진 시간 속에서 가볍게 피했다")
                 return 0
+        if 출처 is not None:                     # 콤보: 이 적이 처음 맞은 공격 번호 (가득 찬 체력이 아니었으면 -1)
+            self._타격 = getattr(self, "_타격", 0) + 1
+            e.setdefault("첫타", self._타격 if e["hp"] >= e["최대"] else -1)
+        elif 처치출처 != "스탠드":
+            e.setdefault("첫타", -1)              # 도트 등이 먼저 닿음
         s = self.능력()
         치명 = 치명가능 and random.random() < s["치명"]
         if 치명:
@@ -3121,6 +3181,8 @@ class 전투:
             self.기록(f"💥 치명타! {e['이름']}에게 {피해}")
         if e["hp"] == 0:
             self._처치(e, 출처 or 처치출처)
+            self._콤보처치(e, (출처 is not None or 처치출처 == "스탠드")
+                          and e.get("첫타", getattr(self, "_타격", 0)) == getattr(self, "_타격", 0))
         return 피해
 
     def _처치(self, e, 출처):
@@ -4173,6 +4235,8 @@ class 전투:
             self.고통 = []
             self.스탠드예약 = []
             self._광폭켜기(목숨=True)
+            self._콤보끊기()
+            self._보류출력()
             return
         목록 = list(self.악세효과.get("부활목록") or [])[:int(능력.get("충전최대", 99))]     # 좋은 것부터
         n = len(목록)
@@ -4188,6 +4252,8 @@ class 전투:
             self.독중첩 = 0
             self.기록("   ↳ 쓰러진 몸을 일으켜 세웠다! (체력 절반)")
             self._광폭켜기(목숨=True)
+            self._콤보끊기()
+            self._보류출력()
 
     def _스탠드효과(self, 효, 배, 능력이름=None):
         종 = 효.get("종류")
@@ -4501,6 +4567,8 @@ class 전투:
         if self.체력 <= 0 and self.부활남음 > 0:
             비율, 부활이모지 = self.악세효과["부활목록"][len(self.악세효과["부활목록"]) - self.부활남음]
             self._광폭켜기(목숨=True)
+            self._콤보끊기()
+            self._보류출력()
             self.부활남음 -= 1
             self.체력 = max(1, round(self.최대체력 * 비율))
             for k in ("출혈", "화상", "독", "기절", "약화", "둔화", "방어파괴"):
@@ -5539,6 +5607,9 @@ def 전투화면(b: 전투, 주인, 보일로그=None):
         제목 = 비밀공간_제목[b.비밀]
     else:
         제목 = f"{'👑' if 보스층 else '🗼'} 무한 던전 {b.층}층 · {구역이름(b.층)}"
+    콤 = getattr(b, "콤보", None) if b._콤보능력() else None
+    if 콤 and 콤.get("수"):
+        제목 += f"  🔥 {콤['수']}콤보 +{b._콤보보너스() * 100:.0f}%"
     embed = discord.Embed(
         title=제목,
         description="\n".join((보일로그 if 보일로그 is not None else b.로그)[-8:]) or "…",

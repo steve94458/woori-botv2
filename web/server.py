@@ -886,6 +886,8 @@ def _전투정보(b):
                  "weapon": b.펫["무기"],
                  "skill": RPG.펫능력문구(b.펫["이름"], b.펫["능력lv"])} if b.펫 else None),
         "kills": b.처치수,
+        "combo": ({"count": b.콤보["수"], "bonus": round(b._콤보보너스() * 100)}
+                  if b._콤보능력() and getattr(b, "콤보", None) and b.콤보.get("수") else None),
         "newAchievements": b.새업적,
         "newLog": list(b.새로그),
     }
