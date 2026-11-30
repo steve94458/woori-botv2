@@ -457,7 +457,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         공기저항은 받음각(로켓 방향과 진행방향의 차이)과 마하수에 따라 달라지고, 음속 근처에서 가장 커요.
         공기압이 클 때 옆으로 틀면 기체가 부서져요(40 kPa). <b>안정 날개</b>를 달면 공기 속에서 로켓이 진행방향으로 세워져요.</p>
       <h2>착륙·자폭</h2>
-      <p>안전 속도(6 m/s, 착륙 다리 12 m/s) 아래로 똑바로 내려앉으면 착륙이에요. 1 m/s 이하는 <b>완벽한 착륙</b>, 3 m/s 이하는 훌륭한 착륙 보너스가 있고, 똑바로 서면 20% 더 줘요(비행마다 천체당 한 번).
+      <p>안전 속도(8 m/s, 착륙 다리 12·20 m/s) 아래로 똑바로 내려앉으면 착륙이에요. 1 m/s 이하는 <b>완벽한 착륙</b>, 3 m/s 이하는 훌륭한 착륙 보너스가 있고, 똑바로 서면 20% 더 줘요(비행마다 천체당 한 번).
         <b>⌨️ 단축키</b>: 조립대의 ⌨️ 단축키를 켜고 추진기·분리기·낙하산·연구 모듈을 눌러 1~9 번호를 달면, 비행 중 숫자 키(폰은 화면 아래 번호 버튼)로 같은 번호 부품을 한 번에 움직여요. 번호마다 '⇄ 반대로'(켜진 추진기는 끄고 꺼진 건 켬, 펴진 낙하산은 끊음) 또는 '▶ 켜기만'을 고를 수 있고, 분리기는 그 분리기만 터지고 연구는 바로 실행돼요.
         <b>추력 균형</b>: 추진기마다 무게중심(조립대의 노랑·검정 원)에서 옆으로 떨어진 만큼 기체를 돌리려 해요. 자세 제어(캡슐·반작용 휠·추진기 짐벌)가 버틸 수 있으면 똑바로 가지만 그만큼 회전이 느려지고, 넘으면 기체가 돌아가요(계기판 ⚖️ 불균형) — 반대쪽으로 눌러 버티거나 반대쪽 추진기를 꺼서 맞춰요. 부스터 한쪽만 켜면 진로가 휘어요.
         공기 속에서 비스듬히 날면 날개가 없어도 몸통이 조금 떠요(양력). 그래서 재진입·활공 때 기수 각도로 내려앉는 자리를 바꿀 수 있어요.
@@ -669,7 +669,7 @@ const PARTS = {
   w1: { name: "소형 날개", cat: "날개", w: 1, h: 1, m: 0.1, price: 2500, wing: 2.5, fin: 1, desc: "공기 속에서 양력을 만들어요 (받음각 15°쯤 최대)" },
   k1: { name: "착륙 바퀴", cat: "바퀴", w: 1, h: 1, m: 0.12, price: 3000, tire: 10, desc: "닿는 쪽에 있으면 옆으로 굴러 착륙 (수직 10 m/s까지)" },
   h1: { name: "소형 열 방패", cat: "열 방패", w: 1, h: 1, m: 0.25, abl: 0.08, price: 3000, desc: "재진입 열을 깎여 나가며 막아요 (3,300 K까지)" },
-  u2: { name: "착륙 다리", cat: "장비", w: 1, h: 1, m: 0.15, price: 3500, legs: 12, desc: "안전 착륙 속도 6 → 12 m/s" },
+  u2: { name: "착륙 다리", cat: "장비", w: 1, h: 1, m: 0.15, price: 3500, legs: 12, desc: "안전 착륙 속도 8 → 12 m/s" },
   u4: { name: "대형 낙하산", cat: "낙하산", w: 2, h: 1, m: 0.3, price: 4000, chute: 1600, tearQ: 15000, maxT: 1000, desc: "아주 크게 펴져요 (15 kPa 아래에서)" },
   // consum: 한 번 쓰면 없어지는 부품(살 때마다 1개) — sat: { life 수명(초), rate 분당 수익(×천체 F), val 배치 보상 배율 }
   s1: { name: "큐브샛", cat: "탑재물", w: 1, h: 1, m: 0.08, price: 800, consum: 1, sat: { life: 3600, rate: 12, val: 0.3 }, desc: "작고 싼 위성. 안정된 궤도에 배치하면 1시간 동안 돌며 돈을 벌어요" },
@@ -720,9 +720,9 @@ const PARTS = {
   u8: { name: "초대형 낙하산", cat: "낙하산", w: 3, h: 1, m: 0.7, price: 12000, chute: 4000, tearQ: 12000, maxT: 1000, desc: "무거운 캡슐도 천천히 (12 kPa 아래에서)" },
   f2: { name: "격자 날개", cat: "날개", w: 1, h: 1, m: 0.1, price: 5000, fin: 1, ctrl: 0.15, maxT: 2000, desc: "열에 강하고 자세 제어를 조금 도와요" },
   w4: { name: "중형 날개", cat: "날개", w: 1, h: 2, m: 0.18, price: 4500, wing: 4.5, fin: 1, desc: "1×2 날개 — 소형과 대형 사이" },
-  k3: { name: "소형 바퀴", cat: "바퀴", w: 1, h: 1, m: 0.06, price: 1500, tire: 6, desc: "가볍고 싼 바퀴 (수직 6 m/s까지)" },
+  k3: { name: "소형 바퀴", cat: "바퀴", w: 1, h: 1, m: 0.06, price: 1500, tire: 8, desc: "가볍고 싼 바퀴 (수직 8 m/s까지)" },
   u9: { name: "대형 반작용 휠", cat: "장비", w: 2, h: 1, m: 0.4, price: 8000, ctrl: 1.5, desc: "회전이 훨씬 빨라져요 — 무거운 로켓용" },
-  u10: { name: "튼튼한 착륙 다리", cat: "장비", w: 1, h: 1, m: 0.3, price: 9000, legs: 20, desc: "안전 착륙 속도 6 → 20 m/s" },
+  u10: { name: "튼튼한 착륙 다리", cat: "장비", w: 1, h: 1, m: 0.3, price: 9000, legs: 20, desc: "안전 착륙 속도 8 → 20 m/s" },
   c4: { name: "관측 캡슐", cat: "사람", w: 1, h: 1, m: 0.6, price: 3500, seats: 1, maxT: 1400, desc: "가볍고 싼 1인 캡슐 — 열에 약해요 (1,400 K)" },
   c5: { name: "2인 캡슐", cat: "사람", w: 1, h: 2, m: 1.5, price: 12000, seats: 2, ctrl: 0.25, desc: "2명이 탈 수 있는 길쭉한 캡슐" },
   r7: { name: "자기장 측정기", cat: "연구", w: 1, h: 1, m: 0.06, price: 10000, sci: { base: 700, sits: ["가까운 우주", "먼 우주"] }, desc: "우주에서 천체의 자기장을 재요" },
@@ -1069,6 +1069,8 @@ function coolRails(F, dt) {
 
 /* ---------- 비행 물리 ---------- */
 const PHYS_MAX_WARP = 10;
+// 다리 없이 내려앉아도 되는 속도 (2026-11-30 6 → 8: 캡슐+열 방패+낙하산이 6.2~6.8 m/s로 내려와 승무원이 계속 죽었음)
+const SAFE_LAND = 8;
 /** 모양이 바뀔 때만 다시 계산하는 값들 */
 function geo(F) {
   if (!F._geo) {
@@ -1308,7 +1310,7 @@ function physStep(F, dt) {
     const vr = F.vx * ux + F.vy * uy, vt = F.vx * tx + F.vy * ty, speed = Math.hypot(F.vx, F.vy);
     if (!B.solid) { F.crashed = B.blackhole ? `${B.name}의 사건의 지평선 너머로 사라졌다` : B.star ? `${B.name}에 뛰어들어 타 버렸다` : `${B.name}의 짙은 대기 속 압력에 부서졌다`; return "crash"; }
     const side = downSide(F, up), tire = side ? tireOn(F, side) : 0;
-    const safe = tire || (side === "bottom" && G.legs ? G.legs : 6);
+    const safe = tire || (side === "bottom" && G.legs ? G.legs : SAFE_LAND);
     const ok = side && (tire ? -vr <= safe && Math.abs(vt) <= 300 : speed <= safe);
     if (F.landed || vr >= 0 || ok) {
       if (!F.landed) { ev = "land"; F.landed = true; F.landedBody = F.body; F.touch = { speed: tire ? -vr : speed, tilt: Math.abs(wrapPi(F.ang - up)), safe, side, body: F.body, tire }; }
