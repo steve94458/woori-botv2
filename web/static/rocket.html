@@ -389,7 +389,8 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         왼쪽 아래 <b>자세계</b>의 흰 화살표가 로켓 방향, 초록 동그라미가 진행방향이에요. 위 숫자는 지평선에서 잰 각도(90° = 수직)예요.
         오른쪽 막대는 고도와 대기권 경계를 보여 줘요.</p>
       <p>궤도에 오르려면 수직으로 오르다 10 km쯤부터 천천히 옆으로 눕혀(중력 선회) 옆 방향 속도를 얻어야 해요. 지구 근처 원 궤도는 초속 약 2.3 km예요.
-        최고점에서 진행방향으로 밀면 궤도가 동그래져요. 궤도에 들어가면 우주선은 그 천체의 <b>인공위성</b>이 돼요. 그 상태로 비행을 끝내면 우주선이 궤도에 남아 돌면서 조금씩 수익을 내요.</p>
+        최고점에서 진행방향으로 밀면 궤도가 동그래져요.
+        <b>🗺️ 지도</b>엔 지금 엔진을 끈다고 볼 때의 <b>예상 궤도</b>가 나와요 — 공기저항까지 쳐서 땅에 닿는 자리(✖)와 남은 시간, 최고점·최저점, 대기 진입, 달 같은 다른 천체 중력권에 들어가는 때(그때 그 천체 자리를 흐리게 표시)와 그 뒤 길까지(구간마다 색이 달라요). 궤도에 들어가면 우주선은 그 천체의 <b>인공위성</b>이 돼요. 그 상태로 비행을 끝내면 우주선이 궤도에 남아 돌면서 조금씩 수익을 내요.</p>
       <h2>열과 공기 (열유체 역학)</h2>
       <p>빠르게 대기를 지나면 앞쪽 부품이 공기와의 마찰·압축으로 달궈져요(열유속 ∝ √밀도 × 속도³). 부품마다 견디는 온도가 있고, 넘으면 타서 떨어져 나가요.
         달아오른 부품은 복사·공기·이웃 부품으로 열을 내보내요. <b>열 방패</b>는 깎여 나가며 열을 막아 줘요(재진입 때 방패를 앞으로: <b>역방향</b>).
@@ -1130,6 +1131,95 @@ function advance(F, dt, warp) {
   F.lastRailsLeft = left;
   return evs;
 }
+/**
+ * 예상 궤도: 지금부터 엔진을 끈다고 보고 앞으로 갈 길을 미리 계산한다 (지도용).
+ * 대기 안은 공기저항(지금 자세·펴진 낙하산 그대로)까지 숫자 적분, 밖은 케플러 해석해로 건너뛰며
+ * 땅·대기 경계·중력권 경계를 놓치지 않게 걸음을 줄인다.
+ * → { segs: [{ body, pts: [[x, y, t]…] }], marks: [{ kind: ap|pe|atm|enter|exit, body, x, y, t }], end: { kind: impact|sink, … } | null }
+ */
+function predictPath(F, maxSteps) {
+  const out = { segs: [], marks: [], end: null };
+  if (!F || F.crashed || !F.parts.length || (F.landed && !F.rolling)) return out;
+  maxSteps = maxSteps || 3000;
+  let body = BODIES[F.body], x = F.x, y = F.y, vx = F.vx, vy = F.vy, t = F.t;
+  const m = flightMass(F), G = geo(F), sh = G.sh, sas = F.turnIn ? "hold" : F.sas, holdAng = F.turnIn ? F.ang : F.sasAng;
+  let chute = G.wingS > 0 ? G.wingS * 0.02 : 0;
+  for (const p of F.parts) if (p.open) chute += PARTS[p.id].chute;
+  const CdA = (sp) => {                                   // 자세는 지금 SAS 그대로 (진행·역방향·수직·고정)
+    const v = Math.atan2(vy, vx);
+    const ang = sas === "pro" ? v : sas === "retro" ? v + Math.PI : sas === "up" ? Math.atan2(y, x) : holdAng;
+    const aoa = wrapPi(ang - v), c = Math.abs(Math.cos(aoa)), sn = Math.abs(Math.sin(aoa));
+    return (Math.cos(aoa) >= 0 ? sh.cdNose * sh.Afront : sh.cdTail * sh.Aback) * c + 1.1 * sh.Aside * sn + 0.1 * sh.fins + chute;
+  };
+  let seg, el = null, elT = 0, lastVr = null, segT = t, inAtm = false, apN = 0, peN = 0;
+  const newSeg = () => { seg = { body: body.id, pts: [[x, y, t]] }; out.segs.push(seg); el = null; lastVr = null; segT = t; apN = peN = 0; };
+  newSeg();
+  inAtm = !!body.atm && Math.hypot(x, y) - body.R < body.atm.top;
+  for (let n = 0; n < maxSteps; n++) {
+    let r = Math.hypot(x, y);
+    const top = body.atm ? body.atm.top : 0, alt = r - body.R, vr = (x * vx + y * vy) / r, sp = Math.hypot(vx, vy);
+    if (lastVr !== null) {
+      if (lastVr > 0 && vr <= 0 && apN++ < 1) out.marks.push({ kind: "ap", body: body.id, x, y, t, alt });
+      if (lastVr < 0 && vr >= 0 && peN++ < 1) out.marks.push({ kind: "pe", body: body.id, x, y, t, alt });
+    }
+    lastVr = vr;
+    if (alt < top) {                                        // 대기: 중력 + 공기저항
+      const dt = Math.max(0.2, Math.min(5, 1500 / Math.max(1, sp))), rho = atmRho(body, alt);
+      let ax = -body.GM * x / r ** 3, ay = -body.GM * y / r ** 3;
+      if (rho > 0 && sp > 0) {
+        const a = Math.min(0.5 * rho * sp * sp * CdA(sp) * machFactor(sp / body.atm.cs) / m, sp / dt);
+        ax -= a * vx / sp; ay -= a * vy / sp;
+      }
+      vx += ax * dt; vy += ay * dt; x += vx * dt; y += vy * dt; t += dt; el = null;
+    } else {                                                // 진공: 해석해로 건너뜀
+      let dt = Math.max(0.5, 0.03 * r / Math.max(1, sp));
+      if (vr < 0) dt = Math.min(dt, Math.max(0.5, 0.5 * (alt - top + 800) / -vr));
+      if (body.parent && vr > 0) dt = Math.min(dt, Math.max(0.5, Math.max(body.soi * 0.02, (body.soi - r) * 0.5) / sp));
+      for (const C of body.children) {
+        const s = relState(C, t), d = Math.hypot(x - s[0], y - s[1]);
+        dt = Math.min(dt, Math.max(0.5, Math.max(C.soi * 0.25, (d - C.soi) * 0.5) / (sp + C.a * C.n)));
+      }
+      if (!el) { el = elements(body.GM, x, y, vx, vy); elT = t; }
+      const st = propagate(el, t + dt - elT);
+      if (st) [x, y, vx, vy] = st;
+      else {                                                // 똑바로 위아래 (e≈1): 숫자 적분
+        dt = Math.min(dt, 5);
+        vx -= body.GM * x / r ** 3 * dt; vy -= body.GM * y / r ** 3 * dt; x += vx * dt; y += vy * dt; el = null;
+      }
+      t += dt;
+      if (el && t - segT > el.period) { seg.pts.push([x, y, t]); break; }   // 한 바퀴 다 그림
+    }
+    seg.pts.push([x, y, t]);
+    r = Math.hypot(x, y);
+    const a2 = r - body.R;
+    if (body.atm) {
+      const now = a2 < body.atm.top;
+      if (now && !inAtm) out.marks.push({ kind: "atm", body: body.id, x, y, t });
+      inAtm = now;
+    }
+    if (r <= body.R) {
+      // 땅에 닿은 자리를 반지름 R 로 맞춤
+      const k = body.R / r; x *= k; y *= k; seg.pts[seg.pts.length - 1] = [x, y, t];
+      out.end = { kind: body.solid ? "impact" : "sink", body: body.id, x, y, t, speed: Math.hypot(vx, vy) };
+      break;
+    }
+    if (body.parent && r > body.soi) {
+      const s = relState(body, t);
+      out.marks.push({ kind: "exit", body: body.id, x: x + s[0], y: y + s[1], t, to: body.parent });
+      x += s[0]; y += s[1]; vx += s[2]; vy += s[3]; body = BODIES[body.parent]; newSeg();
+    } else for (const C of body.children) {
+      const s = relState(C, t);
+      if (Math.hypot(x - s[0], y - s[1]) < C.soi) {
+        out.marks.push({ kind: "enter", body: C.id, x: x - s[0], y: y - s[1], t });
+        x -= s[0]; y -= s[1]; vx -= s[2]; vy -= s[3]; body = C; newSeg();
+        inAtm = false;
+        break;
+      }
+    }
+    if (out.segs.length > 4) break;
+  }
+  return out;
+}
 // ==END PHYS==
 
 /* ============================================================
@@ -1814,6 +1904,7 @@ $("exchangeBtn").onclick = openExchange;
    비행
    ============================================================ */
 const fc = $("flightCanvas"), fx = fc.getContext("2d");
+let pred = null;
 let F = null, warpI = 0, mapMode = false, mapFocus = "cur", zoom = 1, mapZoom = 1;
 const WARPS = [1, 2, 4, 10, 50, 100, 1000, 1e4, 1e5, 1e6, 1e7];
 const keys = {};
@@ -2240,19 +2331,6 @@ function drawClose(W, H) {
     fx.beginPath(); fx.moveTo(AX + Math.cos(va) * (rr - 12), AY - Math.sin(va) * (rr - 12)); fx.lineTo(AX + Math.cos(va) * (rr - 6), AY - Math.sin(va) * (rr - 6)); fx.stroke();
   }
 }
-function conicPts(el, soi) {
-  const pts = [];
-  let lim = Math.PI;
-  if (el.e >= 1) lim = Math.acos(-1 / el.e) - 1e-3;
-  const N = 240;
-  for (let i = 0; i <= N; i++) {
-    const nu = -lim + 2 * lim * i / N, r = el.p / (1 + el.e * Math.cos(nu));
-    if (r <= 0 || r > soi * 1.001) { pts.push(null); continue; }
-    const th = el.w + el.s * nu;
-    pts.push([r * Math.cos(th), r * Math.sin(th)]);
-  }
-  return pts;
-}
 function drawMap(W, H) {
   fx.fillStyle = "#03050A"; fx.fillRect(0, 0, W, H);
   fx.fillStyle = "#fff";
@@ -2301,24 +2379,55 @@ function drawMap(W, H) {
     const bp = absPos(b, t), [sx, sy] = toS(bp[0] + st[0], bp[1] + st[1]);
     fx.fillStyle = "#C8CDD6"; fx.fillRect(sx - 2, sy - 2, 4, 4);
   }
-  // 로켓 궤도
-  if (!F.landed && el.p > 1) {
-    const pts = conicPts(el, cur.soi === Infinity ? 1e13 : cur.soi);
-    fx.strokeStyle = "#3DD6F5"; fx.lineWidth = 1.6; fx.beginPath();
-    let pen = false;
-    for (const q of pts) {
-      if (!q) { pen = false; continue; }
-      const [sx, sy] = toS(rpos[0] + q[0], rpos[1] + q[1]);
-      pen ? fx.lineTo(sx, sy) : fx.moveTo(sx, sy); pen = true;
-    }
-    fx.stroke();
-    const mark = (nu, txt) => {
-      const st = stateAt(el, nu); const [sx, sy] = toS(rpos[0] + st[0], rpos[1] + st[1]);
-      fx.fillStyle = "#FFB020"; fx.beginPath(); fx.arc(sx, sy, 4, 0, 7); fx.fill();
-      fx.font = "12px sans-serif"; fx.fillText(txt, sx + 6, sy + 14);
+  // 예상 궤도 (엔진을 끈다고 볼 때) — 천체 B 기준 점 q 를 그 시각 B 위치로 옮겨 그림
+  if (!F.landed || F.rolling) {
+    const now = performance.now();
+    if (!pred || pred.F !== F || now - pred.at > 250) pred = { F, at: now, p: predictPath(F) };
+    const P = pred.p;
+    const place = (bid, X, Y, tp) => {
+      const b = BODIES[bid], bp = absPos(b, tp), fp = absPos(focus, tp);
+      return toS(fpos[0] + bp[0] - fp[0] + X, fpos[1] + bp[1] - fp[1] + Y);
     };
-    mark(0, "Pe " + dist(el.rp - cur.R));
-    if (isFinite(el.ra) && el.e < 1 && el.ra < cur.soi) mark(Math.PI, "Ap " + dist(el.ra - cur.R));
+    P.segs.forEach((sg, i) => {
+      fx.strokeStyle = ["#3DD6F5", "#A78BFA", "#35D07F", "#FFB020", "#FF8DA0"][i % 5]; fx.lineWidth = 1.8; fx.beginPath();
+      sg.pts.forEach((q, j) => { const [sx, sy] = place(sg.body, q[0], q[1], q[2]); j ? fx.lineTo(sx, sy) : fx.moveTo(sx, sy); });
+      fx.stroke();
+    });
+    fx.font = "12px sans-serif";
+    const boxes = [];
+    const text = (txt, x, y, color) => {                    // 겹치면 아래로 밀어 씀
+      const w = fx.measureText(txt).width + 6;
+      for (let k = 0; k < 8 && boxes.some((b) => x < b[0] + b[2] && x + w > b[0] && y - 12 < b[1] && y + 3 > b[1] - 15); k++) y += 15;
+      boxes.push([x, y, w]);
+      fx.fillStyle = "rgba(3,5,10,.7)"; fx.fillRect(x - 3, y - 12, w, 16);
+      fx.fillStyle = color; fx.fillText(txt, x, y);
+    };
+    const tag = (pt, color, txt, ring) => {
+      fx.fillStyle = color; fx.beginPath(); fx.arc(pt[0], pt[1], 4, 0, 7); fx.fill();
+      if (ring) { fx.strokeStyle = color; fx.beginPath(); fx.arc(pt[0], pt[1], 8, 0, 7); fx.stroke(); }
+      text(txt, pt[0] + 10, pt[1] + 15, "#E8ECF2");
+    };
+    for (const k of P.marks) {
+      const pt = place(k.body, k.x, k.y, k.t), when = k.t - F.t;
+      if (k.kind === "ap") tag(pt, "#FFB020", `Ap ${dist(k.alt)}${when > 1 ? " · " + dur(when) : ""}`);
+      else if (k.kind === "pe") tag(pt, "#FFB020", `Pe ${dist(k.alt)}${when > 1 ? " · " + dur(when) : ""}`);
+      else if (k.kind === "atm") tag(pt, "#7FA9DD", `대기 진입 · ${dur(when)}`);
+      else if (k.kind === "exit") tag(pt, "#A78BFA", `${BODIES[k.body].name} 중력권 탈출 · ${dur(when)}`, true);
+      else if (k.kind === "enter") {
+        const b = BODIES[k.body], bp = place(k.body, 0, 0, k.t);
+        fx.globalAlpha = 0.45; fx.fillStyle = b.color; fx.beginPath(); fx.arc(bp[0], bp[1], Math.max(3, b.R * ppm), 0, 7); fx.fill();
+        fx.strokeStyle = "rgba(61,214,245,.5)"; fx.setLineDash([4, 4]); fx.beginPath(); fx.arc(bp[0], bp[1], b.soi * ppm, 0, 7); fx.stroke(); fx.setLineDash([]);
+        fx.globalAlpha = 1;
+        tag(pt, "#35D07F", `${b.name} 중력권 진입 · ${dur(when)}`, true);
+      }
+    }
+    if (P.end) {
+      const [sx, sy] = place(P.end.body, P.end.x, P.end.y, P.end.t), b = BODIES[P.end.body];
+      fx.strokeStyle = "#FF4D6A"; fx.lineWidth = 3;
+      fx.beginPath(); fx.moveTo(sx - 6, sy - 6); fx.lineTo(sx + 6, sy + 6); fx.moveTo(sx + 6, sy - 6); fx.lineTo(sx - 6, sy + 6); fx.stroke();
+      fx.lineWidth = 1;
+      text(`${b.name} ${b.solid ? "땅에 닿음" : "속으로 떨어짐"} · ${dur(P.end.t - F.t)} 뒤`, sx + 10, sy - 8, "#FF8DA0");
+    }
   }
   const [rx, ry] = toS(rocketAbs[0], rocketAbs[1]);
   fx.fillStyle = "#FF5A36"; fx.beginPath(); fx.moveTo(rx + 7 * Math.cos(F.ang), ry - 7 * Math.sin(F.ang));
