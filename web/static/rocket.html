@@ -464,7 +464,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         여러 단·부스터 로켓은 <b>⚙️ 추진기</b>(숫자 키 1~9)로 추진기를 하나씩 켜고 끌 수 있어요(꺼 둔 추진기는 연료를 안 써요).
         <b>💣 자폭</b>은 3초 뒤 기체를 스스로 파괴해요(그 사이 취소 가능).</p>
       <h2>시간 가속</h2>
-      <p>대기권 안이나 낮은 고도면 ×10까지, 대기 밖에서 엔진을 켜고 있으면 ×1,000까지(긴 핵열 엔진 분사 같은 것), 엔진을 끄고 우주에 있으면 ×1,000만까지 빨라져요. 엔진 켜고 빨리 감는 중에 대기나 땅 가까이(1 km) 오면 저절로 ×10으로 내려가요. 발사대에서도 행성 위치를 기다릴 때 쓸 수 있어요.</p>
+      <p>대기권 안이나 낮은 고도면 ×10까지, 대기 밖에서 엔진을 켜고 있으면 ×1,000까지(긴 핵열 엔진 분사 같은 것), 행성 중력권 밖(항성 중력권)에선 엔진을 켜고도 ×1만까지, 엔진을 끄고 우주에 있으면 ×1,000만까지 빨라져요. 엔진 켜고 빨리 감는 중에 대기나 땅 가까이(1 km) 오면 저절로 ×10으로 내려가요. 발사대에서도 행성 위치를 기다릴 때 쓸 수 있어요.</p>
       <h2>돈 벌기 (SW)</h2>
       <p>처음 달성하는 목표마다 보상이 있고, 비행마다 도달한 고도만큼(최대 3,000 SW) 받아요.
         <b>위성 모듈</b>(큐브샛·통신 위성·관측 위성)은 상점에서 개수로 사는 소모품이에요. 안정된 궤도에서 배치하면 보상과 함께 <b>수명</b>(1·4·12시간) 동안 분당 수익을 내다 사라져요(천체마다 수익 큰 것 5개까지, 남은 수명은 🏆 기록에서). <b>탐사 로버</b>는 지구 밖 단단한 땅에 착륙해 배치하면 보상과 분당 수익(천체마다 2개까지)이 생겨요.
@@ -472,6 +472,10 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <h2>🌌 다른 항성계</h2>
       <p><b>항성 도약 장치</b>(장비)를 싣고 행성 중력권 밖 — 태양을 도는 궤도 — 으로 나가면 🌌 항성 도약 버튼으로 다른 항성계로 갈 수 있어요. 소형(6광년)은 프록시마 센타우리계(4.2광년, 행성 3개)까지, 큰 장치(60광년)는 트라피스트-1계(40.7광년, 행성 4개)까지 가요.
         도착하면 그 항성계의 행성 하나(프록시마 b·트라피스트-1 e)를 도는 높은 궤도에 나타나요. 장치는 한 번 쓰면 다 타니까 <b>돌아오려면 하나 더</b> 실어야 해요(돌아오면 지구의 높은 궤도에 나타남 — 거기서 내려오면 돼요). 그곳 행성은 보상 배율이 ×45~75로 아주 커요.</p>
+      <h2>⚡ 광속 추진기</h2>
+      <p><b>반물질 추진기</b>(광속의 몇 %)·<b>광자 추진기</b>·<b>광속 엔진</b>은 연료를 거의 안 쓰고 광속 가까이까지 밀어요. 대신 대기 안에선 거의 못 밀어서 우주에 올라간 뒤 켜야 해요.
+        빛보다 빨라질 순 없어요 — 빨라질수록 같은 추력에도 덜 빨라지고(상대성 이론), Δv 도 광속에 가까워질 뿐 넘지 않아요. 속도가 초속 1,000 km를 넘으면 계기판에 광속의 몇 %인지 나와요.
+        오래 가속하니 행성 중력권 밖에서 ×1만으로 감아 보세요. 광속의 1%·10%·50%·99%에 목표 보상이 있어요. (항성 사이는 여전히 도약 장치로 가요)</p>
       <h2>🕳️ 은하 중심 블랙홀 · 다른 은하</h2>
       <p><b>은하 도약 장치</b>(3만 광년)로 우리 은하 중심의 블랙홀 <b>궁수자리 A*</b>(2.6만 광년)에, <b>은하간 도약 장치</b>(300만 광년)로 <b>대마젤란 은하</b>(17만 광년)·<b>안드로메다 은하</b>(251만 광년)에 갈 수 있어요. 보상 배율은 ×110~220이에요.
         블랙홀 근처 행성은 블랙홀을 초속 80~130 km로 돌아요. 블랙홀 반지름(사건의 지평선) 안으로 들어가면 돌아올 수 없어요 — 반지름 3배 안까지 다가갔다 살아 나오면 업적이 있어요.
@@ -488,6 +492,14 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
 "use strict";
 // ==PHYS== (node 테스트가 이 칸만 떼어 돌린다)
 const G0 = 9.80665, CELL = 1.25;
+// 빛의 속도 (2026-11-30 광속 추진기) — 넘을 수 없다. 빠를수록 추력이 덜 먹고(진행 방향 γ⁻³·옆 γ⁻¹), Δv 는 상대론 로켓 식 c·tanh(Δv뉴턴/c)
+const C_LIGHT = 299792458;
+const relDv = (v) => C_LIGHT * Math.tanh(v / C_LIGHT);
+/** 속도를 빛보다 조금 느리게 묶는다 */
+function capC(F) {
+  const v = Math.hypot(F.vx, F.vy), lim = C_LIGHT * (1 - 1e-7);
+  if (v > lim) { F.vx *= lim / v; F.vy *= lim / v; }
+}
 
 /* ---------- 천체 (게임용으로 줄인 태양계: 크기·거리는 실제 비율을 따름) ---------- */
 const BODIES = {
@@ -774,6 +786,9 @@ const PARTS = {
   e19: { name: "고급 핵열 추진기", cat: "추진기", w: 2, h: 2, m: 6, thr: 250, ispV: 900, ispA: 300, price: 300000, desc: "핵열 추진기보다 힘이 4배, 효율도 더 좋아요" },
   e20: { name: "타이탄 추진기", cat: "추진기", w: 4, h: 2, m: 11, thr: 3200, ispV: 325, ispA: 295, price: 350000, desc: "4칸 너비 초대형 엔진" },
   e21: { name: "초거신 추진기", cat: "추진기", w: 5, h: 3, m: 20, thr: 6000, ispV: 330, ispA: 300, price: 800000, desc: "5칸 너비 — 가장 센 엔진" },
+  e26: { name: "반물질 추진기", cat: "추진기", w: 2, h: 2, m: 10, thr: 5000, ispV: 2000000, ispA: 2000, price: 4000000, desc: "물질과 반물질을 부딪쳐 밀어요 — 광속의 몇 %까지. 대기 안에선 거의 못 밀어요" },
+  e27: { name: "광자 추진기", cat: "추진기", w: 3, h: 3, m: 30, thr: 50000, ispV: 30600000, ispA: 3000, price: 10000000, desc: "빛을 내뿜어 밀어요 (배기 속도 = 광속) — 광속 가까이까지. 대기 안에선 거의 못 밀어요" },
+  e28: { name: "광속 엔진", cat: "추진기", w: 4, h: 3, m: 60, thr: 500000, ispV: 30600000, ispA: 5000, price: 30000000, desc: "광자 추진기 10배 힘 — 며칠 만에 광속 99%까지. 빛보다 빨라질 순 없어요" },
   e22: { name: "핵융합 추진기", cat: "추진기", w: 3, h: 3, m: 25, thr: 1200, ispV: 1500, ispA: 600, price: 3000000, desc: "아주 무겁지만 힘과 효율을 다 가진 끝판 진공 엔진" },
   s3: { name: "항법 위성", cat: "탑재물", w: 2, h: 2, m: 2.0, price: 30000, consum: 1, sat: { life: 24 * 3600, rate: 160, val: 5 }, desc: "아주 크고 비싼 위성. 24시간 동안 크게 벌어요" },
 };
@@ -969,7 +984,7 @@ function drainGroup(parts, topo, g, use, total) {
 function engineOut(engines, p, thr) {
   let F = 0, md = 0;
   for (const e of engines) {
-    const isp = Math.max(0.1 * e.ispV, e.ispV - (e.ispV - e.ispA) * p);
+    const isp = Math.max(Math.min(0.1 * e.ispV, 0.5 * e.ispA), e.ispV - (e.ispV - e.ispA) * p);   // 바닥: 광속 추진기는 대기 안에서 거의 못 밀게
     F += e.thr * isp / e.ispV * thr;
     md += e.thr / (e.ispV * G0) * thr;
   }
@@ -1053,7 +1068,9 @@ function analyze(parts0) {
     if (!r || !r.keep.length) break;
     parts = r.keep;
   }
-  return out.filter((x, i) => i === 0 || x.dv > 0);
+  const res = out.filter((x, i) => i === 0 || x.dv > 0);
+  for (const x of res) { x.rap = x.dv; x.dv = relDv(x.dv); x.dvA = relDv(x.dvA); }
+  return res;
 }
 
 /* ---------- 유체 역학 (공기저항·양력·받음각·마하) ---------- */
@@ -1123,6 +1140,8 @@ function coolRails(F, dt) {
 const PHYS_MAX_WARP = 10;
 // 엔진을 켠 채로도 대기 밖(대기 꼭대기 + 1 km 위)이면 여기까지 — 걸음을 0.2초로 키워 숫자 적분 (2026-11-30)
 const THRUST_MAX_WARP = 1000, FAST_STEP = 0.2;
+// 행성 중력권 밖(항성 중력권)에선 ×1만·걸음 2초 — 광속 추진기로 오래 가속할 때
+const DEEP_MAX_WARP = 10000, DEEP_STEP = 2;
 // 다리 없이 내려앉아도 되는 속도 (2026-11-30 6 → 8: 캡슐+열 방패+낙하산이 6.2~6.8 m/s로 내려와 승무원이 계속 죽었음)
 const SAFE_LAND = 8;
 /** 모양이 바뀔 때만 다시 계산하는 값들 */
@@ -1320,13 +1339,22 @@ function physStep(F, dt) {
     const byG = new Map();
     for (const e of act) { const g = G.topo.gOf.get(e); if (!byG.has(g)) byG.set(g, []); byG.get(g).push(e); }
     let Th = 0;
+    const gam = sp > 1e6 ? 1 / Math.sqrt(Math.max(1e-12, 1 - (sp / C_LIGHT) ** 2)) : 1;   // 로켓 시계는 γ배 느리게 간다 → 연료도 그만큼 천천히
     for (const [g, es] of byG) {
       const [Fg, mdg] = engineOut(es, rho / 1.225, F.throttle);
-      const use = mdg * dt, k = Math.min(1, gF[g] / use);
+      const use = mdg * dt / gam, k = Math.min(1, gF[g] / use);
       Th += Fg * k;
       drainGroup(F.parts, G.topo, g, use * k, gF[g]);
     }
-    if (Th > 0) { ax += Th / m * Math.cos(F.ang); ay += Th / m * Math.sin(F.ang); F.thrustNow = Th; F.activeSet = new Set(act); }
+    if (Th > 0) {
+      let tx = Th / m * Math.cos(F.ang), ty = Th / m * Math.sin(F.ang);
+      if (sp > 1e6) {                                           // 광속 가까이: 진행 방향으로는 γ³, 옆으로는 γ 만큼 덜 빨라진다
+        const ux = F.vx / sp, uy = F.vy / sp, g = 1 / Math.sqrt(Math.max(1e-12, 1 - (sp / C_LIGHT) ** 2));
+        const par = tx * ux + ty * uy, px = tx - par * ux, py = ty - par * uy;
+        tx = par * ux / g ** 3 + px / g; ty = par * uy / g ** 3 + py / g;
+      }
+      ax += tx; ay += ty; F.thrustNow = Th; F.activeSet = new Set(act);
+    }
   }
   if (!F.thrustNow) F.activeSet = null;
   spinStep(F, dt, rho);
@@ -1356,6 +1384,7 @@ function physStep(F, dt) {
   heatStep(F, dt, B, rho, sp, aoa);
   if (F.crashed) return "crash";
   F.vx += ax * dt; F.vy += ay * dt;
+  if (sp > 1e7) capC(F);
   F.x += F.vx * dt; F.y += F.vy * dt;
   r = Math.hypot(F.x, F.y);
   const up = Math.atan2(F.y, F.x), hd = halfDown(F, up);
@@ -1415,7 +1444,7 @@ function fastOK(F) {
   return Math.hypot(F.x, F.y) - B.R > (B.atm ? B.atm.top : 0) + 1000;
 }
 /** 지금 쓸 수 있는 가장 빠른 배속 */
-function maxWarp(F) { return canRails(F) ? Infinity : fastOK(F) ? THRUST_MAX_WARP : PHYS_MAX_WARP; }
+function maxWarp(F) { return canRails(F) ? Infinity : !fastOK(F) ? PHYS_MAX_WARP : BODIES[F.body].star ? DEEP_MAX_WARP : THRUST_MAX_WARP; }
 /** 시간 dt 만큼 진행. 사건 목록 */
 function advance(F, dt, warp) {
   const evs = [];
@@ -1424,7 +1453,7 @@ function advance(F, dt, warp) {
   if (F.landed && warp > PHYS_MAX_WARP && canRails(F)) { F.t += dt; coolRails(F, dt); return evs; }
   if (warp <= PHYS_MAX_WARP || !canRails(F)) {
     const fast = warp > PHYS_MAX_WARP;                     // 엔진 켜고 빨리 감기 — 걸음을 키우고, 대기·땅 가까이 오면 멈춤
-    const n = Math.min(fast ? 2000 : 800, Math.ceil(dt / (fast ? FAST_STEP : 0.02)));
+    const n = Math.min(fast ? 2000 : 800, Math.ceil(dt / (warp > THRUST_MAX_WARP ? DEEP_STEP : fast ? FAST_STEP : 0.02)));
     const h = dt / n;
     for (let i = 0; i < n; i++) {
       const ev = physStep(F, h);
@@ -1433,8 +1462,8 @@ function advance(F, dt, warp) {
       flush();
       if (F.crashed) return evs;
       const s = checkSOI(F);
-      if (s) evs.push(s);
-      if (fast && !canRails(F) && !fastOK(F)) { evs.push("rails-off"); return evs; }
+      if (s) { evs.push(s); capC(F); }
+      if (fast && !canRails(F) && warp > maxWarp(F)) { evs.push("rails-off"); return evs; }
     }
     return evs;
   }
@@ -1647,6 +1676,13 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const n0 = (v) => Math.round(v).toLocaleString("ko-KR");
 const sw = (v) => `${n0(v)} SW`;
+/** 속도 글 — 빨라지면 km/s, 광속의 몇 % */
+function spdText(v) {
+  if (v < 1000) return `${v.toFixed(1)} m/s`;
+  if (v < 1e6) return `${n0(v)} m/s`;
+  const b = v / C_LIGHT;
+  return `${n0(v / 1000)} km/s (광속 ${b > 0.999 ? (b * 100).toFixed(4) : b > 0.1 ? (b * 100).toFixed(1) : (b * 100).toFixed(2)}%)`;
+}
 const DEG = 180 / Math.PI;
 function dist(m) {
   if (!isFinite(m)) return "-";
@@ -1790,6 +1826,10 @@ mile("bh_close", "사건의 지평선 가까이 (반지름 3배 안)", 400000);
 mile("soi_lmc", "대마젤란 은하 도착", 1000000);
 mile("soi_and", "안드로메다 은하 도착", 2000000);
 mile("cryo_jump", "승무원과 함께 은하 도약", 300000);
+mile("light_1", "광속의 1%", 200000);
+mile("light_10", "광속의 10%", 500000);
+mile("light_50", "광속의 50%", 1000000);
+mile("light_99", "광속의 99%", 3000000);
 for (const [k, f] of [["sgra_b", 50], ["sgra_c", 60], ["lmc_b", 75], ["lmc_c", 80], ["lmc_c1", 90], ["and_b", 100], ["and_c", 100], ["and_d", 100]]) {
   const B = BODIES[k];
   mile("soi_" + k, `${B.name} 중력권 도착`, 6000 * f);
@@ -2331,8 +2371,8 @@ function renderStats() {
   $("launchBtn").disabled = !!r.err || lack.length > 0;
   let sh = "";
   if (!r.err) {
-    const ph = analyze(r.parts), tot = ph.reduce((a, x) => a + x.dv, 0), shp = aeroShape(r.parts);
-    html += `<div><span>총 Δv (진공)</span><b>${n0(tot)} m/s</b></div><div><span>발사 추력비 (TWR)</span><b style="color:${(ph[0].twr || 0) > 1 ? "var(--ok)" : "var(--bad)"}">${(ph[0].twr || 0).toFixed(2)}</b></div>`;
+    const ph = analyze(r.parts), tot = relDv(ph.reduce((a, x) => a + x.rap, 0)), shp = aeroShape(r.parts);
+    html += `<div><span>총 Δv (진공)</span><b>${spdText(tot)}</b></div><div><span>발사 추력비 (TWR)</span><b style="color:${(ph[0].twr || 0) > 1 ? "var(--ok)" : "var(--bad)"}">${(ph[0].twr || 0).toFixed(2)}</b></div>`;
     html += `<div><span>공기저항 계수</span><b>${shp.cdNose.toFixed(2)}${shp.nose ? " (노즈콘)" : ""}</b></div>`;
     if (shp.wingS) html += `<div><span>날개 면적</span><b>${shp.wingS} m²</b></div>`;
     const us = uselessSeps(r.parts);
@@ -2691,7 +2731,7 @@ function setWarp(i) {
   i = Math.max(0, Math.min(WARPS.length - 1, i));
   const cap = maxWarp(F);
   if (WARPS[i] > cap) {
-    toast(cap === THRUST_MAX_WARP ? `엔진을 켜고는 ×${THRUST_MAX_WARP.toLocaleString()}까지예요 — 끄면 더 빨리 감을 수 있어요`
+    toast(cap === THRUST_MAX_WARP || cap === DEEP_MAX_WARP ? `엔진을 켜고는 ×${cap.toLocaleString()}까지예요${cap === THRUST_MAX_WARP ? " (행성 중력권 밖이면 ×1만)" : ""} — 끄면 더 빨리 감을 수 있어요`
       : F.rolling ? "멈춘 뒤에 빨리 감을 수 있어요" : "대기권·낮은 고도에선 ×10까지예요");
     i = warpCapIdx(F);
   }
@@ -3108,6 +3148,13 @@ function checkFlightEvents(evs) {
     if (alt > 70000) { achieve("space"); F.wasSpace = true; }
   } else if (F.body !== "earth") { F.wasSpace = true; F.maxAlt = Math.max(F.maxAlt, 100000); }
   if (B.blackhole && !F.crashed && r < 3 * B.R) achieve("bh_close");
+  if (!F.crashed) {
+    const beta = Math.hypot(F.vx, F.vy) / C_LIGHT;
+    if (beta >= 0.01) achieve("light_1");
+    if (beta >= 0.1) achieve("light_10");
+    if (beta >= 0.5) achieve("light_50");
+    if (beta >= 0.99) achieve("light_99");
+  }
   if (stableOrbit(F)) {
     achieve("orbit_" + F.body);
     if (!F.orbitMsg[F.body]) { F.orbitMsg[F.body] = 1; toast(`🛰️ 우주선이 ${B.name}의 인공위성이 되었다!`); sfx.zone(); }
@@ -3474,11 +3521,11 @@ function drawHUD() {
   const rho = atmRho(B, alt);
   const [Fv] = fs.act.length ? engineOut(fs.act, rho / 1.225, 1) : [0];
   const g = B.GM / r / r;
-  const dvLeft = analyze(F.parts).reduce((a, x) => a + x.dv, 0);
+  const dvLeft = relDv(analyze(F.parts).reduce((a, x) => a + x.rap, 0));
   const [, ztxt, zcol] = zoneOf(F);
   $("hZone").textContent = ztxt; $("hZone").style.background = zcol;
   $("hAlt").textContent = dist(Math.max(0, alt - halfDown(F, Math.atan2(F.y, F.x))));
-  $("hSpd").textContent = `${sp < 1000 ? sp.toFixed(1) : n0(sp)} m/s`;
+  $("hSpd").textContent = spdText(sp);
   $("hVs").textContent = `${vr >= 0 ? "▲" : "▼"} ${Math.abs(vr) < 1000 ? Math.abs(vr).toFixed(1) : n0(Math.abs(vr))}`;
   $("hVs").style.color = vr >= 0 ? "var(--ok)" : "var(--gold)";
   const esc_ = !isFinite(el.ra) || el.ra > B.soi;
@@ -3530,7 +3577,7 @@ function loop(now) {
     }
     let warp = WARPS[warpI];
     if (warp > maxWarp(F)) {                // 궤도 따라 감던 중 엔진을 켜면 ×1로, 그 밖엔 되는 만큼만
-      setWarp(warp > THRUST_MAX_WARP && F.ignited && F.throttle > 0 ? 0 : warpCapIdx(F)); warp = WARPS[warpI];
+      setWarp(warp > DEEP_MAX_WARP && F.ignited && F.throttle > 0 ? 0 : warpCapIdx(F)); warp = WARPS[warpI];
     }
     if (!F.crashed) {
       const evs = advance(F, real * warp, warp);
