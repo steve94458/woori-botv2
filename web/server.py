@@ -1365,12 +1365,34 @@ import TRPG  # noqa: E402
 로켓_환전반감초 = 7 * 86400       # 누적이 절반으로 줄어드는 시간
 로켓_증가분당 = 30_000            # SW 가 늘 수 있는 속도
 로켓_증가최대 = 로켓_증가분당 * 480   # 모아 둘 수 있는 허용량 (8시간분)
+# 구매(봇 돈 → SW, 2026-11-30): 1 SW 값 = 처음값 × (1 + 구매누적 / K) — 살수록 비싸지고, 누적은 환전처럼 7일마다 절반.
+#   처음값이 환전 최고 비율(1,000원)의 2배라 사서 되파는 이득은 없다. 100만 SW = 30억, 그다음 100만 = 50억.
+로켓_구매처음 = 2000             # 원/SW (구매 누적 0일 때)
+로켓_구매K = 1_000_000           # 구매 누적이 이만큼이면 1 SW 값이 처음의 2배
+로켓_구매최대 = 100_000_000      # 한 번에 살 수 있는 SW
 
 with _db락:
     tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_saves (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated TEXT)")
     tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_wallet (user_id TEXT PRIMARY KEY, bucket REAL, bucket_t REAL, "
                          "ex_sum REAL DEFAULT 0, ex_t REAL DEFAULT 0, won_total INTEGER DEFAULT 0, sw_total REAL DEFAULT 0)")
+    for 열 in ("buy_sum REAL DEFAULT 0", "buy_t REAL DEFAULT 0", "buy_won INTEGER DEFAULT 0", "buy_sw REAL DEFAULT 0"):
+        try:
+            tools.cursor.execute(f"ALTER TABLE rocket_wallet ADD COLUMN {열}")
+        except Exception:
+            pass                                   # 이미 있음
     tools.conn.commit()
+
+
+def _로켓구매누적(uid):
+    """시간이 지나 줄어든 구매 누적. _db락 안에서, _로켓지갑 뒤에 (행이 있어야 함)"""
+    tools.cursor.execute("SELECT buy_sum, buy_t FROM rocket_wallet WHERE user_id = ?", (uid,))
+    r = tools.cursor.fetchone() or (0, 0)
+    return (r[0] or 0) * 0.5 ** (max(0, time.time() - (r[1] or time.time())) / 로켓_환전반감초)
+
+
+def _로켓구매값(누적, x):
+    """x SW 값 (원) — 1 SW 값을 누적에서 누적+x 까지 적분"""
+    return math.ceil(로켓_구매처음 * (x + (누적 * x + x * x / 2) / 로켓_구매K))
 
 
 def _로켓지갑(uid):
@@ -1934,6 +1956,59 @@ async def 로켓환전(request: Request):
         돈 = tools._get_money(uid)
     print(f"[{datetime.now()}] 로켓 환전 {uid}: {x:,} SW → {원:,}원 (누적 {누적:,.0f} → {누적 + x:,.0f})")
     return {"ok": True, "won": 원, "sw": d["sw"], "spent": 누적 + x, "rate": 로켓_환전처음 * 로켓_환전K / (로켓_환전K + 누적 + x), "money": 돈}
+
+
+@app.get("/api/rocket/buy")
+def 로켓구매정보(request: Request):
+    user = request.session.get("user")
+    if not user:
+        return {"ok": True, "loggedIn": False}
+    uid = str(user["id"])
+    with _db락:
+        d = _로켓저장SW(uid)
+        _로켓지갑(uid)
+        누적 = _로켓구매누적(uid)
+        tools.conn.commit()
+        tools.cursor.execute("SELECT buy_won, buy_sw FROM rocket_wallet WHERE user_id = ?", (uid,))
+        합 = tools.cursor.fetchone() or (0, 0)
+        돈 = tools._get_money(uid)
+    return {"ok": True, "loggedIn": True, "sw": float((d or {}).get("sw", 0) or 0), "money": 돈, "bought": 누적,
+            "price": 로켓_구매처음 * (1 + 누적 / 로켓_구매K), "p0": 로켓_구매처음, "K": 로켓_구매K, "max": 로켓_구매최대,
+            "halfDays": 로켓_환전반감초 / 86400, "wonTotal": 합[0] or 0, "swTotal": 합[1] or 0}
+
+
+@app.post("/api/rocket/buy")
+async def 로켓구매(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("rocket-buy", uid), 2)
+    b = await request.json()
+    try:
+        x = int(b.get("sw"))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="살 SW 를 적어 주세요.")
+    if not 1 <= x <= 로켓_구매최대:
+        raise HTTPException(status_code=400, detail=f"1 ~ {로켓_구매최대:,} SW 까지 살 수 있어요.")
+    with _db락:
+        d = _로켓저장SW(uid)
+        if not d:
+            raise HTTPException(status_code=400, detail="로켓 저장이 없어요. 로그인한 채로 한 번 플레이해 주세요.")
+        _로켓지갑(uid)
+        누적 = _로켓구매누적(uid)
+        값 = _로켓구매값(누적, x)
+        if not tools.돈변경(uid, -값, 커밋=False):        # 차감 먼저 (모자라면 돈변경이 롤백)
+            돈 = tools._get_money(uid)
+            raise HTTPException(status_code=400, detail=f"돈이 모자라요 ({값:,}원 필요, 잔고 {돈 or 0:,}원)." if 돈 is not None
+                                else "봇 계정을 못 찾았어요. 디스코드에서 봇을 한 번 써 주세요.")
+        d["sw"] = float(d.get("sw", 0) or 0) + x
+        tools.cursor.execute("UPDATE rocket_saves SET data = ?, updated = ? WHERE user_id = ?",
+                             (json.dumps(d, ensure_ascii=False), datetime.now().isoformat(timespec="seconds"), uid))
+        tools.cursor.execute("UPDATE rocket_wallet SET buy_sum = ?, buy_t = ?, buy_won = COALESCE(buy_won, 0) + ?, "
+                             "buy_sw = COALESCE(buy_sw, 0) + ? WHERE user_id = ?", (누적 + x, time.time(), 값, x, uid))
+        tools.conn.commit()
+        돈 = tools._get_money(uid)
+    print(f"[{datetime.now()}] 로켓 SW 구매 {uid}: {값:,}원 → {x:,} SW (누적 {누적:,.0f} → {누적 + x:,.0f})")
+    return {"ok": True, "won": 값, "sw": d["sw"], "bought": 누적 + x, "price": 로켓_구매처음 * (1 + (누적 + x) / 로켓_구매K), "money": 돈}
 
 
 @app.get("/trpg")

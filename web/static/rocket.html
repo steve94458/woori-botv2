@@ -282,7 +282,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
     <span>🪙 <b id="money" class="num">0 SW</b></span>
     <span class="muted" id="income"></span>
     <button class="btn small" id="sndBtn" title="소리 켜기/끄기">🔊</button>
-    <button class="btn small" id="exchangeBtn" title="SW를 봇 돈으로 바꿔요">💱 환전</button>
+    <button class="btn small" id="exchangeBtn" title="SW ↔ 봇 돈 (환전·구매)">💱 환전</button>
     <span id="loginBox"></span>
   </div>
 </header>
@@ -476,7 +476,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <p><b>은하 도약 장치</b>(3만 광년)로 우리 은하 중심의 블랙홀 <b>궁수자리 A*</b>(2.6만 광년)에, <b>은하간 도약 장치</b>(300만 광년)로 <b>대마젤란 은하</b>(17만 광년)·<b>안드로메다 은하</b>(251만 광년)에 갈 수 있어요. 보상 배율은 ×110~220이에요.
         블랙홀 근처 행성은 블랙홀을 초속 80~130 km로 돌아요. 블랙홀 반지름(사건의 지평선) 안으로 들어가면 돌아올 수 없어요 — 반지름 3배 안까지 다가갔다 살아 나오면 업적이 있어요.
         <b>100광년 넘는 도약은 승무원이 동면해야 버텨요.</b> '사람' 칸의 <b>동면 모듈</b>(2명)·<b>대형 동면 모듈</b>(6명)을 실어 두면 그만큼 살고, 자리가 모자라면 남는 승무원은 도약 중에 죽어요(도약 전에 경고). 동면 모듈은 자리가 아니라서 승무원 자리는 캡슐에 따로 있어야 해요.</p>
-      <p><b>💱 환전</b>으로 SW를 봇 돈(원)으로 바꿀 수 있어요(한 방향). 처음엔 1 SW = 1,000원이고, 많이 바꿀수록 비율이 떨어져요(누적은 일주일마다 절반씩 줄어 회복). SW가 정상 플레이로 불가능할 만큼 빨리 늘면 서버가 깎아요.</p>
+      <p><b>💱 환전</b>으로 SW를 봇 돈(원)으로 바꿀 수 있어요. 처음엔 1 SW = 1,000원이고, 많이 바꿀수록 비율이 떨어져요(누적은 일주일마다 절반씩 줄어 회복). 같은 창의 <b>🛒 원 → SW 사기</b>로 봇 돈으로 SW를 살 수도 있어요 — 처음 1 SW = 2,000원, 살수록 비싸져요(100만 SW마다 2,000원씩 더, 누적은 일주일마다 절반). SW가 정상 플레이로 불가능할 만큼 빨리 늘면 서버가 깎아요.</p>
     </div>
   </section>
 </div>
@@ -1561,7 +1561,7 @@ function save(now) {
   saveTimer = setTimeout(pushSave, now ? 0 : 2500);
 }
 async function pushSave() {
-  if (saving) { save(); return false; }
+  if (saving || swBusy) { save(); return false; }
   saving = true;
   clearTimeout(saveTimer);
   let ok = false;
@@ -2493,7 +2493,7 @@ function renderRecord() {
   $("incomeText").textContent = `· 분당 ${sw(incomeRate())} (천체마다 위성 ${SAT_MAX}·로버 ${ROVER_MAX}·우주선 ${CRAFT_MAX}개까지) · 비행 ${S.flights}번 · 최고 고도 ${dist(S.best || 0)}`;
 }
 /* ---------- 환전 (SW → 봇 돈) ---------- */
-let EX = null;
+let EX = null, swBusy = false;      // swBusy: 구매 요청 중엔 자동 저장을 미룸 (옛 SW 로 덮지 않게)
 function exWon(x) { return EX ? Math.floor(EX.r0 * EX.K * Math.log((EX.K + EX.spent + x) / (EX.K + EX.spent))) : 0; }
 async function openExchange() {
   if (!loggedIn) { showModal(`<h2>💱 환전</h2><p>환전하려면 디스코드로 로그인해야 해요.</p><a class="btn primary" href="login">디스코드 로그인</a> <button class="btn" onclick="closeModal()">닫기</button>`); return; }
@@ -2505,6 +2505,7 @@ async function openExchange() {
   } catch (e) { showModal(`<h2>💱 환전</h2><p>서버에 연결하지 못했어요.</p><button class="btn" onclick="closeModal()">닫기</button>`); return; }
   const have = Math.floor(EX.sw);
   showModal(`<h2>💱 SW → 원 환전</h2>
+    <div style="display:flex;gap:6px;margin-bottom:8px"><button class="btn small primary" disabled>💱 SW → 원</button><button class="btn small" onclick="openBuy()">🛒 원 → SW 사기</button></div>
     <div class="list">
       <div><span>지금 비율</span><b>1 SW = ${EX.rate.toFixed(EX.rate < 10 ? 2 : 0)}원</b></div>
       <div><span>바꿀 수 있는 SW</span><b>${sw(have)}</b></div>
@@ -2543,6 +2544,71 @@ async function openExchange() {
   };
 }
 $("exchangeBtn").onclick = openExchange;
+/* ---------- 구매 (봇 돈 → SW) — 1 SW 값 = p0 × (1 + 누적/K), 누적은 halfDays 마다 절반 ---------- */
+let BUY = null;
+function buyWon(x) { return BUY ? Math.ceil(BUY.p0 * (x + (BUY.bought * x + x * x / 2) / BUY.K)) : 0; }
+/** money 원으로 살 수 있는 최대 SW (buyWon(x) ≤ money) */
+function buyMaxFor(money) {
+  if (!BUY || money <= 0) return 0;
+  const a = 1 / (2 * BUY.K), b = 1 + BUY.bought / BUY.K, c = money / BUY.p0;
+  let x = Math.floor((-b + Math.sqrt(b * b + 4 * a * c)) / (2 * a));
+  while (x > 0 && buyWon(x) > money) x--;
+  return Math.max(0, Math.min(x, BUY.max));
+}
+async function openBuy() {
+  if (!loggedIn) { showModal(`<h2>🛒 SW 사기</h2><p>사려면 디스코드로 로그인해야 해요.</p><a class="btn primary" href="login">디스코드 로그인</a> <button class="btn" onclick="closeModal()">닫기</button>`); return; }
+  showModal(`<h2>🛒 원 → SW 사기</h2><p class="muted">불러오는 중…</p>`);
+  while (saving) await new Promise((r) => setTimeout(r, 200));
+  await pushSave();
+  try {
+    BUY = await (await fetch("api/rocket/buy", { credentials: "same-origin" })).json();
+  } catch (e) { showModal(`<h2>🛒 SW 사기</h2><p>서버에 연결하지 못했어요.</p><button class="btn" onclick="closeModal()">닫기</button>`); return; }
+  const money = BUY.money || 0, most = buyMaxFor(money);
+  showModal(`<h2>🛒 원 → SW 사기</h2>
+    <div style="display:flex;gap:6px;margin-bottom:8px"><button class="btn small" onclick="openExchange()">💱 SW → 원</button><button class="btn small primary" disabled>🛒 원 → SW 사기</button></div>
+    <div class="list">
+      <div><span>지금 값</span><b>1 SW = ${n0(BUY.price)}원</b></div>
+      <div><span>봇 잔고</span><b>${n0(money)}원</b></div>
+      <div><span>살 수 있는 만큼</span><b>${sw(most)}</b></div>
+      <div><span>지금까지 산 것</span><b>${n0(BUY.wonTotal)}원 → ${sw(BUY.swTotal)}</b></div>
+    </div>
+    <p class="muted">많이 살수록 1 SW 값이 올라요(누적 ${sw(BUY.K)}마다 처음 값만큼 더). 산 누적은 ${BUY.halfDays}일마다 절반씩 줄어 값이 내려가요. 되팔면(환전) 산 값보다 훨씬 적게 받아요. 되돌릴 수 없어요.</p>
+    <div style="display:flex;gap:6px;margin:8px 0">
+      <input id="buyAmt" type="number" min="1" max="${most}" step="1" placeholder="살 SW" style="flex:1;min-width:0;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:8px 10px">
+      <button class="btn small" data-b="10000">+1만</button><button class="btn small" data-b="100000">+10만</button><button class="btn small" data-b="all">최대</button>
+    </div>
+    <p id="buyPrev" style="font-weight:800;font-size:16px;margin:6px 0">→ 0원</p>
+    <div style="display:flex;gap:8px"><button class="btn primary" id="buyGo" style="flex:1" disabled>사기</button><button class="btn" onclick="closeModal()">닫기</button></div>`);
+  const inp = $("buyAmt");
+  const amt = () => Math.max(0, Math.min(most, Math.floor(+inp.value || 0)));
+  const upd = () => {
+    const x = amt(), w = buyWon(x);
+    $("buyPrev").textContent = x ? `${sw(x)} → ${n0(w)}원 (평균 1 SW = ${n0(w / x)}원)` : "→ 0원";
+    $("buyGo").disabled = !x;
+  };
+  inp.oninput = upd;
+  document.querySelectorAll("#modalBody [data-b]").forEach((b) => b.onclick = () => {
+    inp.value = b.dataset.b === "all" ? most : Math.min(most, Math.floor(+inp.value || 0) + +b.dataset.b); upd();
+  });
+  $("buyGo").onclick = async () => {
+    const x = amt();
+    if (!x || !confirm(`${n0(buyWon(x))}원으로 ${sw(x)}를 살까요? 되돌릴 수 없어요.`)) return;
+    $("buyGo").disabled = true;
+    swBusy = true;
+    while (saving) await new Promise((r) => setTimeout(r, 100));
+    try {
+      const r = await fetch("api/rocket/buy", { method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "uri-web" }, body: JSON.stringify({ sw: x }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.detail || "구매 실패");
+      S.sw += x; refreshMoney();          // 서버는 저장된 값에 x 를 더함 — 그 뒤 여기서 는 수익은 그대로 둔다
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 막힘 */ }
+      sfx.reward();
+      showModal(`<h2>🛒 구매 완료</h2><p>${n0(j.won)}원 → <b>${sw(x)}</b></p><p class="muted">봇 잔고: ${n0(j.money)}원 · 다음 값 1 SW = ${n0(j.price)}원</p><button class="btn primary" onclick="closeModal()">닫기</button>`);
+    } catch (e) { toast(e.message); $("buyGo").disabled = false; }
+    swBusy = false;
+  };
+}
 
 /* ============================================================
    비행
