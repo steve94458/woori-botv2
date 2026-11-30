@@ -464,7 +464,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         여러 단·부스터 로켓은 <b>⚙️ 추진기</b>(숫자 키 1~9)로 추진기를 하나씩 켜고 끌 수 있어요(꺼 둔 추진기는 연료를 안 써요).
         <b>💣 자폭</b>은 3초 뒤 기체를 스스로 파괴해요(그 사이 취소 가능).</p>
       <h2>시간 가속</h2>
-      <p>엔진을 켜거나 대기권 안이면 ×10까지, 엔진을 끄고 우주에 있으면 ×1,000만까지 빨라져요. 발사대에서도 행성 위치를 기다릴 때 쓸 수 있어요.</p>
+      <p>대기권 안이나 낮은 고도면 ×10까지, 대기 밖에서 엔진을 켜고 있으면 ×1,000까지(긴 핵열 엔진 분사 같은 것), 엔진을 끄고 우주에 있으면 ×1,000만까지 빨라져요. 엔진 켜고 빨리 감는 중에 대기나 땅 가까이(1 km) 오면 저절로 ×10으로 내려가요. 발사대에서도 행성 위치를 기다릴 때 쓸 수 있어요.</p>
       <h2>돈 벌기 (SW)</h2>
       <p>처음 달성하는 목표마다 보상이 있고, 비행마다 도달한 고도만큼(최대 3,000 SW) 받아요.
         <b>위성 모듈</b>(큐브샛·통신 위성·관측 위성)은 상점에서 개수로 사는 소모품이에요. 안정된 궤도에서 배치하면 보상과 함께 <b>수명</b>(1·4·12시간) 동안 분당 수익을 내다 사라져요(천체마다 수익 큰 것 5개까지, 남은 수명은 🏆 기록에서). <b>탐사 로버</b>는 지구 밖 단단한 땅에 착륙해 배치하면 보상과 분당 수익(천체마다 2개까지)이 생겨요.
@@ -1077,6 +1077,8 @@ function coolRails(F, dt) {
 
 /* ---------- 비행 물리 ---------- */
 const PHYS_MAX_WARP = 10;
+// 엔진을 켠 채로도 대기 밖(대기 꼭대기 + 1 km 위)이면 여기까지 — 걸음을 0.2초로 키워 숫자 적분 (2026-11-30)
+const THRUST_MAX_WARP = 1000, FAST_STEP = 0.2;
 // 다리 없이 내려앉아도 되는 속도 (2026-11-30 6 → 8: 캡슐+열 방패+낙하산이 6.2~6.8 m/s로 내려와 승무원이 계속 죽었음)
 const SAFE_LAND = 8;
 /** 모양이 바뀔 때만 다시 계산하는 값들 */
@@ -1362,6 +1364,14 @@ function canRails(F) {
   const B = BODIES[F.body], alt = Math.hypot(F.x, F.y) - B.R;
   return alt > (B.atm ? B.atm.top : 0) + 1000;
 }
+/** 엔진을 켜고도 빨리 감기(×THRUST_MAX_WARP)가 되는 곳 — 대기 밖, 땅에서 떨어져 있음 */
+function fastOK(F) {
+  if (F.crashed || !F.parts.length || F.landed) return false;
+  const B = BODIES[F.body];
+  return Math.hypot(F.x, F.y) - B.R > (B.atm ? B.atm.top : 0) + 1000;
+}
+/** 지금 쓸 수 있는 가장 빠른 배속 */
+function maxWarp(F) { return canRails(F) ? Infinity : fastOK(F) ? THRUST_MAX_WARP : PHYS_MAX_WARP; }
 /** 시간 dt 만큼 진행. 사건 목록 */
 function advance(F, dt, warp) {
   const evs = [];
@@ -1369,7 +1379,8 @@ function advance(F, dt, warp) {
   if (F.crashed) return evs;
   if (F.landed && warp > PHYS_MAX_WARP && canRails(F)) { F.t += dt; coolRails(F, dt); return evs; }
   if (warp <= PHYS_MAX_WARP || !canRails(F)) {
-    const n = Math.min(800, Math.ceil(dt / 0.02));
+    const fast = warp > PHYS_MAX_WARP;                     // 엔진 켜고 빨리 감기 — 걸음을 키우고, 대기·땅 가까이 오면 멈춤
+    const n = Math.min(fast ? 2000 : 800, Math.ceil(dt / (fast ? FAST_STEP : 0.02)));
     const h = dt / n;
     for (let i = 0; i < n; i++) {
       const ev = physStep(F, h);
@@ -1379,6 +1390,7 @@ function advance(F, dt, warp) {
       if (F.crashed) return evs;
       const s = checkSOI(F);
       if (s) evs.push(s);
+      if (fast && !canRails(F) && !fastOK(F)) { evs.push("rails-off"); return evs; }
     }
     return evs;
   }
@@ -2624,12 +2636,16 @@ const keys = {};
 const stars = Array.from({ length: 220 }, () => [Math.random(), Math.random(), Math.random() * 1.4 + 0.3]);
 let debris = [];
 
+/** 지금 쓸 수 있는 가장 빠른 배속의 WARPS 번호 */
+function warpCapIdx(F) { const cap = maxWarp(F); let i = 0; while (i + 1 < WARPS.length && WARPS[i + 1] <= cap) i++; return i; }
 function setWarp(i) {
   if (!F) return;
   i = Math.max(0, Math.min(WARPS.length - 1, i));
-  if (WARPS[i] > PHYS_MAX_WARP && !canRails(F)) {
-    toast(thrusting(F) ? "엔진을 끄면 더 빨리 감을 수 있어요" : F.rolling ? "멈춘 뒤에 빨리 감을 수 있어요" : "대기권·낮은 고도에선 ×10까지예요");
-    i = WARPS.indexOf(PHYS_MAX_WARP);
+  const cap = maxWarp(F);
+  if (WARPS[i] > cap) {
+    toast(cap === THRUST_MAX_WARP ? `엔진을 켜고는 ×${THRUST_MAX_WARP.toLocaleString()}까지예요 — 끄면 더 빨리 감을 수 있어요`
+      : F.rolling ? "멈춘 뒤에 빨리 감을 수 있어요" : "대기권·낮은 고도에선 ×10까지예요");
+    i = warpCapIdx(F);
   }
   warpI = i;
   $("warpText").textContent = "×" + (WARPS[i] >= 1e4 ? (WARPS[i] / 1e4) + "만" : WARPS[i].toLocaleString());
@@ -3034,7 +3050,7 @@ function checkFlightEvents(evs) {
       else if (B.solid) achieve("land_" + F.body);
       updateCtrl();
     }
-    if (e === "rails-off") setWarp(Math.min(warpI, WARPS.indexOf(PHYS_MAX_WARP)));
+    if (e === "rails-off") setWarp(Math.min(warpI, warpCapIdx(F)));
   }
   if (F.body === "earth" && !F.landed) {
     F.maxAlt = Math.max(F.maxAlt, alt);
@@ -3465,7 +3481,9 @@ function loop(now) {
       if (F.destruct <= 0) { $("destruct").hidden = true; F.crashed = "💣 자폭 프로토콜 실행 — 기체를 스스로 파괴했다"; checkFlightEvents([]); }
     }
     let warp = WARPS[warpI];
-    if (warp > PHYS_MAX_WARP && !canRails(F)) { setWarp(WARPS.indexOf(F.ignited && F.throttle > 0 ? 1 : PHYS_MAX_WARP)); warp = WARPS[warpI]; }
+    if (warp > maxWarp(F)) {                // 궤도 따라 감던 중 엔진을 켜면 ×1로, 그 밖엔 되는 만큼만
+      setWarp(warp > THRUST_MAX_WARP && F.ignited && F.throttle > 0 ? 0 : warpCapIdx(F)); warp = WARPS[warpI];
+    }
     if (!F.crashed) {
       const evs = advance(F, real * warp, warp);
       for (const d of F.drops || []) debris.push({ parts: d.parts, t: 0, x: d.x, y: d.y, vx: F.vx + (d.x - F.x) * 0.3, vy: F.vy + (d.y - F.y) * 0.3, ang: F.ang, body: F.body });
