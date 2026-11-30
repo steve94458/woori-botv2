@@ -388,6 +388,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         <button class="btn" id="chuteBtn" hidden>🪂 낙하산</button>
         <button class="btn cyan" id="satBtn" hidden>🛰️ 위성 배치</button>
         <button class="btn cyan" id="roverBtn" hidden>🚙 로버 배치</button>
+        <button class="btn cyan" id="jumpBtn" hidden>🌌 항성 도약</button>
         <button class="btn cyan" id="sciBtn" hidden>🔬 연구</button>
         <button class="btn danger" id="boomBtn">💣 자폭</button>
         <button class="btn" id="endBtn">🏁 끝내기</button>
@@ -468,6 +469,9 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <p>처음 달성하는 목표마다 보상이 있고, 비행마다 도달한 고도만큼(최대 3,000 SW) 받아요.
         <b>위성 모듈</b>(큐브샛·통신 위성·관측 위성)은 상점에서 개수로 사는 소모품이에요. 안정된 궤도에서 배치하면 보상과 함께 <b>수명</b>(1·4·12시간) 동안 분당 수익을 내다 사라져요(천체마다 수익 큰 것 5개까지, 남은 수명은 🏆 기록에서). <b>탐사 로버</b>는 지구 밖 단단한 땅에 착륙해 배치하면 보상과 분당 수익(천체마다 2개까지)이 생겨요.
         자리를 비워도 8시간까지 쌓여요. 가스 행성(목성·토성·천왕성·해왕성)은 착륙할 수 없어요.</p>
+      <h2>🌌 다른 항성계</h2>
+      <p><b>항성 도약 장치</b>(장비)를 싣고 행성 중력권 밖 — 태양을 도는 궤도 — 으로 나가면 🌌 항성 도약 버튼으로 다른 항성계로 갈 수 있어요. 소형(6광년)은 프록시마 센타우리계(4.2광년, 행성 3개)까지, 큰 장치(60광년)는 트라피스트-1계(40.7광년, 행성 4개)까지 가요.
+        도착하면 그 항성계의 행성 하나(프록시마 b·트라피스트-1 e)를 도는 높은 궤도에 나타나요. 장치는 한 번 쓰면 다 타니까 <b>돌아오려면 하나 더</b> 실어야 해요(돌아오면 지구의 높은 궤도에 나타남 — 거기서 내려오면 돼요). 그곳 행성은 보상 배율이 ×45~75로 아주 커요.</p>
       <p><b>💱 환전</b>으로 SW를 봇 돈(원)으로 바꿀 수 있어요(한 방향). 처음엔 1 SW = 1,000원이고, 많이 바꿀수록 비율이 떨어져요(누적은 일주일마다 절반씩 줄어 회복). SW가 정상 플레이로 불가능할 만큼 빨리 늘면 서버가 깎아요.</p>
     </div>
   </section>
@@ -483,7 +487,8 @@ const G0 = 9.80665, CELL = 1.25;
 
 /* ---------- 천체 (게임용으로 줄인 태양계: 크기·거리는 실제 비율을 따름) ---------- */
 const BODIES = {
-  sun:     { name: "태양",   R: 2.616e8, GM: 1.1723e18, parent: null, color: "#FFC83D" },
+  // 항성(star): ly = 은하 지도 좌표(광년), span = 항성계 지도 크기, arriveNear = 도약해 오면 이 행성의 높은 궤도(중력권 절반)에 나타남
+  sun:     { name: "태양",   R: 2.616e8, GM: 1.1723e18, parent: null, color: "#FFC83D", star: true, sys: "태양계", ly: [0, 0], span: 9e10, arriveNear: "earth" },
   mercury: { name: "수성",   R: 2.3e5,  g: 3.7,  a: 5.26e9,  ang0: 1.2, parent: "sun",   color: "#9C8E80", solid: true,  F: 9 },
   venus:   { name: "금성",   R: 5.7e5,  g: 8.87, a: 9.8e9,   ang0: 2.9, parent: "sun",   color: "#E7C27D", solid: true,  F: 7,
              atm: { rho: 6, H: 8000, top: 90000, sky: "#D9B26F", cs: 410, T: 700 } },
@@ -500,6 +505,21 @@ const BODIES = {
              atm: { rho: 1.0, H: 30000, top: 200000, sky: "#8CCFD6", cs: 650, T: 76 } },
   neptune: { name: "해왕성", R: 2.3e6,  g: 11.2, a: 4.08e11, ang0: 2.2, parent: "sun",   color: "#4F72E0", solid: false, F: 36,
              atm: { rho: 1.0, H: 30000, top: 200000, sky: "#4E6FD0", cs: 650, T: 72 } },
+  // ---- 다른 항성계 (2026-11-30, 항성 도약 장치로만 감) ----
+  prox:    { name: "프록시마 센타우리", R: 4.0e7, GM: 1.43e17, parent: null, color: "#FF6A3D", star: true, sys: "프록시마 센타우리계", ly: [3.1, 2.8], span: 2.6e10, arriveNear: "prox_b", F: 30 },
+  prox_d:  { name: "프록시마 d", R: 2.5e5, g: 3.0,  a: 3.9e8,  ang0: 0.8, parent: "prox", color: "#A08C7A", solid: true, F: 45 },
+  prox_b:  { name: "프록시마 b", R: 6.5e5, g: 10.9, a: 6.6e8,  ang0: 2.4, parent: "prox", color: "#B5654A", solid: true, F: 50,
+             atm: { rho: 0.9, H: 7000, top: 75000, sky: "#C9805E", cs: 320, T: 235 }, ground: "#6E4A3A" },
+  prox_c:  { name: "프록시마 c", R: 9e5,   g: 14,   a: 2.0e10, ang0: 4.4, parent: "prox", color: "#AFC6D8", solid: true, F: 60,
+             atm: { rho: 2.5, H: 9000, top: 100000, sky: "#9FB7CC", cs: 300, T: 40 }, ground: "#C9D8E4" },
+  trap:    { name: "트라피스트-1", R: 3.1e7, GM: 1.055e17, parent: null, color: "#FF4A2A", star: true, sys: "트라피스트-1계", ly: [-38, 14.6], span: 1.1e9, arriveNear: "trap_e", F: 40 },
+  trap_d:  { name: "트라피스트-1 d", R: 4.7e5, g: 4.0, a: 3.03e8, ang0: 0.3, parent: "trap", color: "#C2A27E", solid: true, F: 55,
+             atm: { rho: 0.1, H: 9000, top: 50000, sky: "#B89A78", cs: 280, T: 280 } },
+  trap_e:  { name: "트라피스트-1 e", R: 5.5e5, g: 8.0, a: 3.98e8, ang0: 1.9, parent: "trap", color: "#4F8F7A", solid: true, F: 65,
+             atm: { rho: 1.0, H: 6500, top: 70000, sky: "#6FA89A", cs: 330, T: 250 }, ground: "#3F6E4A" },
+  trap_f:  { name: "트라피스트-1 f", R: 6.2e5, g: 6.2, a: 5.24e8, ang0: 3.6, parent: "trap", color: "#CFE3EE", solid: true, F: 70,
+             atm: { rho: 0.6, H: 8000, top: 80000, sky: "#B8D2E0", cs: 300, T: 220 }, ground: "#DDE9F0" },
+  trap_g:  { name: "트라피스트-1 g", R: 6.8e5, g: 7.0, a: 6.38e8, ang0: 5.2, parent: "trap", color: "#8FA6C9", solid: true, F: 75 },
 };
 for (const [k, b] of Object.entries(BODIES)) {
   b.id = k;
@@ -515,6 +535,10 @@ for (const b of Object.values(BODIES)) {
   } else b.soi = Infinity;
 }
 BODIES.sun.F = 4;
+/** 그 천체가 속한 항성 */
+function starOf(b) { while (b.parent) b = BODIES[b.parent]; return b; }
+/** 두 항성 사이 거리 (광년) */
+function lyDist(a, b) { return Math.hypot(a.ly[0] - b.ly[0], a.ly[1] - b.ly[1]); }
 
 /** 부모 기준 위치·속도 (원 궤도) */
 function relState(b, t) {
@@ -676,6 +700,8 @@ const PARTS = {
   c5: { name: "2인 캡슐", cat: "사람", w: 1, h: 2, m: 1.5, price: 12000, seats: 2, ctrl: 0.25, desc: "2명이 탈 수 있는 길쭉한 캡슐" },
   r7: { name: "자기장 측정기", cat: "연구", w: 1, h: 1, m: 0.06, price: 10000, sci: { base: 700, sits: ["가까운 우주", "먼 우주"] }, desc: "우주에서 천체의 자기장을 재요" },
   r8: { name: "대기 분석기", cat: "연구", w: 1, h: 1, m: 0.1, price: 12000, sci: { base: 800, sits: ["대기"], atm: 1 }, desc: "대기 속을 날며 공기 성분을 분석해요" },
+  x1: { name: "소형 항성 도약 장치", cat: "장비", w: 2, h: 2, m: 3, jump: 6, price: 250000, desc: "행성 중력권 밖(항성 궤도)에서 6광년 안의 다른 항성계로 한 번 도약해요. 한 번 쓰면 다 타요 — 돌아오려면 하나 더" },
+  x2: { name: "항성 도약 장치", cat: "장비", w: 2, h: 2, m: 5, jump: 60, price: 800000, desc: "60광년 안의 항성계로 한 번 도약해요. 한 번 쓰면 다 타요" },
   s3: { name: "항법 위성", cat: "탑재물", w: 2, h: 2, m: 2.0, price: 30000, consum: 1, sat: { life: 24 * 3600, rate: 160, val: 5 }, desc: "아주 크고 비싼 위성. 24시간 동안 크게 벌어요" },
 };
 // 견디는 온도 (K) — 넘으면 그 부품이 타서 떨어져 나간다
@@ -1649,6 +1675,14 @@ for (const k of ["moon", "mars", "venus", "mercury", "jupiter", "saturn", "uranu
   mile("orbit_" + k, `${B.name} 궤도`, 10000 * f);
   if (B.solid) mile("land_" + k, `${B.name} 착륙`, 20000 * f);
 }
+mile("soi_prox", "프록시마 센타우리 도착", 150000);
+mile("soi_trap", "트라피스트-1 도착", 400000);
+for (const [k, f] of [["prox_d", 20], ["prox_b", 24], ["prox_c", 30], ["trap_d", 32], ["trap_e", 36], ["trap_f", 40], ["trap_g", 44]]) {
+  const B = BODIES[k];
+  mile("soi_" + k, `${B.name} 중력권 도착`, 6000 * f);
+  mile("orbit_" + k, `${B.name} 궤도`, 10000 * f);
+  if (B.solid) mile("land_" + k, `${B.name} 착륙`, 20000 * f);
+}
 const MILE_BY = Object.fromEntries(MILES.map((m) => [m.id, m]));
 function achieve(id) {
   if (S.miles[id] || !MILE_BY[id]) return;
@@ -1813,6 +1847,12 @@ function drawPart(ctx, id, x, y, cs, alpha) {
   } else if (d.chute) {
     ctx.fillStyle = "#4A5160"; ctx.fillRect(w * 0.2, h * 0.45, w * 0.6, h * 0.5);
     ctx.fillStyle = "#FF8F3A"; ctx.beginPath(); ctx.arc(w / 2, h * 0.5, w * 0.3, Math.PI, 0); ctx.fill();
+  } else if (d.jump) {                                    // 항성 도약 장치: 보라 고리
+    ctx.fillStyle = "#1E1830"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad); ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * 0.4);
+    g.addColorStop(0, "#F2E3FF"); g.addColorStop(0.35, id === "x2" ? "#B36BFF" : "#8F7BFF"); g.addColorStop(1, "rgba(80,40,160,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.4, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#C9A6FF"; ctx.lineWidth = Math.max(1, cs * 0.06); ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.3, 0, 7); ctx.stroke();
   } else if (id === "u3" || id === "u9") {
     ctx.fillStyle = "#3A404A"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad);
     ctx.strokeStyle = "#3DD6F5"; for (let i = 0; i < d.w; i++) { ctx.beginPath(); ctx.arc(cs * (i + 0.5), h / 2, cs * 0.28, 0, 7); ctx.stroke(); }
@@ -2009,6 +2049,7 @@ function specText(id) {
   if (d.chute) return `${n0(d.tearQ / 1000)} kPa까지`;
   if (d.tire) return `수직 ${d.tire} m/s까지`;
   if (d.legs) return `착륙 ${d.legs} m/s까지`;
+  if (d.jump) return `도약 ${d.jump}광년 · ${d.m} t`;
   if (d.ctrl && !d.fin) return `회전 힘 +${d.ctrl}`;
   if (d.sharp) return `공기저항 더 작음 · ${d.m} t`;
   if (d.thin) return `두께·무게 0 · ${d.h === 0 ? "가로" : "세로"} ${d.w || d.h}칸`;
@@ -2582,6 +2623,9 @@ function updateCtrl() {
   $("roverBtn").hidden = !rov;
   $("satBtn").textContent = `🛰️ 위성 배치 (${sats})`;
   $("roverBtn").textContent = `🚙 로버 배치 (${rov})`;
+  const nJump = F.parts.filter((p) => PARTS[p.id].jump && !p.spent).length;
+  $("jumpBtn").hidden = !nJump;
+  $("jumpBtn").textContent = `🌌 항성 도약 (${nJump})`;
   const hasSci = F.parts.some((p) => PARTS[p.id].sci), nSci = hasSci ? sciAvailable().length : 0;
   $("sciBtn").hidden = !hasSci;
   $("sciBtn").disabled = !nSci;
@@ -2644,6 +2688,50 @@ function deploySat() {
   addSW(satValue(body, p.id) * (n === 0 ? 2 : Math.max(0.2, 1 / (n + 1))), `🛰️ ${BODIES[body].name} 궤도에 ${d.name} 배치 (수명 ${dur(d.sat.life)}, 분당 ${n0(d.sat.rate * BODIES[body].F)})`);
   if (n >= SAT_MAX) toast(`${BODIES[body].name} 위성은 수익 큰 것부터 ${SAT_MAX}개까지만 벌어요`);
   sfx.stage(); renderRecord(); updateCtrl();
+}
+/* ---------- 항성 도약 ---------- */
+/** 지금 도약할 수 없는 까닭 (되면 null) */
+function jumpBlock() {
+  if (!F || F.crashed) return "비행 중이 아니에요";
+  if (F.landed) return "땅에 있어요 — 우주에서만 도약할 수 있어요";
+  if (!BODIES[F.body].star) return `행성 중력권 밖으로 나가야 해요 (지금 ${BODIES[F.body].name} 중력권) — ${starOf(BODIES[F.body]).name}을(를) 도는 궤도에서 도약해요`;
+  return null;
+}
+function openJump() {
+  if (!F) return;
+  const here = starOf(BODIES[F.body]), drives = F.parts.filter((p) => PARTS[p.id].jump && !p.spent), why = jumpBlock();
+  const best = drives.reduce((a, p) => Math.max(a, PARTS[p.id].jump), 0);
+  const rows = Object.values(BODIES).filter((b) => b.star && b !== here).map((b) => {
+    const d = lyDist(here, b), ok = !why && d <= best;
+    return `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)">
+      <div><b>${esc(b.sys)}</b><div class="muted" style="font-size:12px">${d.toFixed(1)}광년 · 행성 ${b.children.length}개 · 보상 배율 ×${b.children.length ? Math.max(...b.children.map((c) => c.F)) : b.F}까지${S.miles["soi_" + b.id] ? " · 가 봤음" : ""}</div></div>
+      <button class="btn ${ok ? "primary" : ""}" data-jump="${b.id}" ${ok ? "" : "disabled"}>${d <= best ? "도약" : `${Math.ceil(d)}광년 장치 필요`}</button></div>`;
+  }).join("");
+  showModal(`<h2 style="margin-top:0">🌌 항성 도약 <span class="muted" style="font-size:13px">지금 ${esc(here.sys)}</span></h2>
+    <p class="muted" style="margin-top:-4px">남은 도약 장치 ${drives.length}개 (최대 ${best}광년). 도착하면 그 항성계 행성(태양계는 지구)의 높은 궤도에 나타나요. 도약 장치는 한 번 쓰면 다 타요.</p>
+    ${why ? `<p style="color:var(--bad)">${esc(why)}</p>` : ""}${rows}
+    <div style="text-align:right;margin-top:10px"><button class="btn" id="jumpClose">닫기</button></div>`);
+  $("jumpClose").onclick = closeModal;
+  document.querySelectorAll("#modalBody [data-jump]").forEach((b) => b.onclick = () => { closeModal(); starJump(b.dataset.jump); });
+}
+function starJump(sid) {
+  const T = BODIES[sid], why = jumpBlock();
+  if (why || !T || !T.star) { if (why) toast(why); return; }
+  const here = starOf(BODIES[F.body]), d = lyDist(here, T);
+  const drive = F.parts.filter((p) => PARTS[p.id].jump >= d && !p.spent).sort((a, b) => PARTS[a.id].jump - PARTS[b.id].jump)[0];
+  if (!drive) { toast("도약 장치의 거리가 모자라요"); return; }
+  drive.spent = true;
+  // 도착: 그 항성계 대표 행성의 높은 원 궤도(중력권 절반) — 행성과 같은 궤도에 두면 다시 만나기가 너무 어려움
+  const P = BODIES[T.arriveNear], R = 0.5 * P.soi, th = Math.random() * 2 * Math.PI, v = Math.sqrt(P.GM / R);
+  const rot = th + Math.PI / 2 - Math.atan2(F.vy, F.vx);   // 진행 방향 기준 자세는 그대로
+  F.body = P.id; F.x = R * Math.cos(th); F.y = R * Math.sin(th); F.vx = -v * Math.sin(th); F.vy = v * Math.cos(th);
+  F.ang += rot; if (F.sasAng != null) F.sasAng += rot;
+  F.jumps = (F.jumps || 0) + 1;
+  setWarp(0); mapReset(); pred = null;
+  sfx.stage();
+  toast(`🌌 ${d.toFixed(1)}광년 도약 — ${T.sys} 도착! (${P.name} 높은 궤도)`);
+  achieve("soi_" + sid); if (P.id !== "earth") achieve("soi_" + P.id);
+  updateCtrl();
 }
 function deployRover() {
   if (!F || F.crashed) return;
@@ -2776,6 +2864,7 @@ function checkFlightEvents(evs) {
     if (e === "enter" || e === "exit") {
       toast(`🌐 ${B.name} 중력권`); sfx.zone();
       if (F.body === "sun") achieve("soi_sun"); else if (F.body !== "earth") achieve("soi_" + F.body);
+      updateCtrl();
     }
     if (e.startsWith("crew:")) { toast(`🕯️ 캡슐이 타서 승무원 ${e.slice(5)}명을 잃었다…`); }
     if (e.startsWith("burn:")) { toast(`🔥 ${e.slice(5)}이(가) 열을 못 견디고 타서 떨어져 나갔다!`); sfx.pop(); updateCtrl(); }
@@ -2985,13 +3074,13 @@ function drawMap(W, H) {
   for (const [sx, sy, s] of stars) { fx.globalAlpha = 0.5; fx.fillRect(sx * W, sy * H, s, s); }
   fx.globalAlpha = 1;
   const cur = BODIES[F.body];
-  const focus = mapFocus === "sun" ? BODIES.sun : mapFocus === "parent" && cur.parent ? BODIES[cur.parent] : cur;
+  const focus = mapFocus === "sun" ? starOf(cur) : mapFocus === "parent" && cur.parent ? BODIES[cur.parent] : cur;
   const t = F.t;
   const fpos = absPos(focus, t), rpos = absPos(cur, t);
   const rocketAbs = [rpos[0] + F.x, rpos[1] + F.y];
   const el = elements(cur.GM, F.x, F.y, F.vx, F.vy);
   let span;
-  if (focus.id === "sun") span = 9e10;
+  if (focus.star) span = focus.span;
   else if (focus === cur) span = Math.max(cur.R * 3, Math.min(isFinite(el.ra) ? el.ra * 1.2 : Math.hypot(F.x, F.y) * 2, cur.soi * 1.1), Math.hypot(F.x, F.y) * 1.2);
   else span = Math.max(Math.hypot(rocketAbs[0] - fpos[0], rocketAbs[1] - fpos[1]) * 1.3, cur.a * 1.3);
   if (mapBase && mapBase.focus === focus.id) span = mapBase.span;
@@ -3013,7 +3102,7 @@ function drawMap(W, H) {
   for (const b of show) {
     const p = absPos(b, t);
     if (b.parent && b !== focus) { const pp = absPos(BODIES[b.parent], t); circle(pp[0], pp[1], b.a, null, "rgba(120,140,170,.35)"); }
-    if (b.soi !== Infinity && b !== BODIES.sun && b !== focus) circle(p[0], p[1], b.soi, null, "rgba(61,214,245,.18)", [4, 4]);
+    if (b.soi !== Infinity && b !== focus) circle(p[0], p[1], b.soi, null, "rgba(61,214,245,.18)", [4, 4]);
     if (b.atm) circle(p[0], p[1], b.R + b.atm.top, "rgba(120,170,255,.12)");
     circle(p[0], p[1], b.R, b.color);
     if (b.ring) { const [sx, sy] = toS(p[0], p[1]); fx.strokeStyle = "rgba(229,207,143,.7)"; fx.beginPath(); fx.ellipse(sx, sy, Math.max(6, b.R * 2.2 * ppm), Math.max(2, b.R * 0.6 * ppm), 0.3, 0, 7); fx.stroke(); }
@@ -3255,6 +3344,7 @@ $("stageBtn").onclick = stage;
 $("chuteBtn").onclick = openChute;
 $("satBtn").onclick = deploySat;
 $("roverBtn").onclick = deployRover;
+$("jumpBtn").onclick = openJump;
 $("sciBtn").onclick = runScience;
 $("boomBtn").onclick = toggleDestruct;
 $("dCancel").onclick = toggleDestruct;
@@ -3268,7 +3358,7 @@ $("endBtn").onclick = () => {
 $("warpUp").onclick = () => setWarp(warpI + 1);
 $("warpDown").onclick = () => setWarp(warpI - 1);
 $("mapBtn").onclick = () => { mapMode = !mapMode; updateCtrl(); };
-const FOCUS = [["cur", "🎯 현재 천체"], ["parent", "🪐 상위 천체"], ["sun", "☀️ 태양계"]];
+const FOCUS = [["cur", "🎯 현재 천체"], ["parent", "🪐 상위 천체"], ["sun", "☀️ 항성계"]];
 $("focusBtn").onclick = () => {
   const i = (FOCUS.findIndex((f) => f[0] === mapFocus) + 1) % FOCUS.length;
   mapFocus = FOCUS[i][0]; mapReset(); $("focusBtn").textContent = FOCUS[i][1];
