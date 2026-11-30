@@ -72,6 +72,15 @@ h2 { margin: 0 0 10px; font-size: 17px; letter-spacing: -0.02em; }
 
 /* 상점 */
 .shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.cats { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+.cats button { font: inherit; font-size: 12.5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.cats button[aria-pressed="true"] { border-color: var(--cyan); color: var(--ink); box-shadow: 0 0 0 1px var(--cyan) inset; }
+.cats button .n { color: var(--muted); font-size: 11px; margin-left: 3px; }
+.cats label { font-size: 12.5px; color: var(--muted); display: flex; gap: 4px; align-items: center; margin-left: auto; }
+.catHead { grid-column: 1 / -1; font-weight: 800; font-size: 14px; margin: 8px 0 -2px; display: flex; gap: 8px; align-items: baseline; }
+.catHead:first-child { margin-top: 0; }
+.catHead .muted { font-weight: 400; font-size: 12px; }
+.palette .catHead { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
 .card { background: var(--surface-2); border-radius: 12px; padding: 12px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
 .card .top { display: flex; gap: 10px; align-items: center; }
 .card .name { font-weight: 800; }
@@ -136,6 +145,8 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
 @media (max-width: 980px) {
   .build { grid-template-columns: 1fr; }
   .palette { flex-direction: row; overflow-x: auto; max-height: none; }
+  .palette .catHead { display: none; }
+  #palCats { flex-wrap: nowrap; overflow-x: auto; margin-bottom: 6px; }
   .pitem { flex: none; width: 210px; touch-action: pan-x; }
   header { padding: 10px 14px; gap: 10px; }
   .flight { height: calc(100vh - 170px); }
@@ -290,6 +301,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
     <div class="build">
       <div class="panel">
         <h2>부품</h2>
+        <div class="cats" id="palCats"></div>
         <div class="palette" id="palette"></div>
         <p class="muted mOnly" style="margin:8px 0 0">부품을 <b>눌러 고른 뒤 조립대를 누르면</b> 놓여요(위·아래로 끌어도 돼요). 놓인 부품은 끌어서 옮기고, 한 번 누르면 빠져요.</p>
         <p class="muted dOnly" style="margin:8px 0 0">부품을 조립대 아무 데나 <b>끌어다 놓으세요</b> (가까운 부품에 자석처럼 붙어요). 모든 부품은 서로 붙어 있어야 하고, 추진기 아래에 부품이 있으면 그 추진기는 안 켜져요(✖). 놓인 부품은 끌어서 옮기고, 밖으로 끌어내면 빠져요.</p>
@@ -399,6 +411,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
     <div class="panel">
       <h2>부품 구매</h2>
       <p class="muted" style="margin-top:-4px">한 번 사면 계속 쓸 수 있어요. 발사 비용은 없어요.</p>
+      <div class="cats" id="shopCats"></div>
       <div class="shop" id="parts"></div>
     </div>
   </section>
@@ -421,7 +434,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <h2>로켓 만들기</h2>
       <p>조립대는 큰 직사각형 하나예요. 부품을 아무 데나 끌어다 놓아 마음대로 조립해요(1/4칸 단위, 가까운 부품 모서리에 자석처럼 붙음). 단, <b>모든 부품이 모서리로 서로 붙어 있어야</b> 해요(빨간 부품 = 떨어짐).
         추진기는 <b>분리기로 나뉜 같은 칸(조립대 부품 오른쪽 위 색 숫자)</b>의 연료통 연료만 쓰고, <b>추진기 아래(배기 방향)에 다른 부품이 있으면 그 추진기는 작동하지 않아요</b>(✖ 표시).
-        <b>분리기</b>는 두께·무게가 없는 선이에요. 부품과 부품이 맞닿은 경계선 위에 놓고(가로 분리기 = 위아래 사이, 옆 분리기 = 좌우 사이), 맞닿은 길이를 다 덮어야 갈라져요(덜 덮으면 빨간 선). 분리기는 연료 흐름을 끊고, 터뜨리면(Space) 맨 아래 분리기부터 떨어져 나가요 — 사람이 탄 캡슐(없으면 맨 위 부품)에 붙은 쪽이 남아요. 그래서 위 단 추진기는 아래가 분리기로 막혀 있다가 분리되면 켜져요. 옆에 붙인 부스터도 같은 방식이에요.
+        <b>분리기</b>는 두께·무게가 없는 선이에요. 부품과 부품이 맞닿은 경계선 위에 놓고(가로 분리기 = 위아래 사이, 옆 분리기 = 좌우 사이), 맞닿은 길이를 다 덮어야 갈라져요(덜 덮으면 빨간 선). 분리기는 연료 흐름을 끊고, 터뜨리면(Space) 맨 아래 분리기부터 떨어져 나가요 — 사람이 탄 캡슐(없으면 맨 위 부품)에 붙은 쪽이 남아요. 그래서 위 단 추진기는 아래가 분리기로 막혀 있다가 분리되면 켜져요. 옆에 붙인 부스터도 같은 방식이에요. <b>구조 블록·트러스·구조 판</b>은 가벼운 뼈대로, 사이를 띄우거나 옆으로 이을 때 써요(연료도 통해요). <b>일체형 부스터</b>는 연료가 들어 있는 추진기라 연료통 없이도 켜져요(붙은 연료통과 연료를 같이 써요).
         맨 위를 <b>노즈콘</b>으로 덮으면 공기저항이 크게 줄어요.</p>
       <h2>사람</h2>
       <p>캡슐을 달면 승무원을 태울 수 있어요(로켓 정보에서 인원 조절). 1명당 고용비 1,500 SW를 발사 때 내요.
@@ -605,7 +618,7 @@ const PARTS = {
   w1: { name: "소형 날개", cat: "날개", w: 1, h: 1, m: 0.1, price: 2500, wing: 2.5, fin: 1, desc: "공기 속에서 양력을 만들어요 (받음각 15°쯤 최대)" },
   k1: { name: "착륙 바퀴", cat: "바퀴", w: 1, h: 1, m: 0.12, price: 3000, tire: 10, desc: "닿는 쪽에 있으면 옆으로 굴러 착륙 (수직 10 m/s까지)" },
   h1: { name: "소형 열 방패", cat: "열 방패", w: 1, h: 1, m: 0.25, abl: 0.08, price: 3000, desc: "재진입 열을 깎여 나가며 막아요 (3,300 K까지)" },
-  u2: { name: "착륙 다리", cat: "장비", w: 1, h: 1, m: 0.15, price: 3500, legs: 1, desc: "안전 착륙 속도 6 → 12 m/s" },
+  u2: { name: "착륙 다리", cat: "장비", w: 1, h: 1, m: 0.15, price: 3500, legs: 12, desc: "안전 착륙 속도 6 → 12 m/s" },
   u4: { name: "대형 낙하산", cat: "낙하산", w: 2, h: 1, m: 0.3, price: 4000, chute: 1600, tearQ: 15000, maxT: 1000, desc: "아주 크게 펴져요 (15 kPa 아래에서)" },
   // consum: 한 번 쓰면 없어지는 부품(살 때마다 1개) — sat: { life 수명(초), rate 분당 수익(×천체 F), val 배치 보상 배율 }
   s1: { name: "큐브샛", cat: "탑재물", w: 1, h: 1, m: 0.08, price: 800, consum: 1, sat: { life: 3600, rate: 12, val: 0.3 }, desc: "작고 싼 위성. 안정된 궤도에 배치하면 1시간 동안 돌며 돈을 벌어요" },
@@ -632,6 +645,38 @@ const PARTS = {
   e5: { name: "태양풍 이온 추진기", cat: "추진기", w: 1, h: 1, m: 0.2, thr: 3, ispV: 4000, ispA: 600, price: 90000, desc: "힘은 약하지만 연료를 거의 안 써요" },
   t5: { name: "초대형 연료통", cat: "연료통", w: 3, h: 4, m: 4, fuel: 48, price: 120000, desc: "3×4 초대형 연료통" },
   e6: { name: "거신 추진기", cat: "추진기", w: 3, h: 2, m: 8, thr: 2000, ispV: 320, ispA: 285, price: 150000, desc: "3×2 초대형 엔진" },
+  // ---- 2026-11-30 추가 부품 ----
+  n4: { name: "긴 노즈콘", cat: "노즈콘", w: 1, h: 2, m: 0.08, sharp: 1.25, price: 2500, desc: "뾰족하고 길어서 보통 노즈콘보다 공기저항이 더 작아요" },
+  n5: { name: "내열 노즈콘", cat: "노즈콘", w: 1, h: 1, m: 0.12, maxT: 3000, price: 5000, desc: "재진입 열에 강한 노즈콘 (3,000 K까지)" },
+  n6: { name: "대형 긴 노즈콘", cat: "노즈콘", w: 2, h: 2, m: 0.3, sharp: 1.25, price: 9000, desc: "2칸 너비의 뾰족한 노즈콘 — 공기저항이 더 작아요" },
+  t6: { name: "가는 연료통", cat: "연료통", w: 1, h: 3, m: 0.25, fuel: 2.0, price: 3500, desc: "1×3 길쭉한 연료통" },
+  t7: { name: "납작 연료통", cat: "연료통", w: 2, h: 1, m: 0.26, fuel: 2.6, price: 4500, desc: "2×1 넓적한 연료통 — 착륙선·짧은 단에" },
+  t8: { name: "긴 연료통", cat: "연료통", w: 1, h: 4, m: 0.35, fuel: 3.0, price: 7000, desc: "1×4 아주 긴 연료통" },
+  t9: { name: "대형 넓은 연료통", cat: "연료통", w: 3, h: 2, m: 1.9, fuel: 21.6, price: 60000, desc: "3×2 넓은 연료통" },
+  e7: { name: "스파크 추진기", cat: "추진기", w: 1, h: 1, m: 0.1, thr: 15, ispV: 320, ispA: 220, price: 4000, desc: "아주 가볍고 작은 엔진 — 착륙선·마지막 단용" },
+  e9: { name: "일체형 부스터", cat: "추진기", w: 1, h: 3, m: 0.45, fuel: 1.6, thr: 160, ispV: 230, ispA: 210, price: 6000, desc: "연료통이 붙은 값싼 부스터 (연료는 붙은 연료통과 같이 써요). 효율은 낮아요" },
+  e8: { name: "쌍둥이 추진기", cat: "추진기", w: 2, h: 1, m: 1.3, thr: 260, ispV: 300, ispA: 270, price: 12000, desc: "노즐 두 개짜리 2칸 엔진" },
+  e10: { name: "북극성 진공 추진기", cat: "추진기", w: 2, h: 2, m: 1.6, thr: 250, ispV: 380, ispA: 110, price: 45000, desc: "큰 진공 엔진 — 우주에서 무거운 단을 밀어요. 대기에선 약해요" },
+  e11: { name: "핵열 추진기", cat: "추진기", w: 1, h: 2, m: 3, thr: 60, ispV: 800, ispA: 185, price: 75000, desc: "무겁지만 진공 효율이 아주 좋아요 — 먼 행성 여행용" },
+  b1: { name: "구조 블록", cat: "구조", w: 1, h: 1, m: 0.04, price: 400, desc: "속이 빈 가벼운 칸 — 사이 띄우기·연결용 (연료도 통해요)" },
+  b2: { name: "트러스", cat: "구조", w: 1, h: 3, m: 0.09, price: 1500, desc: "가벼운 3칸 뼈대" },
+  b3: { name: "구조 판", cat: "구조", w: 3, h: 1, m: 0.1, price: 1800, desc: "옆으로 넓게 잇는 3칸 판" },
+  d5: { name: "3칸 분리기", cat: "구조", w: 3, h: 0, m: 0, sep: 1, thin: 1, price: 2500, desc: "3칸 길이 가로 분리기 (두께·무게 0)" },
+  d6: { name: "3칸 옆 분리기", cat: "구조", w: 0, h: 3, m: 0, sep: 1, thin: 1, price: 2500, desc: "3칸 길이 세로 분리기 (두께·무게 0)" },
+  d7: { name: "4칸 옆 분리기", cat: "구조", w: 0, h: 4, m: 0, sep: 1, thin: 1, price: 3500, desc: "4칸 길이 세로 분리기 (두께·무게 0)" },
+  u6: { name: "중형 낙하산", cat: "낙하산", w: 1, h: 1, m: 0.15, price: 2500, chute: 900, tearQ: 20000, maxT: 1000, desc: "1칸이지만 꽤 크게 펴져요 (20 kPa 아래에서)" },
+  u7: { name: "대형 드로그 낙하산", cat: "낙하산", w: 2, h: 1, m: 0.25, price: 6000, chute: 300, tearQ: 100000, maxT: 1500, desc: "빠를 때(100 kPa까지) 펼 수 있는 큰 드로그" },
+  u8: { name: "초대형 낙하산", cat: "낙하산", w: 3, h: 1, m: 0.7, price: 12000, chute: 4000, tearQ: 12000, maxT: 1000, desc: "무거운 캡슐도 천천히 (12 kPa 아래에서)" },
+  f2: { name: "격자 날개", cat: "날개", w: 1, h: 1, m: 0.1, price: 5000, fin: 1, ctrl: 0.15, maxT: 2000, desc: "열에 강하고 자세 제어를 조금 도와요" },
+  w4: { name: "중형 날개", cat: "날개", w: 1, h: 2, m: 0.18, price: 4500, wing: 4.5, fin: 1, desc: "1×2 날개 — 소형과 대형 사이" },
+  k3: { name: "소형 바퀴", cat: "바퀴", w: 1, h: 1, m: 0.06, price: 1500, tire: 6, desc: "가볍고 싼 바퀴 (수직 6 m/s까지)" },
+  u9: { name: "대형 반작용 휠", cat: "장비", w: 2, h: 1, m: 0.4, price: 8000, ctrl: 1.5, desc: "회전이 훨씬 빨라져요 — 무거운 로켓용" },
+  u10: { name: "튼튼한 착륙 다리", cat: "장비", w: 1, h: 1, m: 0.3, price: 9000, legs: 20, desc: "안전 착륙 속도 6 → 20 m/s" },
+  c4: { name: "관측 캡슐", cat: "사람", w: 1, h: 1, m: 0.6, price: 3500, seats: 1, maxT: 1400, desc: "가볍고 싼 1인 캡슐 — 열에 약해요 (1,400 K)" },
+  c5: { name: "2인 캡슐", cat: "사람", w: 1, h: 2, m: 1.5, price: 12000, seats: 2, ctrl: 0.25, desc: "2명이 탈 수 있는 길쭉한 캡슐" },
+  r7: { name: "자기장 측정기", cat: "연구", w: 1, h: 1, m: 0.06, price: 10000, sci: { base: 700, sits: ["가까운 우주", "먼 우주"] }, desc: "우주에서 천체의 자기장을 재요" },
+  r8: { name: "대기 분석기", cat: "연구", w: 1, h: 1, m: 0.1, price: 12000, sci: { base: 800, sits: ["대기"], atm: 1 }, desc: "대기 속을 날며 공기 성분을 분석해요" },
+  s3: { name: "항법 위성", cat: "탑재물", w: 2, h: 2, m: 2.0, price: 30000, consum: 1, sat: { life: 24 * 3600, rate: 160, val: 5 }, desc: "아주 크고 비싼 위성. 24시간 동안 크게 벌어요" },
 };
 // 견디는 온도 (K) — 넘으면 그 부품이 타서 떨어져 나간다
 const MAXT = { "노즈콘": 2000, "연료통": 1300, "추진기": 1600, "구조": 1500, "장비": 1200, "탑재물": 1100, "열 방패": 3300,
@@ -784,7 +829,7 @@ function aeroShape(parts) {
     topW += e.top; botW += e.bot;
     const thin = d.cat === "날개" ? 0.15 : 1;                                // 날개는 얇다
     fTop += e.top * thin; fBot += e.bot * thin;
-    if (d.cat === "노즈콘") noseW += e.top;
+    if (d.cat === "노즈콘") noseW += e.top * (d.sharp || 1);
     if (d.cat === "열 방패") shieldW += e.bot;
     if (d.fin) fins++;
     if (d.wing) wingS += d.wing;
@@ -972,7 +1017,7 @@ function geo(F) {
   if (!F._geo) {
     const topo = topology(F.parts), sh = aeroShape(F.parts);
     F._geo = { topo, sh, bb: sh.bb,
-      fins: sh.fins, wingS: sh.wingS, legs: partCountIn(F.parts, "legs"),
+      fins: sh.fins, wingS: sh.wingS, legs: F.parts.reduce((a, p) => Math.max(a, PARTS[p.id].legs || 0), 0),
       ctrl: F.parts.reduce((a, p) => a + (PARTS[p.id].ctrl || 0), 0) };
   }
   return F._geo;
@@ -1206,7 +1251,7 @@ function physStep(F, dt) {
     const vr = F.vx * ux + F.vy * uy, vt = F.vx * tx + F.vy * ty, speed = Math.hypot(F.vx, F.vy);
     if (!B.solid) { F.crashed = `${B.name}의 짙은 대기 속 압력에 부서졌다`; return "crash"; }
     const side = downSide(F, up), tire = side ? tireOn(F, side) : 0;
-    const safe = tire || (side === "bottom" && G.legs ? 12 : 6);
+    const safe = tire || (side === "bottom" && G.legs ? G.legs : 6);
     const ok = side && (tire ? -vr <= safe && Math.abs(vt) <= 300 : speed <= safe);
     if (F.landed || vr >= 0 || ok) {
       if (!F.landed) { ev = "land"; F.landed = true; F.landedBody = F.body; F.touch = { speed: tire ? -vr : speed, tilt: Math.abs(wrapPi(F.ang - up)), safe, side, body: F.body, tire }; }
@@ -1695,12 +1740,23 @@ function drawPart(ctx, id, x, y, cs, alpha) {
     for (let i = 0; i < d.h; i++) ctx.fillRect(pad, i * cs + cs * 0.12, w - 2 * pad, cs * 0.08);
     ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.font = `700 ${Math.max(7, cs * 0.26)}px sans-serif`; ctx.textAlign = "center";
     ctx.fillText("FUEL", w / 2, h / 2 + cs * 0.1);
+  } else if (d.cat === "추진기" && d.fuel) {              // 일체형 부스터: 위는 연료통, 아래 1칸은 노즐
+    const g = ctx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, "#C9B98F"); g.addColorStop(0.45, "#F3ECD6"); g.addColorStop(1, "#A3926A");
+    const th = h - cs;
+    ctx.fillStyle = g; ctx.fillRect(pad, pad, w - 2 * pad, th - pad); ctx.strokeRect(pad, pad, w - 2 * pad, th - pad);
+    ctx.fillStyle = "#E2662F"; for (let i = 0; i < d.h - 1; i++) ctx.fillRect(pad, i * cs + cs * 0.15, w - 2 * pad, cs * 0.07);
+    ctx.fillStyle = "#3A3F48";
+    ctx.beginPath(); ctx.moveTo(w * 0.3, th); ctx.lineTo(w * 0.7, th); ctx.lineTo(w - pad, h - pad); ctx.lineTo(pad, h - pad); ctx.closePath(); ctx.fill(); ctx.stroke();
   } else if (d.cat === "추진기") {
     ctx.fillStyle = "#59606C"; ctx.fillRect(w * 0.2, pad, w * 0.6, h * 0.35);
     const g = ctx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, "#3A3F48"); g.addColorStop(0.5, "#8C929C"); g.addColorStop(1, "#2C3038");
     ctx.fillStyle = d.ispA < 150 && d.ispV < 1000 ? "#C79A3A" : g;
     ctx.beginPath(); ctx.moveTo(w * 0.3, h * 0.35); ctx.lineTo(w * 0.7, h * 0.35); ctx.lineTo(w - pad, h - pad); ctx.lineTo(pad, h - pad); ctx.closePath(); ctx.fill(); ctx.stroke();
     if (id === "e5") { ctx.fillStyle = "#6FD3FF"; ctx.fillRect(w * 0.3, h * 0.6, w * 0.4, h * 0.12); }
+    if (id === "e11") { ctx.fillStyle = "#7DFF8A"; ctx.beginPath(); ctx.arc(w / 2, h * 0.18, Math.min(w, h) * 0.16, 0, 7); ctx.fill(); ctx.fillStyle = "#1B2A1E"; ctx.font = `700 ${Math.max(6, cs * 0.22)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText("☢", w / 2, h * 0.18 + cs * 0.08); }
+    if (d.w >= 2 && d.h === 1) {                          // 노즐 두 개
+      ctx.fillStyle = "#121925"; ctx.fillRect(w / 2 - cs * 0.04, h * 0.45, cs * 0.08, h * 0.55);
+    }
   } else if (d.cat === "열 방패") {
     const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#6B5440"); g.addColorStop(1, "#3B2C21");
     ctx.fillStyle = g;
@@ -1723,7 +1779,7 @@ function drawPart(ctx, id, x, y, cs, alpha) {
     if (id === "r4") { ctx.beginPath(); ctx.arc(w / 2, h * 0.3, w * 0.28, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(w / 2, h * 0.3, w * 0.12, 0, 7); ctx.fill(); }
     else if (id === "r5") { ctx.beginPath(); ctx.moveTo(w / 2, h * 0.2); ctx.lineTo(w / 2, h * 0.75); ctx.moveTo(w * 0.35, h * 0.6); ctx.lineTo(w / 2, h * 0.75); ctx.lineTo(w * 0.65, h * 0.6); ctx.stroke(); }
     else if (id === "r6") { ctx.fillStyle = "#7FE0A0"; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(w * (0.3 + i * 0.2), h * 0.45, cs * 0.12, 0, 7); ctx.fill(); } }
-    else { ctx.font = `700 ${Math.max(7, cs * 0.34)}px sans-serif`; ctx.fillStyle = "#9BE7C0"; ctx.textAlign = "center"; ctx.fillText({ r1: "°C", r2: "hPa", r3: "g" }[id] || "?", w / 2, h * 0.6); }
+    else { ctx.font = `700 ${Math.max(7, cs * 0.34)}px sans-serif`; ctx.fillStyle = "#9BE7C0"; ctx.textAlign = "center"; ctx.fillText({ r1: "°C", r2: "hPa", r3: "g", r7: "nT", r8: "O₂" }[id] || "?", w / 2, h * 0.6); }
   } else if (d.wing) {                                    // 날개
     ctx.fillStyle = "#D5DAE2";
     ctx.beginPath();
@@ -1735,9 +1791,20 @@ function drawPart(ctx, id, x, y, cs, alpha) {
     ctx.fillStyle = "#59606C"; ctx.fillRect(w * 0.42, pad, w * 0.16, h * 0.5);
     const rr = Math.min(w, h) * 0.3;
     for (let i = 0; i < d.w; i++) { const cx = w * (i + 0.5) / d.w; ctx.fillStyle = "#1A1A1A"; ctx.beginPath(); ctx.arc(cx, h - rr - pad, rr, 0, 7); ctx.fill(); ctx.fillStyle = "#9AA1AD"; ctx.beginPath(); ctx.arc(cx, h - rr - pad, rr * 0.4, 0, 7); ctx.fill(); }
+  } else if (d.cat === "구조" && !d.sep) {               // 구조 블록·트러스·판: 뼈대
+    ctx.strokeStyle = "#8C96A6"; ctx.lineWidth = Math.max(1, cs * 0.06);
+    ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
+    ctx.beginPath();
+    for (let i = 0; i < d.w; i++) for (let j = 0; j < d.h; j++) { const x0 = i * cs + pad, y0 = j * cs + pad, x1 = (i + 1) * cs - pad, y1 = (j + 1) * cs - pad; ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.moveTo(x1, y0); ctx.lineTo(x0, y1); }
+    ctx.stroke();
   } else if (d.sep) {
     ctx.fillStyle = "#30353D"; ctx.fillRect(pad, h * 0.3, w - 2 * pad, h * 0.4);
     ctx.fillStyle = "#FFB020"; for (let i = 0; i < 4; i++) ctx.fillRect(pad + i * (w - 2 * pad) / 4, h * 0.42, (w - 2 * pad) / 8, h * 0.16);
+  } else if (id === "f2") {                               // 격자 날개
+    ctx.fillStyle = "#59606C"; ctx.fillRect(w * 0.4, pad, w * 0.2, h - 2 * pad);
+    ctx.strokeStyle = "#C8CDD6"; ctx.lineWidth = Math.max(1, cs * 0.04);
+    ctx.strokeRect(w * 0.12, h * 0.2, w * 0.76, h * 0.6);
+    ctx.beginPath(); for (let i = 1; i < 4; i++) { ctx.moveTo(w * (0.12 + 0.19 * i), h * 0.2); ctx.lineTo(w * (0.12 + 0.19 * i), h * 0.8); ctx.moveTo(w * 0.12, h * (0.2 + 0.15 * i)); ctx.lineTo(w * 0.88, h * (0.2 + 0.15 * i)); } ctx.stroke();
   } else if (d.fin) {
     ctx.fillStyle = "#C8CDD6"; ctx.fillRect(w * 0.38, pad, w * 0.24, h - 2 * pad);
     ctx.fillStyle = "#E2662F";
@@ -1746,9 +1813,9 @@ function drawPart(ctx, id, x, y, cs, alpha) {
   } else if (d.chute) {
     ctx.fillStyle = "#4A5160"; ctx.fillRect(w * 0.2, h * 0.45, w * 0.6, h * 0.5);
     ctx.fillStyle = "#FF8F3A"; ctx.beginPath(); ctx.arc(w / 2, h * 0.5, w * 0.3, Math.PI, 0); ctx.fill();
-  } else if (id === "u3") {
+  } else if (id === "u3" || id === "u9") {
     ctx.fillStyle = "#3A404A"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad);
-    ctx.strokeStyle = "#3DD6F5"; ctx.beginPath(); ctx.arc(w / 2, h / 2, cs * 0.28, 0, 7); ctx.stroke();
+    ctx.strokeStyle = "#3DD6F5"; for (let i = 0; i < d.w; i++) { ctx.beginPath(); ctx.arc(cs * (i + 0.5), h / 2, cs * 0.28, 0, 7); ctx.stroke(); }
   } else if (d.legs) {
     ctx.fillStyle = "#4A5160"; ctx.fillRect(w * 0.3, pad, w * 0.4, h * 0.6);
     ctx.strokeStyle = "#C8CDD6"; ctx.lineWidth = Math.max(1.5, cs * 0.08);
@@ -1878,17 +1945,50 @@ function dragCancel() {
   if (drag) { if (drag.ghost) drag.ghost.remove(); if (drag.moved && drag.part) S.design.parts.push(drag.part); }
   drag = null; hover = null; drawBuild();
 }
-const CATS = ["사람", "노즈콘", "연료통", "추진기", "구조", "열 방패", "낙하산", "날개", "바퀴", "장비", "연구", "탑재물"];
+const CATS = ["추진기", "연료통", "노즈콘", "구조", "사람", "낙하산", "열 방패", "날개", "바퀴", "장비", "연구", "탑재물"];
+const CAT_ICON = { "추진기": "🔥", "연료통": "🛢️", "노즈콘": "🔺", "구조": "🔩", "사람": "🧑‍🚀", "낙하산": "🪂", "열 방패": "🛡️",
+  "날개": "✈️", "바퀴": "🛞", "장비": "🔧", "연구": "🔬", "탑재물": "🛰️" };
+const CAT_NAME = { "구조": "구조·분리기" };
+const catLabel = (c) => `${CAT_ICON[c] || ""} ${CAT_NAME[c] || c}`;
+let palCat = "전체", shopCat = "전체", shopNotOwned = false;
+/** 카테고리 고르는 단추 줄 — counts: {카테고리: 개수}, 개수 0인 카테고리는 안 보임 */
+function catChips(box, counts, cur, pick, extra) {
+  box.innerHTML = "";
+  const all = Object.values(counts).reduce((a, b) => a + b, 0);
+  for (const c of ["전체", ...CATS]) {
+    const n = c === "전체" ? all : counts[c] || 0;
+    if (!n && c !== "전체") continue;
+    const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("aria-pressed", cur === c);
+    b.innerHTML = `${c === "전체" ? "전체" : esc(catLabel(c))}<span class="n">${n}</span>`;
+    b.onclick = () => { sfx.click(); pick(c); };
+    box.appendChild(b);
+  }
+  if (extra) box.appendChild(extra);
+}
+function catHead(c, sub) {
+  const h = document.createElement("div"); h.className = "catHead";
+  h.innerHTML = `<span>${esc(catLabel(c))}</span>${sub ? `<span class="muted">${sub}</span>` : ""}`;
+  return h;
+}
 function renderPalette() {
   const box = $("palette");
   box.innerHTML = "";
-  const ids = Object.keys(PARTS).filter((k) => S.owned.includes(k) || (PARTS[k].legacy && S.design.parts.some((p) => p.id === k)) || (isConsum(k) && (stockOf(k) > 0 || S.design.parts.some((p) => p.id === k)))).sort((a, b) => CATS.indexOf(PARTS[a].cat) - CATS.indexOf(PARTS[b].cat));
+  const have = Object.keys(PARTS).filter((k) => S.owned.includes(k) || (PARTS[k].legacy && S.design.parts.some((p) => p.id === k)) || (isConsum(k) && (stockOf(k) > 0 || S.design.parts.some((p) => p.id === k))))
+    .sort((a, b) => CATS.indexOf(PARTS[a].cat) - CATS.indexOf(PARTS[b].cat) || PARTS[a].price - PARTS[b].price);
+  const counts = {};
+  for (const k of have) counts[PARTS[k].cat] = (counts[PARTS[k].cat] || 0) + 1;
+  if (palCat !== "전체" && !counts[palCat]) palCat = "전체";
+  catChips($("palCats"), counts, palCat, (c) => { palCat = c; renderPalette(); });
+  const ids = have.filter((k) => palCat === "전체" || PARTS[k].cat === palCat);
+  let lastCat = null;
   for (const id of ids) {
     const d = PARTS[id], b = document.createElement("div");
+    if (palCat === "전체" && d.cat !== lastCat) { box.appendChild(catHead(d.cat)); lastCat = d.cat; }
     b.className = "pitem"; b.setAttribute("aria-pressed", sel === id); b.setAttribute("role", "button"); b.tabIndex = 0;
     b.appendChild(partIcon(id, 40));
     const t = document.createElement("div");
-    t.innerHTML = `<div class="pn">${esc(d.name)}${d.consum ? ` <span style="color:var(--gold)">×${stockOf(id)}</span>` : ""}</div><div class="pd">${d.cat} · ${d.w}×${d.h} · ${specText(id)}</div>`;
+    t.innerHTML = `<div class="pn">${esc(d.name)}${d.consum ? ` <span style="color:var(--gold)">×${stockOf(id)}</span>` : ""}</div><div class="pd">${d.w}×${d.h} · ${specText(id)}</div>`;
     b.appendChild(t);
     const toggle = () => { sel = sel === id ? null : id; sfx.click(); renderPalette(); drawBuild(); };
     b.addEventListener("pointerdown", (ev) => {
@@ -1901,13 +2001,16 @@ function renderPalette() {
 }
 function specText(id) {
   const d = PARTS[id], u = S.up;
-  if (d.thr) return `${n0(d.thr * (1 + 0.05 * u.thrust))} kN · Isp ${n0(d.ispA * (1 + 0.04 * u.isp))}/${n0(d.ispV * (1 + 0.04 * u.isp))}s`;
+  if (d.thr) return `${n0(d.thr * (1 + 0.05 * u.thrust))} kN · Isp ${n0(d.ispA * (1 + 0.04 * u.isp))}/${n0(d.ispV * (1 + 0.04 * u.isp))}s${d.fuel ? ` · 연료 ${(d.fuel * (1 + 0.06 * u.fuel)).toFixed(1)} t` : ""}`;
   if (d.fuel) return `연료 ${(d.fuel * (1 + 0.06 * u.fuel)).toFixed(2)} t`;
   if (d.seats) return `${d.seats}인승 · ${d.m} t`;
   if (d.sci) return `${d.sci.sits.join("·")}${d.sci.crew ? " · 사람 필요" : ""}`;
   if (d.wing) return `날개 ${d.wing} m²`;
   if (d.chute) return `${n0(d.tearQ / 1000)} kPa까지`;
   if (d.tire) return `수직 ${d.tire} m/s까지`;
+  if (d.legs) return `착륙 ${d.legs} m/s까지`;
+  if (d.ctrl && !d.fin) return `회전 힘 +${d.ctrl}`;
+  if (d.sharp) return `공기저항 더 작음 · ${d.m} t`;
   if (d.thin) return `두께·무게 0 · ${d.h === 0 ? "가로" : "세로"} ${d.w || d.h}칸`;
   if (d.sat) return `수명 ${dur(d.sat.life)} · 분당 ${d.sat.rate}×천체`;
   return `${d.m} t · ${n0(d.maxT)} K`;
@@ -2205,7 +2308,7 @@ function renderShop() {
   }
   const cb = $("consums");
   cb.innerHTML = "";
-  for (const [id, d] of Object.entries(PARTS)) {
+  for (const [id, d] of Object.entries(PARTS).sort((a, b) => a[1].price - b[1].price)) {
     if (!d.consum) continue;
     const c = document.createElement("div");
     c.className = "card";
@@ -2231,15 +2334,27 @@ function renderShop() {
   }
   const pb = $("parts");
   pb.innerHTML = "";
-  for (const [id, d] of Object.entries(PARTS)) {
-    if (d.consum || d.legacy) continue;
+  const list = Object.keys(PARTS).filter((k) => !PARTS[k].consum && !PARTS[k].legacy)
+    .sort((a, b) => CATS.indexOf(PARTS[a].cat) - CATS.indexOf(PARTS[b].cat) || PARTS[a].price - PARTS[b].price);
+  const counts = {}, ownN = {};
+  for (const k of list) { const c = PARTS[k].cat; counts[c] = (counts[c] || 0) + 1; if (S.owned.includes(k)) ownN[c] = (ownN[c] || 0) + 1; }
+  const lab = document.createElement("label");
+  lab.innerHTML = `<input type="checkbox" ${shopNotOwned ? "checked" : ""}> 안 산 것만`;
+  lab.querySelector("input").onchange = (e) => { shopNotOwned = e.target.checked; renderShop(); };
+  catChips($("shopCats"), counts, shopCat, (c) => { shopCat = c; renderShop(); }, lab);
+  let lastCat = null;
+  for (const id of list) {
+    const d = PARTS[id];
+    if (shopCat !== "전체" && d.cat !== shopCat) continue;
     const own = S.owned.includes(id);
+    if (own && shopNotOwned) continue;
+    if (d.cat !== lastCat) { pb.appendChild(catHead(d.cat, `${ownN[d.cat] || 0}/${counts[d.cat]} 가짐`)); lastCat = d.cat; }
     const c = document.createElement("div");
     c.className = "card";
     const top = document.createElement("div"); top.className = "top";
     top.appendChild(partIcon(id, 48));
     const t = document.createElement("div");
-    t.innerHTML = `<div class="name">${esc(d.name)}</div><div class="spec">${d.cat} · ${d.w}×${d.h} · ${specText(id)}</div>`;
+    t.innerHTML = `<div class="name">${esc(d.name)}</div><div class="spec">${d.w}×${d.h} · ${specText(id)}</div>`;
     top.appendChild(t); c.appendChild(top);
     const ds = document.createElement("div"); ds.className = "desc"; ds.textContent = d.desc; c.appendChild(ds);
     if (own) { const o = document.createElement("div"); o.className = "owned buy"; o.textContent = "✓ 가지고 있음"; c.appendChild(o); }
@@ -2255,6 +2370,7 @@ function renderShop() {
     }
     pb.appendChild(c);
   }
+  if (!pb.children.length) pb.innerHTML = `<p class="muted" style="grid-column:1/-1">${shopNotOwned ? "이 칸 부품은 다 가지고 있어요" : "부품이 없어요"}</p>`;
 }
 function renderRecord() {
   $("miles").innerHTML = MILES.map((m) => `<div class="${S.miles[m.id] ? "done" : ""}"><span>${S.miles[m.id] ? "✓" : "○"} ${esc(m.name)}</span><b class="num">${sw(m.reward)}</b></div>`).join("");
