@@ -421,7 +421,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <h2>로켓 만들기</h2>
       <p>조립대는 큰 직사각형 하나예요. 부품을 아무 데나 끌어다 놓아 마음대로 조립해요(1/4칸 단위, 가까운 부품 모서리에 자석처럼 붙음). 단, <b>모든 부품이 모서리로 서로 붙어 있어야</b> 해요(빨간 부품 = 떨어짐).
         추진기는 <b>분리기로 나뉜 같은 칸(조립대 부품 오른쪽 위 색 숫자)</b>의 연료통 연료만 쓰고, <b>추진기 아래(배기 방향)에 다른 부품이 있으면 그 추진기는 작동하지 않아요</b>(✖ 표시).
-        <b>분리기</b>는 연료 흐름을 끊고, 터뜨리면(Space) 맨 아래 분리기부터 떨어져 나가요 — 사람이 탄 캡슐(없으면 맨 위 부품)에 붙은 쪽이 남아요. 그래서 위 단 추진기는 아래가 분리기로 막혀 있다가 분리되면 켜져요. 옆에 붙인 부스터도 같은 방식이에요.
+        <b>분리기</b>는 두께·무게가 없는 선이에요. 부품과 부품이 맞닿은 경계선 위에 놓고(가로 분리기 = 위아래 사이, 옆 분리기 = 좌우 사이), 맞닿은 길이를 다 덮어야 갈라져요(덜 덮으면 빨간 선). 분리기는 연료 흐름을 끊고, 터뜨리면(Space) 맨 아래 분리기부터 떨어져 나가요 — 사람이 탄 캡슐(없으면 맨 위 부품)에 붙은 쪽이 남아요. 그래서 위 단 추진기는 아래가 분리기로 막혀 있다가 분리되면 켜져요. 옆에 붙인 부스터도 같은 방식이에요.
         맨 위를 <b>노즈콘</b>으로 덮으면 공기저항이 크게 줄어요.</p>
       <h2>사람</h2>
       <p>캡슐을 달면 승무원을 태울 수 있어요(로켓 정보에서 인원 조절). 1명당 고용비 1,500 SW를 발사 때 내요.
@@ -586,13 +586,18 @@ const PARTS = {
   n1: { name: "노즈콘", cat: "노즈콘", w: 1, h: 1, m: 0.05, price: 0, desc: "맨 위를 덮어 공기저항을 줄여요" },
   t1: { name: "소형 연료통", cat: "연료통", w: 1, h: 1, m: 0.06, fuel: 0.3, price: 0, desc: "작은 연료통" },
   e1: { name: "불씨 추진기", cat: "추진기", w: 1, h: 1, m: 0.25, thr: 30, ispV: 280, ispA: 240, price: 0, desc: "가장 기초적인 액체 엔진" },
-  d1: { name: "분리기", cat: "구조", w: 1, h: 1, m: 0.05, sep: 1, price: 600, desc: "붙은 두 쪽을 떼어 내요. 맨 아래 분리기부터 차례로 터져요" },
+  // thin: 두께·무게 0인 경계선 부품 (w 또는 h 가 0) — 부품과 부품이 맞닿은 선 위에 놓는다
+  d1: { name: "분리기", cat: "구조", w: 1, h: 0, m: 0, sep: 1, thin: 1, price: 600, desc: "두께·무게 0 — 부품 사이 가로 경계선에 끼워요. 터지면 그 선에서 갈라져요 (맨 아래부터)" },
+  d3: { name: "옆 분리기", cat: "구조", w: 0, h: 1, m: 0, sep: 1, thin: 1, price: 600, desc: "두께·무게 0 — 옆에 붙인 부스터와 몸통 사이 세로 경계선에 끼워요" },
   u1: { name: "소형 낙하산", cat: "낙하산", w: 1, h: 1, m: 0.1, price: 900, chute: 500, tearQ: 25000, maxT: 1000, desc: "공기압 25 kPa 아래에서 펴야 해요" },
   t2: { name: "중형 연료통", cat: "연료통", w: 1, h: 2, m: 0.15, fuel: 1.2, price: 1200, desc: "길쭉한 연료통" },
   r1: { name: "온도계", cat: "연구", w: 1, h: 1, m: 0.05, price: 1500, sci: { base: 200, sits: ["지표", "대기", "가까운 우주"] }, desc: "지표·대기·가까운 우주에서 온도를 재요" },
   f1: { name: "안정 날개", cat: "날개", w: 1, h: 1, m: 0.08, price: 1500, fin: 1, desc: "대기에서 로켓을 진행방향으로 세우고 조종을 도와요" },
   n2: { name: "대형 노즈콘", cat: "노즈콘", w: 2, h: 1, m: 0.15, price: 1500, desc: "2칸 너비 노즈콘" },
-  d2: { name: "넓은 분리기", cat: "구조", w: 2, h: 1, m: 0.1, sep: 1, price: 1500, desc: "2칸 너비 분리기" },
+  d2: { name: "넓은 분리기", cat: "구조", w: 2, h: 0, m: 0, sep: 1, thin: 1, price: 1500, desc: "2칸 길이 가로 분리기 (두께·무게 0)" },
+  d4: { name: "긴 옆 분리기", cat: "구조", w: 0, h: 2, m: 0, sep: 1, thin: 1, price: 1500, desc: "2칸 길이 세로 분리기 (두께·무게 0)" },
+  dx1: { name: "옛 분리기", cat: "구조", w: 1, h: 1, m: 0.05, sep: 1, legacy: 1, price: 0, desc: "예전 1칸짜리 분리기 (옛 설계에서 자동으로 못 바꾼 것)" },
+  dx2: { name: "옛 넓은 분리기", cat: "구조", w: 2, h: 1, m: 0.1, sep: 1, legacy: 1, price: 0, desc: "예전 2칸짜리 분리기" },
   u3: { name: "반작용 휠", cat: "장비", w: 1, h: 1, m: 0.1, price: 2000, ctrl: 0.5, desc: "회전이 빨라져요" },
   u5: { name: "드로그 낙하산", cat: "낙하산", w: 1, h: 1, m: 0.08, price: 2000, chute: 90, tearQ: 90000, maxT: 1400, desc: "작지만 빠를 때(90 kPa까지) 펼 수 있어요" },
   r2: { name: "기압계", cat: "연구", w: 1, h: 1, m: 0.05, price: 2500, sci: { base: 300, sits: ["지표", "대기"], atm: 1 }, desc: "대기가 있는 천체의 지표·대기에서 기압을 재요" },
@@ -652,6 +657,61 @@ function overlapPx(a, b) {
   return Math.min(ax1, bx1) - Math.max(ax0, bx0) > TOL && Math.min(ay1, by1) - Math.max(ay0, by0) > TOL;
 }
 /** 두 부품이 모서리를 맞대고 붙어 있는지 (꼭짓점만 닿는 건 아님) */
+const isThin = (p) => !!PARTS[p.id].thin;
+/** a·b 가 맞닿은 길이에서 경계선(cuts)이 덮은 길이를 빼고도 남는지 */
+function touchingCut(a, b, cuts) {
+  if (!cuts.length || isThin(a) || isThin(b)) return touching(a, b);
+  const [ax0, ay0, ax1, ay1] = prect(a), [bx0, by0, bx1, by1] = prect(b);
+  const o0x = Math.max(ax0, bx0), o1x = Math.min(ax1, bx1), o0y = Math.max(ay0, by0), o1y = Math.min(ay1, by1);
+  const left = (lo, hi, segs) => (hi - lo) - unionLen(segs.map(([s0, s1]) => [Math.max(lo, s0), Math.min(hi, s1)]).filter(([s0, s1]) => s1 > s0));
+  if (o1x - o0x > TOL && (Math.abs(ay1 - by0) < TOL || Math.abs(by1 - ay0) < TOL)) {
+    const y = Math.abs(ay1 - by0) < TOL ? ay1 : ay0;
+    return left(o0x, o1x, cuts.filter((c) => PARTS[c.id].h === 0 && Math.abs(c.y - y) < TOL).map((c) => [c.x, c.x + PARTS[c.id].w])) > TOL;
+  }
+  if (o1y - o0y > TOL && (Math.abs(ax1 - bx0) < TOL || Math.abs(bx1 - ax0) < TOL)) {
+    const x = Math.abs(ax1 - bx0) < TOL ? ax1 : ax0;
+    return left(o0y, o1y, cuts.filter((c) => PARTS[c.id].w === 0 && Math.abs(c.x - x) < TOL).map((c) => [c.y, c.y + PARTS[c.id].h])) > TOL;
+  }
+  return false;
+}
+/** set 에 든 경계선과 같은 줄에서 끝이 이어진 경계선을 decs 에서 찾아 set 에 더한다 (예: 옆 분리기 둘을 세로로 이음) */
+function thinChain(decs, set) {
+  for (let grow = true; grow;) {
+    grow = false;
+    for (const q of decs) {
+      if (set.includes(q) || !isThin(q)) continue;
+      const Q = PARTS[q.id];
+      if (set.some((f) => { const D = PARTS[f.id]; if (!D.thin || (D.h === 0) !== (Q.h === 0)) return false;
+        return D.h === 0 ? Math.abs(f.y - q.y) < TOL && f.x <= q.x + Q.w + TOL && q.x <= f.x + D.w + TOL
+          : Math.abs(f.x - q.x) < TOL && f.y <= q.y + Q.h + TOL && q.y <= f.y + D.h + TOL; })) { set.push(q); grow = true; }
+    }
+  }
+  return set;
+}
+/** 터져도 아무것도 안 갈라지는 경계선 분리기 (맞닿은 선을 다 안 덮음) */
+function uselessSeps(parts) {
+  const thins = parts.filter((p) => isThin(p) && PARTS[p.id].sep), base = components(parts).length, out = new Set();
+  for (const L of thins) {
+    if (out.has(L)) continue;
+    const ch = thinChain(thins, [L]), rest = parts.filter((p) => !ch.includes(p));
+    if (rest.length && components(rest, null, parts.filter(isThin)).length <= base) ch.forEach((q) => out.add(q));
+  }
+  return out;
+}
+/** 경계선 부품이 일반 부품 안을 가로지르는지 (안 됨) */
+function crossesThin(line, p) {
+  const L = PARTS[line.id], d = PARTS[p.id];
+  if (d.thin) return false;
+  if (L.h === 0) return line.y > p.y + TOL && line.y < p.y + d.h - TOL && Math.min(line.x + L.w, p.x + d.w) - Math.max(line.x, p.x) > TOL;
+  return line.x > p.x + TOL && line.x < p.x + d.w - TOL && Math.min(line.y + L.h, p.y + d.h) - Math.max(line.y, p.y) > TOL;
+}
+/** 같은 방향 경계선끼리 겹치는지 */
+function thinOverlap(a, b) {
+  const A = PARTS[a.id], B = PARTS[b.id];
+  if (!A.thin || !B.thin || (A.h === 0) !== (B.h === 0)) return false;
+  return A.h === 0 ? Math.abs(a.y - b.y) < TOL && Math.min(a.x + A.w, b.x + B.w) - Math.max(a.x, b.x) > TOL
+    : Math.abs(a.x - b.x) < TOL && Math.min(a.y + A.h, b.y + B.h) - Math.max(a.y, b.y) > TOL;
+}
 function touching(a, b) {
   const [ax0, ay0, ax1, ay1] = prect(a), [bx0, by0, bx1, by1] = prect(b);
   const ox = Math.min(ax1, bx1) - Math.max(ax0, bx0), oy = Math.min(ay1, by1) - Math.max(ay0, by0);
@@ -659,11 +719,13 @@ function touching(a, b) {
       || (oy > TOL && (Math.abs(ax1 - bx0) < TOL || Math.abs(bx1 - ax0) < TOL));
 }
 /** 붙어 있는 덩어리들. skip(p) 이 참인 부품은 끊는 칸(분리기)으로 보고 빼고 센다 */
-function components(parts, skip) {
+/** 붙어 있는 덩어리들. cuts = 끊는 경계선(없으면 parts 안의 경계선 분리기 — 터진 건 따로 넘겨야 함) */
+function components(parts, skip, cuts) {
   const list = skip ? parts.filter((p) => !skip(p)) : parts.slice();
+  cuts = cuts || parts.filter(isThin);
   const par = list.map((_, i) => i);
   const find = (i) => (par[i] === i ? i : (par[i] = find(par[i])));
-  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (touching(list[i], list[j])) par[find(i)] = find(j);
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (touchingCut(list[i], list[j], cuts)) par[find(i)] = find(j);
   const m = new Map();
   list.forEach((p, i) => { const r = find(i); if (!m.has(r)) m.set(r, []); m.get(r).push(p); });
   return [...m.values()];
@@ -701,9 +763,10 @@ function unionLen(iv) {
 function exposure(parts) {
   const res = new Map();
   for (const p of parts) {
+    if (isThin(p)) { res.set(p, { top: 0, bot: 0 }); continue; }
     const [x0, y0, x1, y1] = prect(p), up = [], dn = [];
     for (const q of parts) {
-      if (q === p) continue;
+      if (q === p || isThin(q)) continue;
       const [a0, b0, a1, b1] = prect(q), o0 = Math.max(x0, a0), o1 = Math.min(x1, a1);
       if (o1 - o0 <= TOL) continue;
       if (b1 <= y0 + TOL) up.push([o0, o1]);
@@ -773,8 +836,9 @@ function separate(parts) {
   if (!decs.length) return null;
   const low = Math.max(...decs.map((p) => p.y + PARTS[p.id].h));
   const fired = decs.filter((p) => Math.abs(p.y + PARTS[p.id].h - low) < TOL);
+  thinChain(decs, fired);                                   // 같은 줄에 이어 놓은 경계선은 한 번에 터짐
   const rest = parts.filter((p) => !fired.includes(p));
-  const comps = components(rest);
+  const comps = components(rest, null, decs.filter(isThin));      // 터진 경계선도 끊긴 채로
   const core = corePart(rest);
   const keep = comps.find((c) => c.includes(core)) || [];
   return { keep, dropped: comps.filter((c) => c !== keep), fired };
@@ -784,6 +848,7 @@ function makeRocket(design, up) {
   const parts = (design.parts || []).filter((p) => PARTS[p.id]);
   if (!parts.length) return { err: "부품이 없어요" };
   for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) if (overlapPx(parts[i], parts[j])) return { err: "겹친 부품이 있어요" };
+  for (const L of parts.filter(isThin)) if (parts.some((p) => crossesThin(L, p))) return { err: "분리기가 부품 한가운데를 지나요 — 부품 경계선에 놓아 주세요" };
   if (components(parts).length > 1) return { err: "떨어져 있는 부품이 있어요 — 모든 부품이 서로 붙어 있어야 해요" };
   const seats = parts.reduce((a, p) => a + (PARTS[p.id].seats || 0), 0), crew = Math.max(0, Math.min(design.crew || 0, seats));
   const fuelMul = 1 + 0.06 * (up.fuel || 0), ispMul = 1 + 0.04 * (up.isp || 0), thrMul = 1 + 0.05 * (up.thrust || 0);
@@ -867,6 +932,7 @@ function heatStep(F, dt, B, rho, sp, aoa) {
   let sum = 0, hot = 0;
   for (const p of F.parts) {
     const d = PARTS[p.id];
+    if (d.thin) { sum += p.T; continue; }                   // 두께·무게 없는 경계선은 열 계산 안 함
     let Q = 0;
     if (ex) {
       const e = ex.get(p);
@@ -923,11 +989,11 @@ function dropAt(F, comp, old) {
   const nb = bbox(comp), [wx, wy] = bodyToWorld(F, nb.cx - old.cx, nb.cy - old.cy);
   (F.drops = F.drops || []).push({ parts: comp, x: F.x + wx, y: F.y + wy });
 }
-function setParts(F, parts, prune) {
+function setParts(F, parts, prune, fired) {
   const old = F.parts.length ? bbox(F.parts) : null;
   let keep = parts;
   if (prune && parts.length) {
-    const comps = components(parts);
+    const comps = components(parts, null, fired ? [...parts.filter(isThin), ...fired.filter(isThin)] : undefined);
     if (comps.length > 1) {
       const core = corePart(parts);
       keep = comps.find((c) => c.includes(core));
@@ -1348,7 +1414,7 @@ const INCOME_CAP = 8 * 3600;      // 자리 비워도 8시간까지
 const SAT_MAX = 5, ROVER_MAX = 2, CRAFT_MAX = 5, CRAFT_KEEP = 40;
 const isConsum = (id) => !!(PARTS[id] && PARTS[id].consum);
 const stockOf = (id) => (S.stock && S.stock[id]) || 0;
-const usable = (id) => isConsum(id) || S.owned.includes(id);
+const usable = (id) => isConsum(id) || S.owned.includes(id) || !!(PARTS[id] && PARTS[id].legacy);
 /** 설계에 든 소모 부품 개수 {id: n} */
 function designNeeds(parts) { const n = {}; for (const p of parts) if (isConsum(p.id)) n[p.id] = (n[p.id] || 0) + 1; return n; }
 function needLack(parts) { return Object.entries(designNeeds(parts)).filter(([id, n]) => stockOf(id) < n).map(([id, n]) => [id, n - stockOf(id)]); }
@@ -1606,6 +1672,14 @@ function drawPart(ctx, id, x, y, cs, alpha) {
   ctx.save();
   ctx.globalAlpha = alpha ?? 1;
   ctx.translate(x, y);
+  if (d.thin) {                                             // 경계선 분리기: 선 위에 얇은 띠
+    const t = Math.max(4, cs * 0.24), L = (d.w || d.h) * cs;
+    if (d.h === 0) ctx.translate(0, -t / 2); else { ctx.translate(t / 2, 0); ctx.rotate(Math.PI / 2); }
+    ctx.fillStyle = "#30353D"; ctx.fillRect(0, 0, L, t);
+    ctx.fillStyle = "#FFB020"; for (let i = 0; i < (d.w || d.h) * 4; i++) ctx.fillRect(i * cs / 4 + cs / 16, t * 0.3, cs / 8, t * 0.4);
+    ctx.restore();
+    return;
+  }
   const pad = Math.max(1, cs * 0.04);
   ctx.lineWidth = Math.max(1, cs * 0.05);
   ctx.strokeStyle = "rgba(0,0,0,.45)";
@@ -1719,10 +1793,14 @@ function fits(id, x, y) {
   const d = PARTS[id], [W, H] = area();
   if (x < -TOL || y < -TOL || x + d.w > W + TOL || y + d.h > H + TOL) return false;
   const me = { id, x, y };
-  return !S.design.parts.some((p) => overlapPx(me, p));
+  if (d.thin) return !S.design.parts.some((p) => crossesThin(me, p) || thinOverlap(me, p));
+  return !S.design.parts.some((p) => overlapPx(me, p) || (isThin(p) && crossesThin(p, me)));
 }
 function partAt(fx, fy) {
-  return S.design.parts.find((p) => { const d = PARTS[p.id]; return fx >= p.x && fx < p.x + d.w && fy >= p.y && fy < p.y + d.h; });
+  const T = 0.18;                                           // 경계선은 선 가까이 누르면 잡힘 (먼저)
+  const line = S.design.parts.find((p) => { const d = PARTS[p.id]; if (!d.thin) return false;
+    return d.h === 0 ? Math.abs(fy - p.y) < T && fx >= p.x && fx <= p.x + d.w : Math.abs(fx - p.x) < T && fy >= p.y && fy <= p.y + d.h; });
+  return line || S.design.parts.find((p) => { const d = PARTS[p.id]; return !d.thin && fx >= p.x && fx < p.x + d.w && fy >= p.y && fy < p.y + d.h; });
 }
 /** 화면 좌표 → 조립대 좌표 (칸 단위 소수, 밖이면 null) */
 function boardPos(ev) {
@@ -1763,16 +1841,18 @@ function dragMove(ev) {
     drag.moved = true;
     if (drag.part) S.design.parts.splice(S.design.parts.indexOf(drag.part), 1);
     const cs = cellPx(), d = PARTS[drag.id], g = document.createElement("canvas");
-    g.width = d.w * cs; g.height = d.h * cs; g.className = "ghost";
-    drawPart(g.getContext("2d"), drag.id, 0, 0, cs);
+    const tp = d.thin ? 6 : 0;                              // 경계선은 위아래(옆) 여유를 둠
+    g.width = d.w * cs + (d.w ? 0 : 2 * tp); g.height = d.h * cs + (d.h ? 0 : 2 * tp); g.className = "ghost";
+    drawPart(g.getContext("2d"), drag.id, d.w ? 0 : tp, d.h ? 0 : tp, cs);
+    drag.gpad = [d.w ? 0 : tp, d.h ? 0 : tp];
     document.body.appendChild(g);
     drag.ghost = g;
     sfx.click();
   }
   ev.preventDefault();
   const cs = cellPx();
-  drag.ghost.style.left = (ev.clientX - drag.gx * cs) + "px";
-  drag.ghost.style.top = (ev.clientY - drag.gy * cs) + "px";
+  drag.ghost.style.left = (ev.clientX - drag.gx * cs - drag.gpad[0]) + "px";
+  drag.ghost.style.top = (ev.clientY - drag.gy * cs - drag.gpad[1]) + "px";
   const bp = boardPos(ev);
   hover = bp ? snapPos(drag.id, bp[0] - drag.gx, bp[1] - drag.gy) : null;
   drawBuild();
@@ -1802,7 +1882,7 @@ const CATS = ["사람", "노즈콘", "연료통", "추진기", "구조", "열 �
 function renderPalette() {
   const box = $("palette");
   box.innerHTML = "";
-  const ids = Object.keys(PARTS).filter((k) => S.owned.includes(k) || (isConsum(k) && (stockOf(k) > 0 || S.design.parts.some((p) => p.id === k)))).sort((a, b) => CATS.indexOf(PARTS[a].cat) - CATS.indexOf(PARTS[b].cat));
+  const ids = Object.keys(PARTS).filter((k) => S.owned.includes(k) || (PARTS[k].legacy && S.design.parts.some((p) => p.id === k)) || (isConsum(k) && (stockOf(k) > 0 || S.design.parts.some((p) => p.id === k)))).sort((a, b) => CATS.indexOf(PARTS[a].cat) - CATS.indexOf(PARTS[b].cat));
   for (const id of ids) {
     const d = PARTS[id], b = document.createElement("div");
     b.className = "pitem"; b.setAttribute("aria-pressed", sel === id); b.setAttribute("role", "button"); b.tabIndex = 0;
@@ -1828,6 +1908,7 @@ function specText(id) {
   if (d.wing) return `날개 ${d.wing} m²`;
   if (d.chute) return `${n0(d.tearQ / 1000)} kPa까지`;
   if (d.tire) return `수직 ${d.tire} m/s까지`;
+  if (d.thin) return `두께·무게 0 · ${d.h === 0 ? "가로" : "세로"} ${d.w || d.h}칸`;
   if (d.sat) return `수명 ${dur(d.sat.life)} · 분당 ${d.sat.rate}×천체`;
   return `${d.m} t · ${n0(d.maxT)} K`;
 }
@@ -1858,8 +1939,12 @@ function drawBuild() {
       bx.beginPath(); bx.moveTo(px + 4, py + d.h * cs - 4); bx.lineTo(px + d.w * cs - 4, py + 4); bx.moveTo(px + 4, py + 4); bx.lineTo(px + d.w * cs - 4, py + d.h * cs - 4); bx.stroke();
     }
   }
+  if (parts.length) for (const p of uselessSeps(parts)) {         // 안 갈라지는 분리기
+    const d = PARTS[p.id];
+    bx.strokeStyle = "#FF4D6A"; bx.lineWidth = 3; bx.beginPath(); bx.moveTo(p.x * cs + 1, p.y * cs + 1); bx.lineTo((p.x + d.w) * cs + 1, (p.y + d.h) * cs + 1); bx.stroke();
+  }
   for (const p of parts) if (p.key && trigKind(p.id)) {        // 단축키 번호 (왼쪽 아래)
-    const d = PARTS[p.id], r = Math.max(7, cs * 0.22), x0 = p.x * cs + 3, y0 = (p.y + d.h) * cs - 2 * r - 1;
+    const d = PARTS[p.id], r = Math.max(7, cs * 0.22), x0 = p.x * cs + 3 - (d.thin && !d.w ? r : 0), y0 = d.thin ? (p.y + d.h / 2) * cs - r + 1 : (p.y + d.h) * cs - 2 * r - 1;
     bx.fillStyle = "#3DD6F5"; bx.fillRect(x0, y0, 2 * r, 2 * r);
     bx.fillStyle = "#04202A"; bx.font = `bold ${Math.round(r * 1.4)}px sans-serif`; bx.textAlign = "center"; bx.textBaseline = "middle";
     bx.fillText(p.key, x0 + r, y0 + r + 1); bx.textAlign = "left"; bx.textBaseline = "alphabetic";
@@ -1881,7 +1966,8 @@ function drawBuild() {
     const d = PARTS[hid], ok = fits(hid, hover[0], hover[1]);
     drawPart(bx, hid, hover[0] * cs + 1, hover[1] * cs + 1, cs, 0.45);
     bx.strokeStyle = ok ? "#3DD6F5" : "#FF4D6A"; bx.lineWidth = 2;
-    bx.strokeRect(hover[0] * cs + 2, hover[1] * cs + 2, d.w * cs - 2, d.h * cs - 2);
+    if (d.thin) bx.strokeRect(hover[0] * cs + 1 - (d.w ? 0 : 6), hover[1] * cs + 1 - (d.h ? 0 : 6), d.w * cs + (d.w ? 0 : 12), d.h * cs + (d.h ? 0 : 12));
+    else bx.strokeRect(hover[0] * cs + 2, hover[1] * cs + 2, d.w * cs - 2, d.h * cs - 2);
   }
   $("areaText").textContent = `${W}×${H}`;
   renderStats();
@@ -1906,6 +1992,66 @@ function buildBalance() {
   b.off = b.tx === null ? 0 : b.tx - b.mf.cx;
   return b;
 }
+/**
+ * 옛 설계의 1칸짜리 분리기를 두께 0 경계선으로 바꾼다: 분리기 칸을 빼고, 몸통(corePart) 아닌 쪽 덩어리를 그 칸만큼 당겨 붙인 뒤
+ * 맞닿은 선에 새 분리기를 놓는다. 겹치거나 모양이 애매하면 '옛 분리기'(dx1·dx2, 1칸·무게 그대로)로 남긴다.
+ */
+function migrateSeps(design) {
+  if (!design || !Array.isArray(design.parts)) return 0;
+  const P = design.parts;
+  for (const p of P) if (p.id === "d1" || p.id === "d2") p.id = p.id === "d1" ? "dx1" : "dx2";
+  let fixed = 0;
+  for (let guard = 0; guard < 60; guard++) {
+    let did = false;
+    for (const L of P.filter((q) => PARTS[q.id] && PARTS[q.id].legacy)) {
+      const d = PARTS[L.id], rest = P.filter((q) => q !== L && PARTS[q.id]);
+      const nb = (f) => rest.filter((q) => !isThin(q) && touching(L, q) && f(q, PARTS[q.id]));
+      const up = nb((q, e) => Math.abs(q.y + e.h - L.y) < TOL), dn = nb((q) => Math.abs(q.y - (L.y + d.h)) < TOL);
+      const lf = nb((q, e) => Math.abs(q.x + e.w - L.x) < TOL), rt = nb((q) => Math.abs(q.x - (L.x + d.w)) < TOL);
+      const comps = components(rest), compOf = (q) => comps.find((c) => c.includes(q)), core = corePart(rest);
+      let A, B, dx = 0, dy = 0, line;
+      if (up.length && dn.length && !lf.length && !rt.length) {
+        A = compOf(up[0]); B = compOf(dn[0]);
+        if (A === B || up.some((q) => compOf(q) !== A) || dn.some((q) => compOf(q) !== B)) continue;
+        if (B.includes(core)) { [A, B] = [B, A]; dy = d.h; line = { id: d.w === 2 ? "d2" : "d1", x: L.x, y: L.y + d.h }; }   // 위쪽을 내림
+        else { dy = -d.h; line = { id: d.w === 2 ? "d2" : "d1", x: L.x, y: L.y }; }                                         // 아래쪽을 올림
+      } else if (lf.length && rt.length && !up.length && !dn.length && d.h === 1) {
+        A = compOf(lf[0]); B = compOf(rt[0]);
+        if (A === B || lf.some((q) => compOf(q) !== A) || rt.some((q) => compOf(q) !== B)) continue;
+        if (B.includes(core)) { [A, B] = [B, A]; dx = d.w; line = { id: "d3", x: L.x + d.w, y: L.y }; }                    // 왼쪽 부스터를 오른쪽으로
+        else { dx = -d.w; line = { id: "d3", x: L.x, y: L.y }; }                                                            // 오른쪽 부스터를 왼쪽으로
+      } else continue;
+      const moved = new Set(B), cand = rest.map((q) => (moved.has(q) ? { ...q, x: q.x + dx, y: q.y + dy } : q));
+      let ok = cand.every((q) => q.x > -TOL && q.y > -TOL);
+      for (let i = 0; ok && i < cand.length; i++) for (let j = i + 1; ok && j < cand.length; j++) if (overlapPx(cand[i], cand[j])) ok = false;
+      if (ok && cand.some((q) => crossesThin(line, q))) ok = false;
+      if (!ok) continue;
+      for (const q of B) { q.x += dx; q.y += dy; }
+      // 옮긴 쪽(B)과 나머지가 그 선에서 맞닿은 구간을 전부 경계선으로 덮는다 (1·2칸 조각)
+      const horiz = dy !== 0, c = horiz ? line.y : line.x, segs = [];
+      for (const b of B) for (const o of rest) {
+        if (B.includes(o)) continue;
+        const [bx0, by0, bx1, by1] = prect(b), [ox0, oy0, ox1, oy1] = prect(o);
+        if (horiz && Math.min(bx1, ox1) - Math.max(bx0, ox0) > TOL && ((Math.abs(by0 - c) < TOL && Math.abs(oy1 - c) < TOL) || (Math.abs(by1 - c) < TOL && Math.abs(oy0 - c) < TOL))) segs.push([Math.max(bx0, ox0), Math.min(bx1, ox1)]);
+        if (!horiz && Math.min(by1, oy1) - Math.max(by0, oy0) > TOL && ((Math.abs(bx0 - c) < TOL && Math.abs(ox1 - c) < TOL) || (Math.abs(bx1 - c) < TOL && Math.abs(ox0 - c) < TOL))) segs.push([Math.max(by0, oy0), Math.min(by1, oy1)]);
+      }
+      segs.sort((a, b) => a[0] - b[0]);
+      const merged = [];
+      for (const g of segs) { const m = merged[merged.length - 1]; if (m && g[0] <= m[1] + TOL) m[1] = Math.max(m[1], g[1]); else merged.push([...g]); }
+      const pieces = [];
+      for (const [s0, s1] of merged) for (let pos = s0; pos < s1 - TOL;) {
+        const len = s1 - pos >= 2 - TOL ? 2 : 1, st = Math.min(pos, s1 - len);
+        pieces.push(horiz ? { id: len === 2 ? "d2" : "d1", x: st, y: c } : { id: len === 2 ? "d4" : "d3", x: c, y: st });
+        pos = st + len;
+      }
+      P.splice(P.indexOf(L), 1, ...(pieces.length ? pieces : [line]));
+      fixed++; did = true;
+      break;
+    }
+    if (!did) break;
+  }
+  return fixed;
+}
 function designSeats() { return S.design.parts.reduce((a, p) => a + ((PARTS[p.id] || {}).seats || 0), 0); }
 function renderStats() {
   const r = makeRocket(S.design, S.up);
@@ -1923,6 +2069,8 @@ function renderStats() {
     html += `<div><span>총 Δv (진공)</span><b>${n0(tot)} m/s</b></div><div><span>발사 추력비 (TWR)</span><b style="color:${(ph[0].twr || 0) > 1 ? "var(--ok)" : "var(--bad)"}">${(ph[0].twr || 0).toFixed(2)}</b></div>`;
     html += `<div><span>공기저항 계수</span><b>${shp.cdNose.toFixed(2)}${shp.nose ? " (노즈콘)" : ""}</b></div>`;
     if (shp.wingS) html += `<div><span>날개 면적</span><b>${shp.wingS} m²</b></div>`;
+    const us = uselessSeps(r.parts);
+    if (us.size) sh += `<div class="stage" style="color:var(--bad)">✂️ 분리기 ${us.size}개가 맞닿은 선을 다 덮지 않아 터져도 안 갈라져요 (빨간 선) — 맞닿은 길이만큼 이어 놓아요</div>`;
     const bal = buildBalance();
     if (bal && bal.level === 2) sh += `<div class="stage" style="color:var(--bad)">⚖️ 추력이 무게중심(노랑·검정 원)에서 ${Math.abs(bal.off).toFixed(2)}칸 ${bal.off > 0 ? "오른쪽" : "왼쪽"}으로 어긋나 발사하면 초당 ${bal.spin.toFixed(0)}° ${bal.off > 0 ? "왼쪽" : "오른쪽"}으로 돌아가요 (반대로 돌려 버텨야 함)</div>`;
     else if (bal && bal.level === 1) sh += `<div class="stage" style="color:var(--gold)">⚖️ 추력이 무게중심에서 조금 어긋나요 — 자세 제어가 버티지만 회전이 느려져요</div>`;
@@ -2084,7 +2232,7 @@ function renderShop() {
   const pb = $("parts");
   pb.innerHTML = "";
   for (const [id, d] of Object.entries(PARTS)) {
-    if (d.consum) continue;
+    if (d.consum || d.legacy) continue;
     const own = S.owned.includes(id);
     const c = document.createElement("div");
     c.className = "card";
@@ -2251,7 +2399,7 @@ function fireKey(k) {
   }
   if (ps.some((p) => trigKind(p.id) === "sci")) runScience();
   const ds = ps.filter((p) => trigKind(p.id) === "sep");
-  if (ds.length) { setParts(F, F.parts.filter((p) => !ds.includes(p)), true); msg.push(`분리기 ${ds.length}개 터짐`); sfx.stage(); }
+  if (ds.length) { setParts(F, F.parts.filter((p) => !ds.includes(p)), true, ds); msg.push(`분리기 ${ds.length}개 터짐`); sfx.stage(); }
   else sfx.click();
   if (msg.length) toast(`⌨️ ${k}: ${msg.join(" · ")}`);
   updateCtrl();
@@ -3116,6 +3264,14 @@ window.addEventListener("pagehide", () => { try { localStorage.setItem(SAVE_KEY,
     if (S.owned.includes("p1")) S.stock.p1 = stockOf("p1") + 3;
   }
   S.owned = S.owned.filter((k) => !isConsum(k));
+  if (!S.sepV2) {                       // 분리기가 두께·무게 0 경계선으로 바뀜 (2026-11-30)
+    S.sepV2 = 1;
+    let n = migrateSeps(S.design);
+    for (const d of Object.values(S.designs || {})) n += migrateSeps(d);
+    if (S.owned.includes("d1")) S.owned.push("d3");
+    if (S.owned.includes("d1") || S.owned.includes("d2")) S.owned.push("d2", "d4");   // 옮길 때 2칸 조각도 쓰므로
+    if (n) setTimeout(() => toast(`🔧 분리기가 두께 0 경계선으로 바뀌어 설계 속 분리기 ${n}개를 옮겼어요`), 800);
+  }
   tickIncome();
   refreshMoney();
   showTab("build");
