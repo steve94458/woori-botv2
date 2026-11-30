@@ -422,6 +422,8 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         공기압이 클 때 옆으로 틀면 기체가 부서져요(40 kPa). <b>안정 날개</b>를 달면 공기 속에서 로켓이 진행방향으로 세워져요.</p>
       <h2>착륙·자폭</h2>
       <p>안전 속도(6 m/s, 착륙 다리 12 m/s) 아래로 똑바로 내려앉으면 착륙이에요. 1 m/s 이하는 <b>완벽한 착륙</b>, 3 m/s 이하는 훌륭한 착륙 보너스가 있고, 똑바로 서면 20% 더 줘요(비행마다 천체당 한 번).
+        <b>추력 균형</b>: 추진기마다 무게중심(조립대의 노랑·검정 원)에서 옆으로 떨어진 만큼 기체를 돌리려 해요. 자세 제어(캡슐·반작용 휠·추진기 짐벌)가 버틸 수 있으면 똑바로 가지만 그만큼 회전이 느려지고, 넘으면 기체가 돌아가요(계기판 ⚖️ 불균형) — 반대쪽으로 눌러 버티거나 반대쪽 추진기를 꺼서 맞춰요. 부스터 한쪽만 켜면 진로가 휘어요.
+        공기 속에서 비스듬히 날면 날개가 없어도 몸통이 조금 떠요(양력). 그래서 재진입·활공 때 기수 각도로 내려앉는 자리를 바꿀 수 있어요.
         여러 단·부스터 로켓은 <b>⚙️ 추진기</b>(숫자 키 1~9)로 추진기를 하나씩 켜고 끌 수 있어요(꺼 둔 추진기는 연료를 안 써요).
         <b>💣 자폭</b>은 3초 뒤 기체를 스스로 파괴해요(그 사이 취소 가능).</p>
       <h2>시간 가속</h2>
@@ -813,6 +815,9 @@ function machFactor(M) {
   if (M < 3) return 1.4 - 0.4 * (M - 1.05) / 1.95;
   return 1.0;
 }
+/** 몸통 양력 (CL×면적, m²): 받음각이 있으면 옆면이 공기를 비스듬히 밀어 낸다 — 45°에서 가장 크고 날개보다 훨씬 약함 */
+function bodyLift(sh, a) { return BODY_LIFT * sh.Aside * Math.sin(2 * a); }
+const BODY_LIFT = 0.1;
 /** 날개 양력 계수 (받음각 a, 부호 포함) — 15°쯤 최대, 그 뒤 실속 */
 function liftCoef(a) {
   const f = Math.min(Math.abs(a), Math.PI - Math.abs(a));
@@ -982,6 +987,43 @@ function chuteArea(F, dt) {
   for (const p of F.parts) if (p.open) { p.openT = (p.openT || 0) + dt; A += PARTS[p.id].chute * Math.min(1, p.openT / 3) ** 2; }   // 3초에 걸쳐 펴짐
   return A;
 }
+/**
+ * 비대칭 추력 → 회전. 추진기마다 추력 × (무게중심에서 옆으로 떨어진 거리) = 토크, ÷ 관성 모멘트 = 각가속도(distA).
+ * 자세 제어 힘(ctrlA) = 반작용 휠·캡슐(turnRate) + 추진기 짐벌(추력의 GIMBAL 배 × 무게중심까지 세로 거리).
+ * 제어 힘 안이면 막아 내고(대신 SAS 가 그만큼 느려짐), 넘는 만큼(over)은 기체가 SPIN_K × over 속도로 돌아간다(F.w, 1초쯤 걸려 붙음).
+ * 손으로 돌리기(A/D)는 그대로라 반대로 눌러 버틸 수 있다.
+ */
+const GIMBAL = 0.15, SPIN_K = 0.05, SPIN_MAX = 1.0;
+function massFrame(parts) {
+  let M = 0, mx = 0, my = 0;
+  for (const p of parts) { const d = PARTS[p.id], w = partMass(p); M += w; mx += w * (p.x + d.w / 2); my += w * (p.y + d.h / 2); }
+  const cx = mx / M, cy = my / M;
+  let I = 0;
+  for (const p of parts) { const d = PARTS[p.id], w = partMass(p); I += w * (((p.x + d.w / 2 - cx) ** 2 + (p.y + d.h / 2 - cy) ** 2) * CELL * CELL + (d.w * d.w + d.h * d.h) * CELL * CELL / 12); }
+  return { M, cx, cy, I: Math.max(I, M) };
+}
+/** 지금 켜진 추진기(act)로 생기는 비대칭 각가속도·자세 제어 힘 → { distA, ctrlA, mf, tx(추력 가운데 x, 칸) } */
+function spinTorque(F, act, rho) {
+  const mf = massFrame(F.parts);
+  let tq = 0, gim = 0, T0 = 0, Tx = 0;
+  for (const e of act || []) {
+    const d = PARTS[e.id], T = engineOut([e], rho / 1.225, F.throttle)[0];
+    tq += T * (e.x + d.w / 2 - mf.cx) * CELL;                         // 오른쪽 추진기 → 기수가 왼쪽(반시계)으로
+    gim += T * GIMBAL * Math.max(0.5, Math.abs(e.y + d.h - mf.cy)) * CELL;
+    T0 += T; Tx += T * (e.x + d.w / 2);
+  }
+  return { distA: tq / mf.I, ctrlA: turnRate(F) * 1.5 + gim / mf.I, mf, tx: T0 ? Tx / T0 : null };
+}
+function spinStep(F, dt, rho) {
+  if (F.landed) { F.w = 0; F.distA = 0; return; }
+  const { distA, ctrlA } = spinTorque(F, F.thrustNow > 0 && F.activeSet ? [...F.activeSet] : [], rho);
+  F.distA = distA; F.ctrlA = ctrlA;
+  const over = Math.max(0, Math.abs(distA) - ctrlA);
+  const wT = Math.sign(distA) * Math.min(SPIN_MAX, SPIN_K * over);
+  const w = (F.w || 0) + (wT - (F.w || 0)) * Math.min(1, dt / 0.8);
+  F.w = Math.abs(w) < 1e-5 ? 0 : w;
+  if (F.w) { F.ang += F.w * dt; if (F.sas === "hold") F.sasAng = F.ang; }
+}
 /** 숫자 적분 한 걸음 (엔진·대기·열·착륙). 사건 문자열을 돌려줄 수 있다 */
 function physStep(F, dt) {
   const B = BODIES[F.body];
@@ -992,13 +1034,13 @@ function physStep(F, dt) {
   const aoa = sp > 1 ? wrapPi(F.ang - Math.atan2(F.vy, F.vx)) : 0;
   F.aoa = aoa; F.q = 0.5 * rho * sp * sp; F.mach = B.atm && rho > 0 ? sp / B.atm.cs : 0;
   const G = geo(F);
-  // 자세 (조종 + SAS + 공기 흐름 토크)
+  // 자세 (조종 + SAS + 공기 흐름 토크). 비대칭 추력이 자세 제어 힘(F.ctrlA)을 쓰는 만큼 조종이 느려진다 (지난 걸음 값)
   if (!F.landed) {
-    const rate = turnRate(F);
+    const rate = turnRate(F), sasRate = rate * (F.ctrlA > 0 ? Math.max(0, 1 - Math.abs(F.distA || 0) / F.ctrlA) : 1);
     if (F.turnIn) { F.ang += F.turnIn * rate * dt; F.sasAng = F.ang; if (F.sas !== "hold") F.sas = "hold"; }
     else {
       const tgt = sasTarget(F);
-      if (tgt !== null) { const d = wrapPi(tgt - F.ang); F.ang += Math.sign(d) * Math.min(Math.abs(d), rate * dt); }
+      if (tgt !== null) { const d = wrapPi(tgt - F.ang); F.ang += Math.sign(d) * Math.min(Math.abs(d), sasRate * dt); }
     }
     if (F.q > 50 && sp > 5) {
       const k = (G.fins ? G.fins * 2.5e-6 + G.wingS * 0.4e-6 : -0.8e-6) * F.q;    // 날개는 진행방향으로 세우고, 없으면 살짝 불안정
@@ -1022,17 +1064,20 @@ function physStep(F, dt) {
     if (Th > 0) { ax += Th / m * Math.cos(F.ang); ay += Th / m * Math.sin(F.ang); F.thrustNow = Th; F.activeSet = new Set(act); }
   }
   if (!F.thrustNow) F.activeSet = null;
+  spinStep(F, dt, rho);
   // 공기저항·양력
   let ev = null;
   if (rho > 0 && sp > 0) {
     const sh = G.sh, c = Math.abs(Math.cos(aoa)), s = Math.abs(Math.sin(aoa));
     let CdA = ((Math.cos(aoa) >= 0 ? sh.cdNose * sh.Afront : sh.cdTail * sh.Aback) * c + 1.1 * sh.Aside * s + 0.1 * sh.fins) * machFactor(F.mach);
+    let L = F.q * bodyLift(sh, aoa);                            // 몸통도 비스듬히 날면 조금 뜬다
     if (G.wingS > 0) {
-      const CL = liftCoef(aoa), L = F.q * G.wingS * CL;
+      const CL = liftCoef(aoa);
+      L += F.q * G.wingS * CL;
       CdA += G.wingS * (0.02 + 0.06 * CL * CL);                 // 유도 항력
-      ax += L / m * (-F.vy / sp); ay += L / m * (F.vx / sp);    // 진행방향에 수직 (기수 쪽)
-      F.lift = L;
-    } else F.lift = 0;
+    }
+    ax += L / m * (-F.vy / sp); ay += L / m * (F.vx / sp);      // 진행방향에 수직 (기수 쪽)
+    F.lift = L;
     CdA += chuteArea(F, dt);
     const D = F.q * CdA, a = Math.min(D / m, sp / dt);
     ax -= a * F.vx / sp; ay -= a * F.vy / sp;
@@ -1149,6 +1194,7 @@ function advance(F, dt, warp) {
     F.t += h; left -= h;
     const tgt = F.sas !== "hold" ? sasTarget(F) : null;
     if (tgt !== null) F.ang = tgt;
+    F.w = 0;
     const s = checkSOI(F);
     if (s) { evs.push(s); el = elements(BODIES[F.body].GM, F.x, F.y, F.vx, F.vy); acc = 0; }
     if (!canRails(F)) { evs.push("rails-off"); break; }
@@ -1170,10 +1216,13 @@ function predictPath(F, maxSteps) {
   const m = flightMass(F), G = geo(F), sh = G.sh, sas = F.turnIn ? "hold" : F.sas, holdAng = F.turnIn ? F.ang : F.sasAng;
   let chute = G.wingS > 0 ? G.wingS * 0.02 : 0;
   for (const p of F.parts) if (p.open) chute += PARTS[p.id].chute;
-  const CdA = (sp) => {                                   // 자세는 지금 SAS 그대로 (진행·역방향·수직·고정)
+  const attAng = () => {                                  // 자세는 지금 SAS 그대로 (진행·역방향·수직·고정)
     const v = Math.atan2(vy, vx);
-    const ang = sas === "pro" ? v : sas === "retro" ? v + Math.PI : sas === "up" ? Math.atan2(y, x) : holdAng;
-    const aoa = wrapPi(ang - v), c = Math.abs(Math.cos(aoa)), sn = Math.abs(Math.sin(aoa));
+    return sas === "pro" ? v : sas === "retro" ? v + Math.PI : sas === "up" ? Math.atan2(y, x) : holdAng;
+  };
+  const CdA = (sp) => {
+    const v = Math.atan2(vy, vx);
+    const aoa = wrapPi(attAng() - v), c = Math.abs(Math.cos(aoa)), sn = Math.abs(Math.sin(aoa));
     return (Math.cos(aoa) >= 0 ? sh.cdNose * sh.Afront : sh.cdTail * sh.Aback) * c + 1.1 * sh.Aside * sn + 0.1 * sh.fins + chute;
   };
   let seg, el = null, elT = 0, lastVr = null, segT = t, inAtm = false, apN = 0, peN = 0;
@@ -1192,8 +1241,11 @@ function predictPath(F, maxSteps) {
       const dt = Math.max(0.2, Math.min(5, 1500 / Math.max(1, sp))), rho = atmRho(body, alt);
       let ax = -body.GM * x / r ** 3, ay = -body.GM * y / r ** 3;
       if (rho > 0 && sp > 0) {
-        const a = Math.min(0.5 * rho * sp * sp * CdA(sp) * machFactor(sp / body.atm.cs) / m, sp / dt);
+        const q = 0.5 * rho * sp * sp, aoa = wrapPi(attAng() - Math.atan2(vy, vx));
+        const a = Math.min(q * CdA(sp) * machFactor(sp / body.atm.cs) / m, sp / dt);
         ax -= a * vx / sp; ay -= a * vy / sp;
+        const L = q * (bodyLift(sh, aoa) + G.wingS * liftCoef(aoa)) / m;   // 양력 (지금 자세 그대로)
+        ax += L * -vy / sp; ay += L * vx / sp;
       }
       vx += ax * dt; vy += ay * dt; x += vx * dt; y += vy * dt; t += dt; el = null;
     } else {                                                // 진공: 해석해로 건너뜀
@@ -1728,6 +1780,17 @@ function drawBuild() {
       bx.beginPath(); bx.moveTo(px + 4, py + d.h * cs - 4); bx.lineTo(px + d.w * cs - 4, py + 4); bx.moveTo(px + 4, py + 4); bx.lineTo(px + d.w * cs - 4, py + d.h * cs - 4); bx.stroke();
     }
   }
+  const bal = buildBalance();
+  if (bal) {                                                // 무게중심(노랑·검정 원)과 추력 가운데(주황 점선)
+    const mx = bal.mf.cx * cs + 1, my = bal.mf.cy * cs + 1, r = Math.max(5, cs * 0.18);
+    if (bal.tx !== null) {
+      bx.strokeStyle = bal.level === 2 ? "#FF4D6A" : "#FF8F3A"; bx.lineWidth = 2; bx.setLineDash([5, 4]);
+      bx.beginPath(); bx.moveTo(bal.tx * cs + 1, my); bx.lineTo(bal.tx * cs + 1, bc.height); bx.stroke(); bx.setLineDash([]);
+    }
+    bx.fillStyle = "#FFD15A"; bx.beginPath(); bx.arc(mx, my, r, 0, 7); bx.fill();
+    bx.fillStyle = "#111"; bx.beginPath(); bx.moveTo(mx, my); bx.arc(mx, my, r, 0, Math.PI / 2); bx.closePath(); bx.fill();
+    bx.beginPath(); bx.moveTo(mx, my); bx.arc(mx, my, r, Math.PI, Math.PI * 1.5); bx.closePath(); bx.fill();
+  }
   const hid = drag && drag.moved ? drag.id : sel;
   if (hover && hid) {
     const d = PARTS[hid], ok = fits(hid, hover[0], hover[1]);
@@ -1746,6 +1809,18 @@ function fuelGroupNo(parts, topo) {
     .filter((x) => x.has).sort((a, b) => a.top - b.top).forEach((x, k) => no.set(x.i, k + 1));
   return no;
 }
+/** 발사 순간 추력 균형 (조립 화면용). level 0 괜찮음 · 1 SAS 가 버팀 · 2 돌아감 */
+function buildBalance() {
+  const F = newFlight(S.design, S.up, 0);
+  if (F.err) return null;
+  F.ignited = true; F.throttle = 1;
+  const act = fuelState(F).act, b = spinTorque(F, act, 1.225);
+  const ratio = b.ctrlA > 0 ? Math.abs(b.distA) / b.ctrlA : 0;
+  b.level = !act.length ? 0 : ratio > 1 ? 2 : ratio > 0.5 ? 1 : 0;
+  b.spin = Math.min(SPIN_MAX, SPIN_K * Math.max(0, Math.abs(b.distA) - b.ctrlA)) * DEG;
+  b.off = b.tx === null ? 0 : b.tx - b.mf.cx;
+  return b;
+}
 function designSeats() { return S.design.parts.reduce((a, p) => a + ((PARTS[p.id] || {}).seats || 0), 0); }
 function renderStats() {
   const r = makeRocket(S.design, S.up);
@@ -1762,6 +1837,9 @@ function renderStats() {
     html += `<div><span>총 Δv (진공)</span><b>${n0(tot)} m/s</b></div><div><span>발사 추력비 (TWR)</span><b style="color:${(ph[0].twr || 0) > 1 ? "var(--ok)" : "var(--bad)"}">${(ph[0].twr || 0).toFixed(2)}</b></div>`;
     html += `<div><span>공기저항 계수</span><b>${shp.cdNose.toFixed(2)}${shp.nose ? " (노즈콘)" : ""}</b></div>`;
     if (shp.wingS) html += `<div><span>날개 면적</span><b>${shp.wingS} m²</b></div>`;
+    const bal = buildBalance();
+    if (bal && bal.level === 2) sh += `<div class="stage" style="color:var(--bad)">⚖️ 추력이 무게중심(노랑·검정 원)에서 ${Math.abs(bal.off).toFixed(2)}칸 ${bal.off > 0 ? "오른쪽" : "왼쪽"}으로 어긋나 발사하면 초당 ${bal.spin.toFixed(0)}° ${bal.off > 0 ? "왼쪽" : "오른쪽"}으로 돌아가요 (반대로 돌려 버텨야 함)</div>`;
+    else if (bal && bal.level === 1) sh += `<div class="stage" style="color:var(--gold)">⚖️ 추력이 무게중심에서 조금 어긋나요 — 자세 제어가 버티지만 회전이 느려져요</div>`;
     const gn = fuelGroupNo(r.parts, r.topo).size;
     if (gn > 1) sh += `<div class="stage">⛽ 연료 칸 ${gn}개 — 분리기로 나뉜 칸마다 그 칸 연료통의 연료만 그 칸 추진기가 써요 (부품 오른쪽 위 숫자)</div>`;
     if (r.topo.blocked.size) sh += `<div class="stage" style="color:var(--gold)">✖ 막힌 추진기 ${r.topo.blocked.size}개 — 아래가 분리돼야 켜져요</div>`;
@@ -2627,7 +2705,11 @@ function drawHUD() {
   setBar("bQ", Math.min(1, (F.stress || 0) / STRESS_MAX + q / 60000 * 0.3), `${(q / 1000).toFixed(1)} kPa`, (F.stress || 0) > STRESS_MAX * 0.6 ? "var(--bad)" : "var(--cyan)", (F.stress || 0) > STRESS_MAX * 0.6);
   const chips = [`TWR <b>${(Fv / (m * g)).toFixed(2)}</b>`, `Δv <b>${n0(dvLeft)}</b>`];
   if (F.crew) chips.push(`👨‍🚀 <b>${F.crew - F.crewLost}</b>명`);
-  if (F.lift) chips.push(`양력 <b>${n0(F.lift / 1000)}</b> kN`);
+  if (F.lift && Math.abs(F.lift) > 500) chips.push(`양력 <b>${n0(F.lift / 1000)}</b> kN`);
+  if (F.thrustNow > 0 && F.ctrlA > 0 && Math.abs(F.distA || 0) > 0.1 * F.ctrlA) {
+    const k = Math.abs(F.distA) / F.ctrlA;
+    chips.push(`<em style="font-style:normal;color:${k > 1 ? "var(--bad)" : "var(--gold)"}">⚖️ 불균형 <b>${Math.round(k * 100)}%</b>${F.w ? ` · ${(Math.abs(F.w) * DEG).toFixed(0)}°/s` : ""}</em>`);
+  }
   if (rho > 0) chips.push(`마하 <b>${(F.mach || 0).toFixed(2)}</b>`, `받음각 <b>${Math.abs((F.aoa || 0) * DEG).toFixed(0)}°</b>`);
   if (F.gNow) chips.push(`<b>${F.gNow.toFixed(1)}</b> G`);
   if ((F.heatFlux || 0) > 1e4) chips.push(`열유속 <b>${n0(F.heatFlux / 1000)}</b> kW/m²`);
