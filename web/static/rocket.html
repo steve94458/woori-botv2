@@ -148,6 +148,20 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
   .altStrip { display: none; }
 }
 
+/* 단축키 */
+.keyBtns { display: contents; }
+.btn.keyb { background: rgba(61,214,245,.12); border-color: rgba(61,214,245,.45); color: var(--ink); }
+.btn.keyb b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 5px; background: var(--cyan); color: #04202A; font-size: 12px; margin-right: 2px; }
+.keyPick { position: fixed; z-index: 70; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.6);
+  display: grid; grid-template-columns: repeat(5, 40px); gap: 5px; }
+.keyPick .ttl { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-2); font-weight: 700; }
+.keyPick button { height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-weight: 800; }
+.keyPick button.on { background: var(--cyan); color: #04202A; border-color: var(--cyan); }
+.keyRow { display: flex; align-items: center; gap: 8px; margin-top: 6px; background: var(--surface-2); border-radius: 9px; padding: 6px 9px; font-size: 13px; }
+.keyRow span { margin-right: auto; }
+.keyRow kbd { background: var(--cyan); color: #04202A; border: 0; font-weight: 800; }
+#keyEdit.on { background: rgba(61,214,245,.15); }
+
 /* 추진기 창 */
 .engPanel { position: absolute; right: 84px; top: 130px; width: 260px; max-height: 52%; overflow: auto; background: rgba(8,11,18,.92);
   border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 8px; z-index: 4; }
@@ -287,7 +301,9 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
           <button class="btn small" id="saveDesign">설계 저장</button>
           <button class="btn small" id="delDesign">삭제</button>
           <button class="btn small" id="clearBtn">비우기</button>
+          <button class="btn small" id="keyEdit" title="부품에 단축키 정하기">⌨️ 단축키</button>
         </div>
+        <p class="muted" id="keyHint" hidden style="margin:0 0 6px;color:var(--cyan)">⌨️ 단축키 정하기: 추진기·분리기·낙하산·연구 모듈을 눌러 번호(1~9)를 고르세요. 같은 번호끼리 한 번에 움직여요. 다 했으면 ⌨️ 단축키를 다시 눌러요.</p>
         <div class="gridbox"><canvas id="buildCanvas"></canvas></div>
       </div>
       <div class="panel">
@@ -326,7 +342,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <div class="engPanel" id="engPanel" hidden>
         <div class="engHead"><b>추진기 켜고 끄기</b><button class="btn small" id="engAll">모두 켜기</button><button class="btn small" id="engClose">✕</button></div>
         <div id="engList"></div>
-        <p class="muted dOnly" style="margin:6px 2px 0;font-size:11.5px">숫자 키 <kbd>1</kbd>~<kbd>9</kbd>로도 켜고 꺼요. 같은 색 연료 칸 안의 연료만 써요.</p>
+        <p class="muted dOnly" style="margin:6px 2px 0;font-size:11.5px">단축키를 안 정했으면 숫자 키 <kbd>1</kbd>~<kbd>9</kbd>로도 켜고 꺼요. 같은 색 연료 칸 안의 연료만 써요.</p>
       </div>
       <div class="destruct" id="destruct" hidden>💣 자폭까지 <b id="dCount">3</b> <button class="btn small" id="dCancel">취소</button></div>
       <div class="hudR">
@@ -351,6 +367,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         <div class="thr">추력 <input type="range" id="thr" min="0" max="100" value="100"><span id="thrText" class="num">100%</span></div>
         <button class="btn primary" id="stageBtn">🔥 발사 <kbd>Space</kbd></button>
         <div class="ctrlMore" id="ctrlMore">
+        <span class="keyBtns" id="keyBtns"></span>
         <button class="btn small" data-sas="hold">고정</button>
         <button class="btn small" data-sas="pro">진행방향</button>
         <button class="btn small" data-sas="retro">역방향</button>
@@ -422,6 +439,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         공기압이 클 때 옆으로 틀면 기체가 부서져요(40 kPa). <b>안정 날개</b>를 달면 공기 속에서 로켓이 진행방향으로 세워져요.</p>
       <h2>착륙·자폭</h2>
       <p>안전 속도(6 m/s, 착륙 다리 12 m/s) 아래로 똑바로 내려앉으면 착륙이에요. 1 m/s 이하는 <b>완벽한 착륙</b>, 3 m/s 이하는 훌륭한 착륙 보너스가 있고, 똑바로 서면 20% 더 줘요(비행마다 천체당 한 번).
+        <b>⌨️ 단축키</b>: 조립대의 ⌨️ 단축키를 켜고 추진기·분리기·낙하산·연구 모듈을 눌러 1~9 번호를 달면, 비행 중 숫자 키(폰은 화면 아래 번호 버튼)로 같은 번호 부품을 한 번에 움직여요. 번호마다 '⇄ 반대로'(켜진 추진기는 끄고 꺼진 건 켬, 펴진 낙하산은 끊음) 또는 '▶ 켜기만'을 고를 수 있고, 분리기는 그 분리기만 터지고 연구는 바로 실행돼요.
         <b>추력 균형</b>: 추진기마다 무게중심(조립대의 노랑·검정 원)에서 옆으로 떨어진 만큼 기체를 돌리려 해요. 자세 제어(캡슐·반작용 휠·추진기 짐벌)가 버틸 수 있으면 똑바로 가지만 그만큼 회전이 느려지고, 넘으면 기체가 돌아가요(계기판 ⚖️ 불균형) — 반대쪽으로 눌러 버티거나 반대쪽 추진기를 꺼서 맞춰요. 부스터 한쪽만 켜면 진로가 휘어요.
         공기 속에서 비스듬히 날면 날개가 없어도 몸통이 조금 떠요(양력). 그래서 재진입·활공 때 기수 각도로 내려앉는 자리를 바꿀 수 있어요.
         여러 단·부스터 로켓은 <b>⚙️ 추진기</b>(숫자 키 1~9)로 추진기를 하나씩 켜고 끌 수 있어요(꺼 둔 추진기는 연료를 안 써요).
@@ -768,12 +786,16 @@ function makeRocket(design, up) {
     if (d.abl) q.abl = d.abl * 1000;
     if (d.thr) { q.thr = d.thr * 1000 * thrMul; q.ispV = d.ispV * ispMul; q.ispA = d.ispA * ispMul; }
     if (d.seats && left > 0) { q.crew = Math.min(d.seats, left); left -= q.crew; }
+    if (p.key && trigKind(p.id)) q.key = p.key;
     return q;
   });
   const topo = topology(out);
   if (!activeEngines(out, topo, groupFuel(out, topo)).length) return { err: "켜질 수 있는 추진기가 없어요 (추진기 아래가 막혔거나, 붙은 연료통이 없음)" };
   return { parts: out, crew, seats, topo };
 }
+/** 단축키를 달 수 있는 부품 종류 (트리거): 추진기 켜고 끄기 · 분리기 터뜨리기 · 낙하산 펴기/끊기 · 연구 */
+function trigKind(id) { const d = PARTS[id]; return d.thr ? "eng" : d.sep ? "sep" : d.chute ? "chute" : d.sci ? "sci" : null; }
+const TRIG_ICON = { eng: "🔥", sep: "💥", chute: "🪂", sci: "🔬" };
 /** 단계별 Δv: 켜진 추진기가 연료를 다 쓰면 맨 아래 분리기를 터뜨리며 끝까지 */
 function analyze(parts0) {
   let parts = parts0.map((p) => ({ ...p }));
@@ -1780,6 +1802,13 @@ function drawBuild() {
       bx.beginPath(); bx.moveTo(px + 4, py + d.h * cs - 4); bx.lineTo(px + d.w * cs - 4, py + 4); bx.moveTo(px + 4, py + 4); bx.lineTo(px + d.w * cs - 4, py + d.h * cs - 4); bx.stroke();
     }
   }
+  for (const p of parts) if (p.key && trigKind(p.id)) {        // 단축키 번호 (왼쪽 아래)
+    const d = PARTS[p.id], r = Math.max(7, cs * 0.22), x0 = p.x * cs + 3, y0 = (p.y + d.h) * cs - 2 * r - 1;
+    bx.fillStyle = "#3DD6F5"; bx.fillRect(x0, y0, 2 * r, 2 * r);
+    bx.fillStyle = "#04202A"; bx.font = `bold ${Math.round(r * 1.4)}px sans-serif`; bx.textAlign = "center"; bx.textBaseline = "middle";
+    bx.fillText(p.key, x0 + r, y0 + r + 1); bx.textAlign = "left"; bx.textBaseline = "alphabetic";
+  }
+  if (keyEdit) for (const p of parts) if (!trigKind(p.id)) { const d = PARTS[p.id]; bx.fillStyle = "rgba(10,14,20,.55)"; bx.fillRect(p.x * cs + 1, p.y * cs + 1, d.w * cs, d.h * cs); }
   const bal = buildBalance();
   if (bal) {                                                // 무게중심(노랑·검정 원)과 추력 가운데(주황 점선)
     const mx = bal.mf.cx * cs + 1, my = bal.mf.cy * cs + 1, r = Math.max(5, cs * 0.18);
@@ -1856,6 +1885,12 @@ function renderStats() {
     $("crewDn").onclick = () => { S.design.crew = Math.max(0, S.design.crew - 1); save(); renderStats(); };
     $("crewUp").onclick = () => { S.design.crew = Math.min(seats, S.design.crew + 1); save(); renderStats(); };
   }
+  const kg = keyGroups(S.design.parts.filter((p) => PARTS[p.id]));
+  S.design.keyMode = S.design.keyMode || {};
+  if (kg.length) sh += `<div style="margin-top:10px;font-weight:800;font-size:13.5px">⌨️ 단축키 <span class="muted" style="font-weight:400">(폰은 비행 화면 버튼)</span></div>` + kg.map(([k, c]) => {
+    const on = S.design.keyMode[k] === "on";
+    return `<div class="keyRow"><kbd>${k}</kbd><span>${keySum(c)}</span>${c.eng || c.chute ? `<button class="btn small" data-km="${k}" title="반대로: 켜진 추진기는 끄고 꺼진 건 켬, 펴진 낙하산은 끊음 / 켜기: 켜고 펴기만">${on ? "▶ 켜기만" : "⇄ 반대로"}</button>` : `<span class="muted" style="margin:0">터뜨림·실행</span>`}</div>`;
+  }).join("");
   $("stages").innerHTML = sh + `<p class="muted" style="margin:8px 0 0">지구 궤도엔 Δv 약 3,400 m/s, 달까지 약 4,300 m/s가 필요해요.</p>`;
 }
 bc.addEventListener("pointermove", (ev) => {
@@ -1873,11 +1908,36 @@ function placeSel(fx, fy) {
   return true;
 }
 function removePart(p) { S.design.parts.splice(S.design.parts.indexOf(p), 1); sfx.remove(); save(); drawBuild(); }
+let keyEdit = false;
+function closeKeyPick() { const k = document.querySelector(".keyPick"); if (k) k.remove(); }
+function openKeyPick(part, ev) {
+  closeKeyPick();
+  const box = document.createElement("div");
+  box.className = "keyPick";
+  box.innerHTML = `<div class="ttl">${TRIG_ICON[trigKind(part.id)]} ${esc(PARTS[part.id].name)} 단축키</div>` +
+    `<button data-k="0" class="${part.key ? "" : "on"}">없음</button>` + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<button data-k="${k}" class="${part.key === k ? "on" : ""}">${k}</button>`).join("");
+  document.body.appendChild(box);
+  const w = box.offsetWidth, h = box.offsetHeight;
+  box.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, ev.clientX - w / 2)) + "px";
+  box.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, ev.clientY + 14)) + "px";
+  box.querySelectorAll("button").forEach((b) => b.onclick = () => {
+    const k = +b.dataset.k;
+    if (k) part.key = k; else delete part.key;
+    sfx.click(); closeKeyPick(); save(); drawBuild();
+  });
+}
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".keyPick") && e.target !== bc) closeKeyPick(); });
+$("keyEdit").onclick = () => { keyEdit = !keyEdit; sel = null; closeKeyPick(); $("keyEdit").classList.toggle("on", keyEdit); $("keyHint").hidden = !keyEdit; renderPalette(); drawBuild(); };
 bc.addEventListener("pointerdown", (ev) => {
   ev.preventDefault();
   const bp = boardPos(ev);
   if (!bp) return;
   const [fx, fy] = bp, at = partAt(fx, fy);
+  if (keyEdit) {
+    if (at && trigKind(at.id)) openKeyPick(at, ev);
+    else { closeKeyPick(); if (at) toast("이 부품엔 단축키를 달 수 없어요 (추진기·분리기·낙하산·연구 모듈만)"); }
+    return;
+  }
   if (ev.button === 2) { if (at) removePart(at); return; }
   if (at) {
     startDrag(ev, { src: "grid", id: at.id, part: at, gx: fx - at.x, gy: fy - at.y,
@@ -1885,6 +1945,14 @@ bc.addEventListener("pointerdown", (ev) => {
     return;
   }
   if (sel) placeSel(fx, fy);
+});
+$("stages").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-km]");
+  if (!b) return;
+  const k = b.dataset.km;
+  S.design.keyMode = S.design.keyMode || {};
+  if (S.design.keyMode[k] === "on") delete S.design.keyMode[k]; else S.design.keyMode[k] = "on";
+  sfx.click(); save(); renderStats();
 });
 function renderDesigns() {
   const s = $("designSel");
@@ -2053,6 +2121,7 @@ function startFlight() {
     toast(`👨‍🚀 승무원 ${f.crew}명 고용 −${sw(hire)}`);
   }
   F = f; warpI = 0; mapMode = false; zoom = 1; mapReset(); debris = [];
+  F.keyMode = { ...(S.design.keyMode || {}) };
   F.hire = hire; F.landBonus = {}; F.orbitMsg = {}; F.zone = null; F.zoneT = 0; F.warnT = 0; F.destruct = 0; F.sciDone = new Set(); F.sciGot = 0;
   showTab("flight");
   setWarp(0);
@@ -2067,6 +2136,46 @@ function stage() {
     toast("🔥 점화!"); sfx.ignite();
   } else if (stageSeparate(F)) { toast("💥 분리!"); sfx.stage(); }
   updateCtrl();
+}
+/** 단축키 k 실행 — 모드 "toggle"(반대로: 추진기 켜짐↔꺼짐, 펴진 낙하산은 끊음) / "on"(켜기·펴기만). 분리기는 늘 터뜨림 */
+function fireKey(k) {
+  if (!F || F.crashed) return;
+  const ps = F.parts.filter((p) => p.key === k);
+  if (!ps.length) return;
+  const mode = (F.keyMode || {})[k] || "toggle", msg = [];
+  const es = ps.filter((p) => trigKind(p.id) === "eng");
+  if (es.length) {
+    for (const p of es) { if (mode === "toggle" && !p.off) p.off = true; else delete p.off; }
+    const on = es.filter((p) => !p.off).length;
+    msg.push(`추진기 ${on ? `${on}개 켬` : ""}${on && on < es.length ? " · " : ""}${on < es.length ? `${es.length - on}개 끔` : ""}`);
+  }
+  const ch = ps.filter((p) => trigKind(p.id) === "chute");
+  if (ch.length) {
+    const shut = ch.filter((p) => !p.open), cut = mode === "toggle" ? ch.filter((p) => p.open) : [];
+    if (shut.length) openChutes(shut);
+    if (cut.length) { setParts(F, F.parts.filter((p) => !cut.includes(p)), true); msg.push(`낙하산 ${cut.length}개 끊음`); sfx.pop(); }
+  }
+  if (ps.some((p) => trigKind(p.id) === "sci")) runScience();
+  const ds = ps.filter((p) => trigKind(p.id) === "sep");
+  if (ds.length) { setParts(F, F.parts.filter((p) => !ds.includes(p)), true); msg.push(`분리기 ${ds.length}개 터짐`); sfx.stage(); }
+  else sfx.click();
+  if (msg.length) toast(`⌨️ ${k}: ${msg.join(" · ")}`);
+  updateCtrl();
+}
+/** 지금 비행체의 단축키 묶음 → [[k, {eng, sep, chute, sci}]] */
+function keyGroups(parts) {
+  const g = new Map();
+  for (const p of parts) if (p.key) { const t = trigKind(p.id); if (!t) continue; if (!g.has(p.key)) g.set(p.key, {}); g.get(p.key)[t] = (g.get(p.key)[t] || 0) + 1; }
+  return [...g.entries()].sort((a, b) => a[0] - b[0]);
+}
+const keySum = (c) => Object.entries(c).map(([t, n]) => TRIG_ICON[t] + (n > 1 ? n : "")).join("");
+function renderKeyBtns() {
+  const box = $("keyBtns"), gs = F ? keyGroups(F.parts) : [];
+  const sig = gs.map(([k, c]) => k + keySum(c) + ((F.keyMode || {})[k] || "")).join("|");
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  box.innerHTML = gs.map(([k, c]) => `<button class="btn keyb" data-k="${k}" title="단축키 ${k} (${(F.keyMode || {})[k] === "on" ? "켜기" : "반대로"})"><b>${k}</b> ${keySum(c)}${(F.keyMode || {})[k] === "on" || !(c.eng || c.chute) ? "" : " ⇄"}</button>`).join("");
+  box.querySelectorAll(".keyb").forEach((b) => b.onclick = () => fireKey(+b.dataset.k));
 }
 function hasSep() { return F && F.parts.some((p) => PARTS[p.id].sep); }
 /** 추진기 목록 (위→아래, 왼→오른 순서 = 번호) */
@@ -2101,6 +2210,7 @@ $("engClose").onclick = () => { $("engPanel").hidden = true; updateCtrl(); };
 $("engAll").onclick = () => { if (F) { for (const p of F.parts) delete p.off; sfx.click(); renderEngines(); } };
 function updateCtrl() {
   if (!F) return;
+  renderKeyBtns();
   const nEng = engList(F).length;
   $("engBtn").hidden = nEng < 2;
   if (nEng < 2) $("engPanel").hidden = true;
@@ -2186,7 +2296,10 @@ function deployRover() {
 }
 function openChute() {
   if (!F || F.crashed) return;
-  const B = BODIES[F.body], cs_ = F.parts.filter((p) => PARTS[p.id].chute && !p.open);
+  openChutes(F.parts.filter((p) => PARTS[p.id].chute && !p.open));
+}
+function openChutes(cs_) {
+  const B = BODIES[F.body];
   if (!cs_.length) return;
   if (!B.atm || Math.hypot(F.x, F.y) - B.R > B.atm.top) { toast("대기가 있어야 펴져요"); return; }
   let opened = 0, torn = 0;
@@ -2855,7 +2968,7 @@ window.addEventListener("keydown", (e) => {
   if (k === "." && !e.repeat) setWarp(warpI + 1);
   if (k === "," && !e.repeat) setWarp(warpI - 1);
   if (k === "t") { F.sas = "hold"; F.sasAng = F.ang; updateCtrl(); }
-  if (/^[1-9]$/.test(k) && !e.repeat) toggleEngine(+k - 1);
+  if (/^[1-9]$/.test(k) && !e.repeat) { if (F.parts.some((p) => p.key)) fireKey(+k); else toggleEngine(+k - 1); }   // 단축키를 안 정했으면 추진기 번호
   if (["arrowleft", "arrowright", "arrowup", "arrowdown"].includes(k)) e.preventDefault();
 });
 window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
