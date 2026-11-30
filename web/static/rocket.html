@@ -739,7 +739,42 @@ const PARTS = {
   t10: { name: "초장 연료통", cat: "연료통", w: 1, h: 6, m: 0.5, fuel: 4.8, price: 12000, desc: "1×6 아주아주 긴 연료통" },
   t11: { name: "거대 긴 연료통", cat: "연료통", w: 2, h: 8, m: 4.5, fuel: 60, price: 110000, desc: "2×8 길고 큰 연료통" },
   t12: { name: "괴물 연료통", cat: "연료통", w: 3, h: 10, m: 9.5, fuel: 130, price: 350000, desc: "3×10 초거대 연료통" },
-  e12: { name: "특이점 추진기", cat: "추진기", w: 1, h: 1, m: 0.4, thr: 450, ispV: 480, ispA: 430, price: 2000000, desc: "1칸짜리인데 거신 추진기 1/4 힘에 효율은 최고급 — 크기 대비 가장 좋은 엔진 (대기에서도 잘 나가요)" },
+  // ── 2026-11-30 추가 (특이점 추진기 e12 는 너무 세서 뺌 — REMOVED_PARTS 로 환불) ──
+  n10: { name: "4칸 노즈콘", cat: "노즈콘", w: 4, h: 1, m: 0.5, price: 12000, desc: "4칸 너비 납작한 노즈콘" },
+  n13: { name: "바늘 노즈콘", cat: "노즈콘", w: 1, h: 3, m: 0.1, sharp: 1.4, price: 8000, desc: "아주 뾰족한 1칸 노즈콘 — 공기저항이 아주 작아요" },
+  n14: { name: "대형 바늘 노즈콘", cat: "노즈콘", w: 2, h: 4, m: 0.45, sharp: 1.4, price: 25000, desc: "2칸 너비 바늘 노즈콘" },
+  n15: { name: "초대형 바늘 노즈콘", cat: "노즈콘", w: 3, h: 4, m: 0.9, sharp: 1.4, price: 50000, desc: "3칸 너비 바늘 노즈콘" },
+  n16: { name: "내열 대형 노즈콘", cat: "노즈콘", w: 2, h: 2, m: 0.5, sharp: 1.2, maxT: 3000, price: 30000, desc: "2칸 너비, 3,000 K까지 버티는 노즈콘" },
+  n17: { name: "내열 초대형 노즈콘", cat: "노즈콘", w: 3, h: 2, m: 0.9, sharp: 1.2, maxT: 3000, price: 60000, desc: "3칸 너비, 3,000 K까지 버티는 노즈콘" },
+  n11: { name: "5칸 노즈콘", cat: "노즈콘", w: 5, h: 2, m: 1.4, sharp: 1.2, price: 40000, desc: "5칸 너비 노즈콘" },
+  n12: { name: "5칸 긴 노즈콘", cat: "노즈콘", w: 5, h: 4, m: 1.8, sharp: 1.3, price: 80000, desc: "5칸 너비의 길고 뾰족한 노즈콘" },
+  n18: { name: "7칸 노즈콘", cat: "노즈콘", w: 7, h: 4, m: 3, sharp: 1.3, price: 150000, desc: "7칸 너비 초거대 노즈콘" },
+  n19: { name: "8칸 거대 노즈콘", cat: "노즈콘", w: 8, h: 5, m: 4, sharp: 1.35, price: 220000, desc: "8칸 너비 — 가장 큰 노즈콘" },
+  t21: { name: "경량 연료통", cat: "연료통", w: 1, h: 2, m: 0.08, fuel: 1.3, price: 9000, desc: "탄소섬유라 중형 연료통보다 가볍고 조금 더 들어가요" },
+  t20: { name: "가는 초장 연료통", cat: "연료통", w: 1, h: 8, m: 0.65, fuel: 6.6, price: 18000, desc: "1×8 가장 긴 1칸 연료통" },
+  t13: { name: "중형 긴 연료통", cat: "연료통", w: 2, h: 3, m: 1.5, fuel: 19, price: 30000, desc: "2×3 연료통" },
+  t14: { name: "2칸 초장 연료통", cat: "연료통", w: 2, h: 6, m: 3.4, fuel: 43, price: 80000, desc: "2×6 길쭉한 대형 연료통" },
+  t15: { name: "3칸 연료통", cat: "연료통", w: 3, h: 3, m: 2.9, fuel: 36, price: 90000, desc: "3×3 연료통" },
+  t22: { name: "경량 거대 연료통", cat: "연료통", w: 2, h: 4, m: 1.6, fuel: 30, price: 120000, desc: "거대 연료통보다 가볍고 조금 더 들어가요" },
+  t16: { name: "3칸 긴 연료통", cat: "연료통", w: 3, h: 6, m: 5.8, fuel: 75, price: 200000, desc: "3×6 대형 연료통" },
+  t17: { name: "4칸 연료통", cat: "연료통", w: 4, h: 4, m: 6, fuel: 80, price: 250000, desc: "4×4 넓은 연료통" },
+  t18: { name: "4칸 거대 연료통", cat: "연료통", w: 4, h: 8, m: 12, fuel: 170, price: 500000, desc: "4×8 거대 연료통" },
+  t23: { name: "탄소섬유 괴물 연료통", cat: "연료통", w: 3, h: 10, m: 6, fuel: 135, price: 900000, desc: "괴물 연료통보다 훨씬 가벼운 3×10 연료통" },
+  t19: { name: "5칸 괴물 연료통", cat: "연료통", w: 5, h: 10, m: 20, fuel: 300, price: 1000000, desc: "5×10 초거대 연료통" },
+  t24: { name: "6칸 초거대 연료통", cat: "연료통", w: 6, h: 12, m: 30, fuel: 450, price: 2000000, desc: "6×12 — 가장 큰 연료통" },
+  e25: { name: "소형 고체 부스터", cat: "추진기", w: 1, h: 2, m: 0.2, fuel: 0.7, thr: 80, ispV: 225, ispA: 205, price: 2000, desc: "연료가 든 값싼 작은 부스터" },
+  e13: { name: "화염폭풍 추진기", cat: "추진기", w: 1, h: 1, m: 0.7, thr: 160, ispV: 315, ispA: 280, price: 30000, desc: "횃불 추진기보다 힘도 효율도 좋은 1칸 엔진" },
+  e15: { name: "백조 진공 추진기", cat: "추진기", w: 1, h: 1, m: 0.35, thr: 90, ispV: 390, ispA: 120, price: 40000, desc: "1칸 진공 엔진 — 위 단에 좋아요. 대기에선 약해요" },
+  e24: { name: "대형 고체 부스터", cat: "추진기", w: 2, h: 5, m: 4, fuel: 18, thr: 1400, ispV: 250, ispA: 235, price: 40000, desc: "연료가 든 2×5 부스터 — 첫 단을 세게 밀어 줘요" },
+  e14: { name: "벼락 추진기", cat: "추진기", w: 1, h: 2, m: 1.2, thr: 300, ispV: 320, ispA: 290, price: 60000, desc: "1칸 너비인데 힘이 센 긴 엔진" },
+  e23: { name: "에어로스파이크 추진기", cat: "추진기", w: 2, h: 1, m: 1.4, thr: 350, ispV: 340, ispA: 330, price: 70000, desc: "땅에서나 우주에서나 효율이 거의 같은 엔진" },
+  e16: { name: "쌍성 추진기", cat: "추진기", w: 2, h: 2, m: 3.5, thr: 900, ispV: 320, ispA: 290, price: 90000, desc: "용광로 추진기보다 센 2×2 엔진" },
+  e17: { name: "화산 추진기", cat: "추진기", w: 2, h: 3, m: 6, thr: 1600, ispV: 315, ispA: 295, price: 180000, desc: "2칸 너비로 아주 센 엔진" },
+  e18: { name: "플라즈마 추진기", cat: "추진기", w: 1, h: 1, m: 0.3, thr: 20, ispV: 2000, ispA: 300, price: 250000, desc: "이온보다 힘이 세고 효율도 아주 좋은 진공 엔진" },
+  e19: { name: "고급 핵열 추진기", cat: "추진기", w: 2, h: 2, m: 6, thr: 250, ispV: 900, ispA: 300, price: 300000, desc: "핵열 추진기보다 힘이 4배, 효율도 더 좋아요" },
+  e20: { name: "타이탄 추진기", cat: "추진기", w: 4, h: 2, m: 11, thr: 3200, ispV: 325, ispA: 295, price: 350000, desc: "4칸 너비 초대형 엔진" },
+  e21: { name: "초거신 추진기", cat: "추진기", w: 5, h: 3, m: 20, thr: 6000, ispV: 330, ispA: 300, price: 800000, desc: "5칸 너비 — 가장 센 엔진" },
+  e22: { name: "핵융합 추진기", cat: "추진기", w: 3, h: 3, m: 25, thr: 1200, ispV: 1500, ispA: 600, price: 3000000, desc: "아주 무겁지만 힘과 효율을 다 가진 끝판 진공 엔진" },
   s3: { name: "항법 위성", cat: "탑재물", w: 2, h: 2, m: 2.0, price: 30000, consum: 1, sat: { life: 24 * 3600, rate: 160, val: 5 }, desc: "아주 크고 비싼 위성. 24시간 동안 크게 벌어요" },
 };
 // 견디는 온도 (K) — 넘으면 그 부품이 타서 떨어져 나간다
@@ -747,6 +782,7 @@ const MAXT = { "노즈콘": 2000, "연료통": 1300, "추진기": 1600, "구조"
   "낙하산": 1000, "연구": 1200, "사람": 2200, "날개": 1500, "바퀴": 1100 };
 for (const d of Object.values(PARTS)) d.maxT = d.maxT || MAXT[d.cat] || 1300;
 const STARTER = ["n1", "t1", "e1"];
+const REMOVED_PARTS = { e12: 2000000 };   // 없앤 부품 → 산 사람에게 돌려줄 SW (2026-11-30 특이점 추진기)
 const CREW_KG = 100;                 // 사람 한 명 (장비 포함)
 // 2026-11-30 가로도 넓힘 (예전 2→7칸)
 const AREA = [[2, 4], [3, 6], [4, 8], [5, 10], [6, 12], [8, 15], [10, 18], [12, 22], [14, 26], [16, 30]];
@@ -3647,6 +3683,10 @@ window.addEventListener("pagehide", () => { try { localStorage.setItem(SAVE_KEY,
 (async () => {
   sndButton();
   await loadSave();
+  let refund = 0;
+  for (const [k, v] of Object.entries(REMOVED_PARTS)) if ((S.owned || []).includes(k)) { refund += v; S.owned = S.owned.filter((q) => q !== k); }
+  for (const d of [S.design, ...Object.values(S.designs || {})]) if (d && d.parts) d.parts = d.parts.filter((p) => !REMOVED_PARTS[p.id]);
+  if (refund) { S.sw += refund; save(true); setTimeout(() => toast(`↩️ 없어진 부품(특이점 추진기) 값 ${sw(refund)}을 돌려받았어요`), 900); }
   S.owned = [...new Set([...STARTER, ...(S.owned || [])])].filter((k) => PARTS[k]);
   S.up = Object.assign({ area: 0, isp: 0, fuel: 0, thrust: 0, turn: 0 }, S.up);
   S.crafts = S.crafts || [];
