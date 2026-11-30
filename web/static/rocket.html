@@ -1590,6 +1590,10 @@ async function pushSave() {
       headers: { "Content-Type": "application/json", "X-Requested-With": "uri-web" }, body: JSON.stringify({ data: S }) });
     const j = await r.json().catch(() => null);
     ok = r.ok;
+    if (j && j.designsAdded && Object.keys(j.designsAdded).length) {   // 관리자가 넣어 준 설계
+      for (const [k, d] of Object.entries(j.designsAdded)) { if (!S.designs[k]) toast(`📐 설계 '${k}'를 받았어요 — 저장한 설계 목록에 있어요`); S.designs[k] = d; }
+      renderDesigns(); save();
+    }
     if (j && j.clamped) {                 // 서버가 비정상 증가를 깎음 → 그 값을 따른다
       S.sw = j.sw; refreshMoney();
       try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 막힘 */ }

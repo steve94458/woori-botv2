@@ -1373,6 +1373,8 @@ import TRPG  # noqa: E402
 
 with _db락:
     tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_saves (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated TEXT)")
+    # 관리자가 넣어 주는 설계 — 열린 창이 옛 저장으로 덮어도 저장 때마다 다시 끼워 넣고, 브라우저가 받아서 다시 보내면 지운다
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_gift_designs (user_id TEXT, name TEXT, data TEXT, PRIMARY KEY (user_id, name))")
     tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_wallet (user_id TEXT PRIMARY KEY, bucket REAL, bucket_t REAL, "
                          "ex_sum REAL DEFAULT 0, ex_t REAL DEFAULT 0, won_total INTEGER DEFAULT 0, sw_total REAL DEFAULT 0)")
     for 열 in ("buy_sum REAL DEFAULT 0", "buy_t REAL DEFAULT 0", "buy_won INTEGER DEFAULT 0", "buy_sw REAL DEFAULT 0"):
@@ -1896,6 +1898,15 @@ async def 로켓저장(request: Request):
         elif 늘음 > 0:
             통 -= 늘음
         data["sw"] = 새
+        받은설계 = {}
+        tools.cursor.execute("SELECT name, data FROM rocket_gift_designs WHERE user_id = ?", (uid,))
+        for 이름, 설계 in tools.cursor.fetchall():
+            if not isinstance(data.get("designs"), dict):
+                data["designs"] = {}
+            if 이름 in data["designs"]:              # 브라우저가 받아 갔음
+                tools.cursor.execute("DELETE FROM rocket_gift_designs WHERE user_id = ? AND name = ?", (uid, 이름))
+            else:
+                data["designs"][이름] = 받은설계[이름] = json.loads(설계)
         tools.cursor.execute("UPDATE rocket_wallet SET bucket = ?, bucket_t = ? WHERE user_id = ?", (통, time.time(), uid))
         tools.cursor.execute("INSERT INTO rocket_saves (user_id, data, updated) VALUES (?, ?, ?) "
                              "ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated",
@@ -1903,7 +1914,7 @@ async def 로켓저장(request: Request):
         tools.conn.commit()
     if 깎음:
         print(f"[{datetime.now()}] 로켓 SW 증가 깎음 {uid}: {옛:.0f} → 요청 {float(몸['data'].get('sw', 0)):.0f} → {새:.0f}")
-    return {"ok": True, "sw": 새, "clamped": 깎음}
+    return {"ok": True, "sw": 새, "clamped": 깎음, "designsAdded": 받은설계}
 
 
 @app.get("/api/rocket/exchange")
