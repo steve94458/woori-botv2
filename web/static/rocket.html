@@ -36,6 +36,13 @@ nav.menu a[aria-current="page"] { background: rgba(255,90,54,.14); color: var(--
 
 .wrap { max-width: 1280px; margin: 14px auto 40px; padding: 0 16px; }
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
+#tfBar { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 12px; }
+#tfBar[hidden] { display: none; }
+#tfBar button { all: unset; cursor: pointer; display: block; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 14px; }
+#tfBar button:hover { border-color: var(--ok); }
+#tfBar i { display: block; height: 5px; border-radius: 3px; margin-top: 5px; background: #263040; overflow: hidden; }
+#tfBar i b { display: block; height: 100%; background: var(--ok); }
+body.inflight #tfBar { display: none; }
 .tabs button { background: none; border: 0; padding: 8px 14px; border-radius: 9px; font-weight: 700; color: var(--muted); font-size: 14px; }
 .tabs button[aria-selected="true"] { background: var(--surface-2); color: var(--ink); }
 .panel { background: var(--surface); border-radius: 16px; padding: 16px 18px; border: 1px solid var(--line); }
@@ -306,6 +313,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
     <button role="tab" data-tab="record" aria-selected="false"><span>🏆</span> 기록</button>
     <button role="tab" data-tab="help" aria-selected="false"><span>❔</span> 도움말</button>
   </div>
+  <div id="tfBar" hidden></div>
 
   <!-- 조립 -->
   <section id="tab-build">
@@ -4970,6 +4978,25 @@ function baseAct(k) {
   } else if (k === "tf") { tfStart(b).then(() => { if (F && baseHere()) openBase(); }); return; }
   F._geo = null; save(); updateCtrl(); openBase();
 }
+/** 탭 아래 테라포밍 진행 막대 — 진행 중인 기지마다 %·남은 시간 (1초마다), 누르면 기록 탭의 기지 칸으로 */
+function renderTfBar() {
+  const bar = $("tfBar");
+  if (!bar) return;
+  const list = (S.bases || []).filter((b) => b.tf && BODIES[b.body]);
+  bar.hidden = !list.length;
+  if (!list.length) { if (bar.innerHTML) { bar.innerHTML = ""; bar.dataset.k = ""; } return; }
+  const key = list.map((b) => b.id).join(",");
+  if (bar.dataset.k !== key) {                                   // 기지 목록이 바뀔 때만 버튼을 새로 (매초 갈아 끼우면 누르기가 씹힘)
+    bar.dataset.k = key;
+    bar.innerHTML = list.map(() => `<button></button>`).join("");
+    bar.querySelectorAll("button").forEach((x) => x.onclick = () => { showTab("record"); setTimeout(() => $("bases") && $("bases").scrollIntoView({ behavior: "smooth", block: "center" }), 50); });
+  }
+  const btns = bar.querySelectorAll("button");
+  list.forEach((b, i) => {
+    const p = terraP(b.body), end = b.tf.start + b.tf.dur, left = (end - Date.now()) / 1000;
+    btns[i].innerHTML = `🌱 <b>${esc(BODIES[b.body].name)}</b> 테라포밍 ${(p * 100).toFixed(1)}% · ${left > 0 ? `<b>${dur(left)}</b> 남음 <span class="muted">(${new Date(end).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 끝)</span>` : "끝남 — 확인 중"}<i><b style="width:${(p * 100).toFixed(2)}%"></b></i>`;
+  });
+}
 function renderBases() {
   const box = $("bases");
   if (!box) return;
@@ -6168,6 +6195,7 @@ window.addEventListener("pagehide", () => { try { localStorage.setItem(SAVE_KEY,
   $("chReload").onclick = () => { sfx.click(); loadChallenge(); };
   showTab("build");
   setInterval(tickIncome, 15000);
+  renderTfBar(); setInterval(renderTfBar, 1000);
   const dq = new URLSearchParams(location.search).get("d");      // 공유 링크 ?d=코드
   if (dq) { history.replaceState(null, "", location.pathname); previewShared(dq); }
   requestAnimationFrame(loop);
