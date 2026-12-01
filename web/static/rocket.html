@@ -1371,7 +1371,15 @@ function fuelState(F) {
   return { G, gF, act: activeEngines(F.parts, G.topo, gF) };
 }
 function thrusting(F) { return F.ignited && F.throttle > 0 && fuelState(F).act.length > 0; }
+/** 회전 속도(rad/s) — 반작용 휠·캡슐(turnBase) 과, 추진기를 켜고 있으면 짐벌(노즐 꺾기)로 도는 것 중 큰 것.
+ *  짐벌 회전 = GIMBAL_TURN × 끝까지 켰을 때 짐벌 각가속도(F.gimA, spinStep 이 지난 걸음에 적음), 최대 GIMBAL_TURN_MAX.
+ *  추력을 조금만 켜도 같은 속도(게임용) — 휠 없는 수만 톤 로켓도 살짝 켜면 돈다 (2026-12-01) */
+const GIMBAL_TURN = 0.05, GIMBAL_TURN_MAX = 4 * Math.PI / 180;
 function turnRate(F) {
+  const b = turnBase(F);
+  return F.thrustNow > 0 && F.gimA > 0 ? Math.max(b, Math.min(GIMBAL_TURN_MAX, GIMBAL_TURN * F.gimA)) : b;
+}
+function turnBase(F) {
   const G = geo(F), m = flightMass(F) / 1000;
   return (0.12 + G.ctrl) * (thrusting(F) ? 1.5 : 1) * (1 + 0.2 * (F.up.turn || 0)) / Math.sqrt(1 + m / 6)
     + (G.fins + G.wingS * 0.2) * 1e-6 * (F.q || 0);
@@ -1442,19 +1450,20 @@ function massFrame(parts) {
 /** 지금 켜진 추진기(act)로 생기는 비대칭 각가속도·자세 제어 힘 → { distA, ctrlA, mf, tx(추력 가운데 x, 칸) } */
 function spinTorque(F, act, rho) {
   const mf = massFrame(F.parts);
-  let tq = 0, gim = 0, T0 = 0, Tx = 0;
+  let tq = 0, gim = 0, gim1 = 0, T0 = 0, Tx = 0;
   for (const e of act || []) {
     const d = PARTS[e.id], T = engineOut([e], rho / 1.225, F.throttle)[0];
     tq += T * (e.x + d.w / 2 - mf.cx) * CELL;                         // 오른쪽 추진기 → 기수가 왼쪽(반시계)으로
-    gim += T * GIMBAL * Math.max(0.5, Math.abs(e.y + d.h - mf.cy)) * CELL;
+    const lever = Math.max(0.5, Math.abs(e.y + d.h - mf.cy)) * CELL;
+    gim += T * GIMBAL * lever; gim1 += engineOut([e], rho / 1.225, 1)[0] * GIMBAL * lever;   // gim1: 끝까지 켰을 때 (짐벌 회전용)
     T0 += T; Tx += T * (e.x + d.w / 2);
   }
-  return { distA: tq / mf.I, ctrlA: turnRate(F) * 1.5 + gim / mf.I, mf, tx: T0 ? Tx / T0 : null };
+  return { distA: tq / mf.I, ctrlA: turnBase(F) * 1.5 + gim / mf.I, gimA: gim1 / mf.I, mf, tx: T0 ? Tx / T0 : null };
 }
 function spinStep(F, dt, rho) {
   if (F.landed) { F.w = 0; F.distA = 0; return; }
-  const { distA, ctrlA } = spinTorque(F, F.thrustNow > 0 && F.activeSet ? [...F.activeSet] : [], rho);
-  F.distA = distA; F.ctrlA = ctrlA;
+  const { distA, ctrlA, gimA } = spinTorque(F, F.thrustNow > 0 && F.activeSet ? [...F.activeSet] : [], rho);
+  F.distA = distA; F.ctrlA = ctrlA; F.gimA = gimA;
   const over = Math.max(0, Math.abs(distA) - ctrlA);
   const wT = Math.sign(distA) * Math.min(SPIN_MAX, SPIN_K * over);
   const w = (F.w || 0) + (wT - (F.w || 0)) * Math.min(1, dt / 0.8);
@@ -1667,6 +1676,15 @@ function apThrottle(F, P, aWant) {
   return thr;
 }
 /** 연료가 떨어졌으면 분리 (분리기 있으면) — 분리했으면 true */
+/** 방향이 lim(rad) 넘게 틀어졌으면 기다림(0) — 단, 엔진 끄면 거의 못 도는 기체(휠 약함)는 살짝(0.1 m/s²) 켜서 짐벌로 돈다 */
+const AP_SLOW_TURN = 0.01, AP_NUDGE = 0.1;
+function apAim(F, P, want, lim, thr) {
+  if (Math.abs(wrapPi(F.ang - want)) <= lim) return thr;
+  if (!(thr > 0) || !(P.T > 0) || turnBase(F) >= AP_SLOW_TURN) return 0;
+  return Math.min(thr, Math.max(1e-3, AP_NUDGE / P.aMax));
+}
+/** 엔진 끄고 기다리는 중에도 휠 약한 기체는 방향이 틀어져 있으면 살짝 켜서 미리 돈다 */
+function apNudge(F, P) { return apAim(F, P, F.apAng, 0.1, 0) || (Math.abs(wrapPi(F.ang - F.apAng)) > 0.1 && P.T > 0 && turnBase(F) < AP_SLOW_TURN ? Math.max(1e-3, AP_NUDGE / P.aMax) : 0); }
 function apStage(F) {
   if (!F.parts.some((q) => PARTS[q.id].sep)) return false;
   if (stageSeparate(F)) { apMsg(F, "ap", "stage"); return true; }
@@ -1698,8 +1716,7 @@ function apCirc(F, dt, P) {
   if (P.T <= 0 && !apStage(F)) { apFail(F, "연료가 떨어졌어요"); return false; }
   const vtT = Math.sqrt(B.GM / P.r);
   F.apAng = horiz - sgn * Math.max(-0.5, Math.min(0.5, -vr * 0.03));    // 떨어지는 중이면 조금 위로
-  const off = Math.abs(wrapPi(F.ang - F.apAng));
-  F.throttle = off > 0.2 ? 0 : apThrottle(F, P, Math.max(0.3, Math.min(AP_TWR * P.g, (vtT - vt) * 0.8)));
+  F.throttle = apAim(F, P, F.apAng, 0.2, apThrottle(F, P, Math.max(0.3, Math.min(AP_TWR * P.g, (vtT - vt) * 0.8))));
   if (vt >= vtT - 0.3 || (el.e < 0.004 && el.rp > B.R + (B.atm ? B.atm.top : 0))) { F.throttle = 0; return true; }
   return false;
 }
@@ -1750,7 +1767,7 @@ function apStep(F, dt) {
         if (el.rp <= goal || alt < top) { A.phase = "air"; F.throttle = 0; return; }
         if (P.T <= 0 && !apStage(F)) { apFail(F, "대기로 내려갈 연료가 없어요"); return; }
         F.apAng = retro;
-        F.throttle = Math.abs(wrapPi(F.ang - retro)) > 0.2 ? 0 : apThrottle(F, P, Math.min(AP_TWR * P.g, 3 + (el.rp - goal) / 2000));
+        F.throttle = apAim(F, P, retro, 0.2, apThrottle(F, P, Math.min(AP_TWR * P.g, 3 + (el.rp - goal) / 2000)));
         return;
       }
       const vh = Math.abs(F.x * F.vy - F.y * F.vx) / P.r;        // 수평 속도를 다 죽이고 수직으로 떨어진다
@@ -1758,11 +1775,11 @@ function apStep(F, dt) {
       if (P.T <= 0 && !apStage(F)) { apFail(F, "감속할 연료가 없어요"); return; }
       const hv = Math.atan2(F.vy - vr * F.y / P.r, F.vx - vr * F.x / P.r) + Math.PI;   // 수평 속도 반대쪽
       F.apAng = hv;
-      F.throttle = Math.abs(wrapPi(F.ang - hv)) > 0.2 ? 0 : apThrottle(F, P, Math.min(AP_TWR * P.g, vh * 0.5 + 1));
+      F.throttle = apAim(F, P, hv, 0.2, apThrottle(F, P, Math.min(AP_TWR * P.g, vh * 0.5 + 1)));
       return;
     }
     if (A.phase === "air") {                                    // 역방향(열 방패 앞) 유지, 안전하면 낙하산, 마지막은 엔진
-      F.apAng = sp > 3 ? retro : up; F.throttle = 0;
+      F.apAng = sp > 3 ? retro : up; F.throttle = apNudge(F, P);
       for (const q of chutes) if (!q.open && F.q > 0 && F.q < PARTS[q.id].tearQ * 0.8 && h < 12000 && sp < 400) { q.open = true; q.openT = 0; apMsg(F, "ap", "chute"); }
       if (P.T > 0) {                                             // 공기로 못 줄이는 무거운 기체도 엔진으로 멈출 수 있게 — 멈추는 거리 + 여유에서 분사
         const aN = P.aUse * 0.85 - P.g;
@@ -1771,7 +1788,7 @@ function apStep(F, dt) {
       if (A.phase === "air") { F.apWaitUntil = h > 20000 ? F.t + (h - 15000) / Math.max(20, -vr) * 0.5 : 0; return; }
     }
     if (A.phase === "fall") {
-      F.apAng = sp > 3 ? retro : up; F.throttle = 0;
+      F.apAng = sp > 3 ? retro : up; F.throttle = apNudge(F, P);
       const aNet = P.aUse * 0.85 - P.g;
       if (P.T <= 0 && !apStage(F)) { apFail(F, "착륙할 연료가 없어요"); return; }
       if (aNet <= 0.2) { apFail(F, `추력이 약해서 ${B.name}에 착륙할 수 없어요`); return; }
@@ -1788,7 +1805,7 @@ function apStep(F, dt) {
       const cosT = Math.max(0.2, Math.cos(wrapPi(F.ang - up)));
       const ff = vsT < -1.25 ? aNet * 0.55 : 0;                    // 목표 속도 곡선(√h)을 따라 줄어드는 만큼 미리 더 밂
       const aW = (P.g + ff + 2.5 * (vsT - vr)) / cosT;
-      F.throttle = (vr > vsT + 0.5 && vr > -1) || Math.abs(wrapPi(F.ang - F.apAng)) > 0.5 ? 0 : apThrottle(F, P, Math.max(0, aW));   // 많이 기운 채 밀면 옆으로 날아감
+      F.throttle = (vr > vsT + 0.5 && vr > -1) ? 0 : apAim(F, P, F.apAng, 0.5, apThrottle(F, P, Math.max(0, aW)));   // 많이 기운 채 밀면 옆으로 날아감
       return;
     }
     return;
@@ -1804,7 +1821,7 @@ function apStep(F, dt) {
     const ex = -dx / Math.max(1, d) * s - rvx, ey = -dy / Math.max(1, d) * s - rvy, err = Math.hypot(ex, ey);
     if (err < 0.15) { F.throttle = 0; return; }
     F.apAng = Math.atan2(ey, ex);
-    F.throttle = Math.abs(wrapPi(F.ang - F.apAng)) > 0.15 ? 0 : apThrottle(F, P, Math.min(aUse, err * 0.8));
+    F.throttle = apAim(F, P, F.apAng, 0.15, apThrottle(F, P, Math.min(aUse, err * 0.8)));
   }
 }
 /* ---------- 자동항법: 다른 천체로 이동 (2026-12-01) ----------
@@ -1913,7 +1930,7 @@ function apTravel(F, dt) {
     if (L < 0.1) { F.throttle = 0; return true; }
     if (needFuel()) return false;
     F.apAng = Math.atan2(A.dvLeft[1], A.dvLeft[0]);
-    const thr = Math.abs(wrapPi(F.ang - F.apAng)) > 0.12 ? 0 : apThrottle(F, P, Math.min(P.aUse, L * 1.5 + 0.05));
+    const thr = apAim(F, P, F.apAng, 0.12, apThrottle(F, P, Math.min(P.aUse, L * 1.5 + 0.05)));
     F.throttle = thr;
     const a = thr * P.aMax * dt;
     A.dvLeft[0] -= a * Math.cos(F.ang); A.dvLeft[1] -= a * Math.sin(F.ang);
@@ -2048,7 +2065,7 @@ function apTravel(F, dt) {
       const done = A.outward ? (el.e >= 1 || el.ra >= H.a) : el.rp <= H.a;
       if (done) { F.throttle = 0; A.xfer = H.id; A.phase = "corr"; A.corrN = 0; return; }
       const gap = A.outward ? Math.max(0, (H.a - el.ra) / H.a) : Math.max(0, (el.rp - H.a) / el.rp);
-      F.throttle = Math.abs(wrapPi(F.ang - want)) > 0.12 ? 0 : apThrottle(F, P, Math.min(AP_TWR * P.g + 1, P.aUse, 0.2 + gap * 400));
+      F.throttle = apAim(F, P, want, 0.12, apThrottle(F, P, Math.min(AP_TWR * P.g + 1, P.aUse, 0.2 + gap * 400)));
       return;
     }
     case "eject-burn": {
@@ -2056,7 +2073,7 @@ function apTravel(F, dt) {
       F.apAng = pro;
       const vInfNow = Math.sqrt(Math.max(0, Math.hypot(F.vx, F.vy) ** 2 - 2 * B.GM / P.r));
       if (el.e >= 1 && vInfNow >= A.vinf) { F.throttle = 0; A.phase = "escape"; return; }
-      F.throttle = Math.abs(wrapPi(F.ang - pro)) > 0.12 ? 0 : apThrottle(F, P, Math.min(P.aUse, AP_TWR * P.g + 1, 0.3 + (A.vinf - vInfNow) * 0.5 + (el.e < 1 ? 50 : 0)));
+      F.throttle = apAim(F, P, pro, 0.12, apThrottle(F, P, Math.min(P.aUse, AP_TWR * P.g + 1, 0.3 + (A.vinf - vInfNow) * 0.5 + (el.e < 1 ? 50 : 0))));
       return;
     }
     case "escape": {                                            // 중력권을 벗어날 때까지 (넘어가면 lastBody 가 바뀌어 plan)
@@ -2103,7 +2120,7 @@ function apTravel(F, dt) {
       const want = Math.atan2(F.y, F.x) + s * Math.PI / 2 * (err < 0 ? 1 : -1);
       F.apAng = want;
       const perpV = Math.abs(el.h) / P.r, need = Math.max(0.2, perpV * Math.min(1, Math.abs(err) / Math.max(P.r - B.R, 1)) * 0.5);
-      F.throttle = Math.abs(wrapPi(F.ang - want)) > 0.12 ? 0 : apThrottle(F, P, Math.min(P.aUse, AP_TWR * P.g + 1, need));
+      F.throttle = apAim(F, P, want, 0.12, apThrottle(F, P, Math.min(P.aUse, AP_TWR * P.g + 1, need)));
       return;
     }
     case "cap-wait": {
@@ -2125,7 +2142,7 @@ function apTravel(F, dt) {
       F.apAng = pro + Math.PI;
       if (F.body === A.dest && A.final === "orbit" && !B.solid && el.e < 0.9 && el.ra < B.soi * 0.25) { F.throttle = 0; A.phase = "plan"; return; }   // 목적지에 '궤도'만이면 붙잡히면 됨 (가스 행성 연료 아낌)
       if (v <= vc + 0.5 || (el.e < 0.02 && el.e >= 0)) { F.throttle = 0; A.phase = el.e < 0.06 ? "plan" : "circ"; return; }
-      F.throttle = Math.abs(wrapPi(F.ang - F.apAng)) > 0.12 ? 0 : apThrottle(F, P, Math.min(P.aUse, AP_TWR * P.g + 1, (v - vc) * 0.5 + 0.3));
+      F.throttle = apAim(F, P, F.apAng, 0.12, apThrottle(F, P, Math.min(P.aUse, AP_TWR * P.g + 1, (v - vc) * 0.5 + 0.3)));
       return;
     }
     case "circ": { apSub(F, A, { mode: "circ", phase: "circ" }); return; }
