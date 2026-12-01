@@ -2022,6 +2022,148 @@ async def 로켓구매(request: Request):
     return {"ok": True, "won": 값, "sw": d["sw"], "bought": 누적 + x, "price": 로켓_구매처음 * (1 + (누적 + x) / 로켓_구매K), "money": 돈}
 
 
+# ── 로켓 순위·설계 공유 (2026-12-01) ──
+#   순위는 저장 JSON 에서 뽑는다 (SW 처럼 클라이언트 계산이라 조작은 막지 못함 — 재미용). 이름은 users.name.
+#   공유 설계는 짧은 코드(6자)로 — 아무나(로그인 안 해도) 코드로 받아 볼 수 있고, 최근 공유 목록도 공개.
+로켓_순위캐시초 = 30
+로켓_공유최대 = 50                # 1인 공유 설계 수 (넘으면 오래된 것부터 지움)
+로켓_공유부품최대 = 800
+로켓_공유글자 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+_로켓순위 = {"t": 0, "rows": None}
+
+with _db락:
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_shared (code TEXT PRIMARY KEY, user_id TEXT, name TEXT, data TEXT, "
+                         "created TEXT, uses INTEGER DEFAULT 0)")
+    tools.conn.commit()
+
+
+def _로켓순위행들():
+    if _로켓순위["rows"] is not None and time.time() - _로켓순위["t"] < 로켓_순위캐시초:
+        return _로켓순위["rows"]
+    rows = []
+    for uid, 이름, 원 in _조회("SELECT r.user_id, COALESCE(u.name, '익명'), r.data FROM rocket_saves r "
+                              "LEFT JOIN users u ON u.user_id = r.user_id"):
+        try:
+            d = json.loads(원)
+            rec = d.get("rec") if isinstance(d.get("rec"), dict) else {}
+            miles = d.get("miles") if isinstance(d.get("miles"), dict) else {}
+            con = d.get("contracts") if isinstance(d.get("contracts"), dict) else {}
+            숫자 = lambda v: float(v) if isinstance(v, (int, float)) and math.isfinite(v) else 0.0
+            rows.append({"uid": uid, "name": 이름,
+                         "miles": len(miles), "land": sum(1 for k in miles if str(k).startswith("land_")),
+                         "v": 숫자(rec.get("v")), "ly": 숫자(rec.get("ly")), "alt": 숫자(d.get("best")),
+                         "earned": 숫자(rec.get("earned")), "inc": 숫자(rec.get("inc")),
+                         "flights": 숫자(d.get("flights")), "contracts": 숫자(con.get("done")),
+                         "stations": len(d.get("stations") or []) if isinstance(d.get("stations"), list) else 0})
+        except Exception:
+            continue
+    _로켓순위.update(t=time.time(), rows=rows)
+    return rows
+
+
+@app.get("/api/rocket/rank")
+def 로켓순위(request: Request):
+    내 = str((request.session.get("user") or {}).get("id", ""))
+    return {"ok": True, "rows": [{**{k: v for k, v in r.items() if k != "uid"}, "me": r["uid"] == 내} for r in _로켓순위행들()]}
+
+
+def _로켓설계정리(d):
+    """공유 설계 검사·정리 → {parts, crew?, keyMode?}. 이상하면 ValueError"""
+    if not isinstance(d, dict) or not isinstance(d.get("parts"), list) or not 1 <= len(d["parts"]) <= 로켓_공유부품최대:
+        raise ValueError
+    부품 = []
+    for p in d["parts"]:
+        if not isinstance(p, dict) or not re.fullmatch(r"[a-z0-9]{1,12}", str(p.get("id", ""))):
+            raise ValueError
+        x, y = float(p.get("x")), float(p.get("y"))
+        if not (math.isfinite(x) and math.isfinite(y) and -200 <= x <= 200 and -200 <= y <= 200):
+            raise ValueError
+        q = {"id": p["id"], "x": round(x, 3), "y": round(y, 3)}
+        if isinstance(p.get("key"), int) and 1 <= p["key"] <= 9:
+            q["key"] = p["key"]
+        부품.append(q)
+    r = {"parts": 부품}
+    if isinstance(d.get("crew"), int) and 0 <= d["crew"] <= 500:
+        r["crew"] = d["crew"]
+    if isinstance(d.get("keyMode"), dict):
+        r["keyMode"] = {k: "on" for k, v in d["keyMode"].items() if v == "on" and k in list("123456789")}
+    return r
+
+
+@app.post("/api/rocket/share")
+async def 로켓공유(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("rocket-share", uid), 3)
+    원 = (await request.body()).decode("utf-8", "replace")
+    if len(원) > 100_000:
+        raise HTTPException(status_code=413, detail="설계가 너무 커요.")
+    try:
+        b = json.loads(원)
+        설계 = _로켓설계정리(b.get("data"))
+    except Exception:
+        raise HTTPException(status_code=400, detail="잘못된 설계예요.")
+    이름 = re.sub(r"[\x00-\x1f]", "", str(b.get("name") or "이름 없는 로켓")).strip()[:30] or "이름 없는 로켓"
+    글 = json.dumps(설계, ensure_ascii=False, sort_keys=True)
+    with _db락:
+        tools.cursor.execute("SELECT code FROM rocket_shared WHERE user_id = ? AND data = ?", (uid, 글))
+        r = tools.cursor.fetchone()
+        if r:                                              # 같은 설계는 같은 코드 (이름만 새로)
+            tools.cursor.execute("UPDATE rocket_shared SET name = ? WHERE code = ?", (이름, r[0]))
+            tools.conn.commit()
+            return {"ok": True, "code": r[0]}
+        for _ in range(20):
+            코드 = "".join(secrets.choice(로켓_공유글자) for _ in range(6))
+            tools.cursor.execute("SELECT 1 FROM rocket_shared WHERE code = ?", (코드,))
+            if not tools.cursor.fetchone():
+                break
+        tools.cursor.execute("INSERT INTO rocket_shared (code, user_id, name, data, created, uses) VALUES (?, ?, ?, ?, ?, 0)",
+                             (코드, uid, 이름, 글, datetime.now().isoformat(timespec="seconds")))
+        tools.cursor.execute("DELETE FROM rocket_shared WHERE user_id = ? AND code NOT IN "
+                             "(SELECT code FROM rocket_shared WHERE user_id = ? ORDER BY created DESC LIMIT ?)", (uid, uid, 로켓_공유최대))
+        tools.conn.commit()
+    return {"ok": True, "code": 코드}
+
+
+@app.get("/api/rocket/share/{code}")
+def 로켓공유받기(code: str, request: Request):
+    code = code.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{6}", code):
+        raise HTTPException(status_code=400, detail="코드는 6자예요.")
+    행 = _조회("SELECT s.name, COALESCE(u.name, '익명'), s.data, s.created, s.uses, s.user_id FROM rocket_shared s "
+              "LEFT JOIN users u ON u.user_id = s.user_id WHERE s.code = ?", (code,))
+    if not 행:
+        raise HTTPException(status_code=404, detail="그런 코드의 설계가 없어요.")
+    이름, 작가, 글, 언제, 횟수, 주인 = 행[0]
+    내 = str((request.session.get("user") or {}).get("id", ""))
+    if 내 and 내 != 주인:
+        _실행("UPDATE rocket_shared SET uses = uses + 1 WHERE code = ?", (code,))
+    return {"ok": True, "code": code, "name": 이름, "author": 작가, "data": json.loads(글), "created": 언제, "uses": 횟수, "mine": 내 == 주인}
+
+
+@app.get("/api/rocket/shared")
+def 로켓공유목록(request: Request, sort: str = "new"):
+    내 = str((request.session.get("user") or {}).get("id", ""))
+    순서 = "s.uses DESC, s.created DESC" if sort == "popular" else "s.created DESC"
+    행 = _조회(f"SELECT s.code, s.name, COALESCE(u.name, '익명'), s.created, s.uses, s.user_id, s.data FROM rocket_shared s "
+              f"LEFT JOIN users u ON u.user_id = s.user_id ORDER BY {순서} LIMIT 60")
+    return {"ok": True, "items": [{"code": c, "name": n, "author": a, "created": t, "uses": k, "mine": o == 내,
+                                    "parts": len(json.loads(d).get("parts", []))} for c, n, a, t, k, o, d in 행]}
+
+
+@app.post("/api/rocket/share/{code}/delete")
+def 로켓공유지우기(code: str, request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    with _db락:
+        tools.cursor.execute("DELETE FROM rocket_shared WHERE code = ? AND user_id = ?", (code.strip().upper(), uid))
+        n = tools.cursor.rowcount
+        tools.conn.commit()
+    if not n:
+        raise HTTPException(status_code=404, detail="내가 공유한 설계가 아니에요.")
+    return {"ok": True}
+
+
 @app.get("/trpg")
 def TRPG화면():
     return FileResponse(os.path.join(STATIC_DIR, "trpg.html"), headers={"Cache-Control": "no-cache"})
