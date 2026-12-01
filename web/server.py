@@ -2186,19 +2186,56 @@ def 로켓공유지우기(code: str, request: Request):
 로켓_이용료배수 = 3                                           # 주인이 정할 수 있는 최대 = 기본 × 3
 
 
-def _로켓행성배율():
-    """rocket.html BODIES 에서 천체 id → F (이용료 상한 계산용, 한 곳에서만 관리)"""
+def _로켓천체표():
+    """rocket.html BODIES → {id: {F, solid, rho, T}} (이용료 상한·테라포밍 값 계산용 — 천체 값은 rocket.html 한 곳에서만 관리)"""
     표 = {}
     try:
         글 = open(os.path.join(STATIC_DIR, "rocket.html"), encoding="utf-8").read()
-        for m in re.finditer(r'^\s+([a-z0-9_]+):\s*\{ name: "[^"]*",[^\n]*?\bF: ([\d.]+)', 글, re.M):
-            표[m[1]] = float(m[2])
-    except OSError:
-        pass
+        칸 = 글.split("const BODIES = {", 1)[1].split("\n};", 1)[0]
+    except (OSError, IndexError):
+        return 표
+    지금, 모음 = None, {}
+    for 줄 in 칸.split("\n"):
+        m = re.match(r'\s+([a-z0-9_]+):\s*\{ name: "', 줄)
+        if m:
+            지금 = m[1]
+            모음[지금] = 줄
+        elif 지금 and not 줄.strip().startswith("//"):
+            모음[지금] += 줄
+    for id_, t in 모음.items():
+        f = re.search(r'\bF: ([\d.]+)', t)
+        a = re.search(r'atm: \{ rho: ([\d.e+-]+),.*?\bT: ([\d.]+)', t)
+        표[id_] = {"F": float(f[1]) if f else 0.0, "solid": "solid: true" in t,
+                   "rho": float(a[1]) if a else None, "T": float(a[2]) if a else None}
     return 표
 
 
-_로켓배율 = _로켓행성배율()
+_로켓천체 = _로켓천체표()
+_로켓배율 = {k: v["F"] for k, v in _로켓천체.items() if v["F"]}
+# 테라포밍 (rocket.html TF_* · habitOf · tfDiff · tfCost · tfDur 와 같게)
+로켓_테라T = (180, 400)
+로켓_테라밀도 = 0.01
+로켓_테라기본SW = 3_000_000
+로켓_테라기본초 = 3 * 3600
+로켓_테라온실최대 = 6                  # 온실 효과는 6개까지만 (저장 데이터는 클라이언트가 보내니)
+
+
+def _로켓테라막힘(body):
+    t = _로켓천체.get(body)
+    if body == "earth" or not t or not t["solid"]:
+        return "그 천체는 테라포밍할 수 없어요."
+    if t["rho"] is None:
+        return "대기가 없어요."
+    if not 로켓_테라T[0] <= t["T"] <= 로켓_테라T[1] or t["rho"] < 로켓_테라밀도:
+        return "생물이 살 수 없는 환경이에요."
+    return None
+
+
+def _로켓테라난이도(body):
+    t = _로켓천체[body]
+    tS = max(0.0, 1 - abs(t["T"] - 288) / 150)
+    pS = max(0.0, 1 - abs(math.log10(t["rho"] / 1.225)) / 2.5)
+    return 1 + (1 - tS * pS) * 4
 
 
 def _로켓요금상한(body, kind):
@@ -2207,7 +2244,48 @@ with _db락:
     tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_planets (body TEXT PRIMARY KEY, owner TEXT, since TEXT, "
                          "fee_land REAL, fee_sat REAL, fee_base REAL, earned REAL DEFAULT 0)")
     tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_credits (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, amount REAL, why TEXT, created TEXT)")
+    # 서버가 기록한 테라포밍 (시작 시각은 서버 시계) — 이게 끝나야 행성을 차지할 수 있다
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_tf (user_id TEXT, body TEXT, start REAL, dur REAL, cost REAL, PRIMARY KEY (user_id, body))")
     tools.conn.commit()
+
+
+@app.post("/api/rocket/terraform/start")
+async def 로켓테라포밍시작(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("rocket-tf", uid), 2)
+    b = await request.json()
+    body = str(b.get("body", ""))
+    막힘 = _로켓테라막힘(body)
+    if 막힘:
+        raise HTTPException(status_code=400, detail=막힘)
+    with _db락:
+        tools.cursor.execute("SELECT owner FROM rocket_planets WHERE body = ?", (body,))
+        if tools.cursor.fetchone():
+            raise HTTPException(status_code=400, detail="이미 주인이 있는 행성이에요.")
+        tools.cursor.execute("SELECT 1 FROM rocket_tf WHERE user_id = ? AND body = ?", (uid, body))
+        if tools.cursor.fetchone():
+            raise HTTPException(status_code=400, detail="이미 테라포밍 중이에요.")
+        d = _로켓저장SW(uid)
+        기지 = next((x for x in (d or {}).get("bases") or [] if isinstance(x, dict) and x.get("body") == body), None)
+        mods = (기지 or {}).get("mods") if isinstance((기지 or {}).get("mods"), dict) else {}
+        if not 기지 or not mods.get("tf") or int((기지 or {}).get("crew") or 0) < 2:
+            raise HTTPException(status_code=400, detail="그 천체 기지에 대기 생성기와 승무원 2명이 있어야 해요 (저장된 기록 기준).")
+        난이도 = _로켓테라난이도(body)
+        비용 = round(로켓_테라기본SW * 난이도 / 1000) * 1000
+        온실 = max(0, min(로켓_테라온실최대, int(mods.get("farm") or 0)))
+        걸림 = 로켓_테라기본초 * 난이도 / (1 + 0.5 * 온실)
+        있음 = float(d.get("sw", 0) or 0)
+        if 있음 < 비용:
+            raise HTTPException(status_code=400, detail=f"SW 가 모자라요 ({비용:,} SW 필요, 저장된 SW {int(있음):,}).")
+        d["sw"] = 있음 - 비용
+        지금 = time.time()
+        tools.cursor.execute("UPDATE rocket_saves SET data = ?, updated = ? WHERE user_id = ?",
+                             (json.dumps(d, ensure_ascii=False), datetime.now().isoformat(timespec="seconds"), uid))
+        tools.cursor.execute("INSERT INTO rocket_tf (user_id, body, start, dur, cost) VALUES (?, ?, ?, ?, ?)", (uid, body, 지금, 걸림, 비용))
+        tools.conn.commit()
+    print(f"[{datetime.now()}] 로켓 테라포밍 시작 {uid}: {body} {비용:,} SW {걸림 / 3600:.1f}시간")
+    return {"ok": True, "start": 지금 * 1000, "dur": 걸림 * 1000, "cost": 비용, "sw": d["sw"]}
 
 
 def _로켓요금(v, body=None, kind=None):
@@ -2241,24 +2319,27 @@ async def 로켓행성차지(request: Request):
         raise HTTPException(status_code=400, detail="그 천체는 가질 수 없어요.")
     fees = {k: min(_로켓요금상한(body, k) / 로켓_이용료배수, max(0, float(b.get("fees", {}).get(k, 0) or 0))) for k in ("land", "sat", "base")}
     with _db락:
-        d = _로켓저장SW(uid) or {}
-        끝 = False
-        if isinstance(d.get("terra"), dict) and d["terra"].get(body):
-            끝 = True
-        for 기지 in d.get("bases") or []:              # 저장에 끝난 테라포밍이 있어야 (시작 + 걸리는 시간 ≤ 지금)
-            if isinstance(기지, dict) and 기지.get("body") == body and isinstance(기지.get("tf"), dict):
-                try:
-                    if float(기지["tf"]["start"]) + float(기지["tf"]["dur"]) <= time.time() * 1000 + 60_000 and float(기지["tf"]["dur"]) >= 600_000:
-                        끝 = True
-                except (TypeError, ValueError, KeyError):
-                    pass
-        if not 끝:
-            raise HTTPException(status_code=400, detail="저장된 기록에 끝난 테라포밍이 없어요. 잠시 뒤 다시 해 주세요.")
+        tools.cursor.execute("SELECT start, dur FROM rocket_tf WHERE user_id = ? AND body = ?", (uid, body))
+        기록 = tools.cursor.fetchone()                 # 서버가 기록한 테라포밍만 (저장 데이터는 믿지 않음)
+        if not 기록:
+            tools.cursor.execute("SELECT owner FROM rocket_planets WHERE body = ?", (body,))
+            r = tools.cursor.fetchone()
+            if r:
+                return {"ok": True, "mine": r[0] == uid}
+            raise HTTPException(status_code=400, detail="서버에 기록된 테라포밍이 없어요.")
+        if 기록[0] + 기록[1] > time.time():
+            raise HTTPException(status_code=409, detail="아직 테라포밍 중이에요.")
         tools.cursor.execute("INSERT OR IGNORE INTO rocket_planets (body, owner, since, fee_land, fee_sat, fee_base, earned) VALUES (?, ?, ?, ?, ?, ?, 0)",
                              (body, uid, datetime.now().isoformat(timespec="seconds"), fees["land"], fees["sat"], fees["base"]))
-        tools.conn.commit()
         tools.cursor.execute("SELECT owner FROM rocket_planets WHERE body = ?", (body,))
         주인 = tools.cursor.fetchone()[0]
+        # 행성 주인이 정해지면 같은 행성 테라포밍 기록은 끝 — 진 사람들은 비용 절반을 rocket_credits 로 (다음 저장 때 SW 에 들어감)
+        tools.cursor.execute("SELECT user_id, cost FROM rocket_tf WHERE body = ? AND user_id != ?", (body, 주인))
+        for 남, 비용 in tools.cursor.fetchall():
+            tools.cursor.execute("INSERT INTO rocket_credits (user_id, amount, why, created) VALUES (?, ?, ?, ?)",
+                                 (남, round(비용 / 2), f"남이 먼저 끝낸 {body} 테라포밍 비용 절반 환불", datetime.now().isoformat(timespec="seconds")))
+        tools.cursor.execute("DELETE FROM rocket_tf WHERE body = ?", (body,))
+        tools.conn.commit()
     if 주인 == uid:
         print(f"[{datetime.now()}] 로켓 행성 소유 {uid}: {body}")
     return {"ok": True, "mine": 주인 == uid}

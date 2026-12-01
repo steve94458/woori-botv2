@@ -1978,7 +1978,7 @@ function defaultSave() {
     v: 1, sw: 500, owned: [...STARTER], up: { area: 0, isp: 0, fuel: 0, thrust: 0, turn: 0 },
     miles: {}, sats: [], rovers: [], crafts: [], science: {}, stock: {}, time: 0, lastIncome: Date.now(),
     design: { parts: [{ id: "n1", x: 0, y: 0 }, { id: "t1", x: 0, y: 1 }, { id: "t1", x: 0, y: 2 }, { id: "e1", x: 0, y: 3 }] },
-    designs: {}, flights: 0, best: 0, rec: {}, contracts: null, stations: [], bases: [], terra: {},
+    designs: {}, flights: 0, best: 0, rec: {}, contracts: null, stations: [], bases: [], terra: {}, tfSrv: {},
   };
 }
 let S = defaultSave();
@@ -3038,7 +3038,7 @@ async function apiJSON(url, body) {
   const r = await fetch(url, body === undefined ? { credentials: "same-origin" } : { method: "POST", credentials: "same-origin",
     headers: { "Content-Type": "application/json", "X-Requested-With": "uri-web" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.detail || `오류 ${r.status}`);
+  if (!r.ok) { const e = new Error(j.detail || `오류 ${r.status}`); e.status = r.status; throw e; }
   return j;
 }
 async function openShare() {
@@ -3854,30 +3854,44 @@ function tfHint(b, env) {
   if (b.crew < TF_CREW) need.push(`승무원 ${TF_CREW}명 (지금 ${b.crew})`);
   return need.length ? `🌱 테라포밍하려면 기지에 ${need.join(", ")}이(가) 있어야 해요.` : `🌱 테라포밍할 수 있어요 — 걸리는 시간 ${dur(tfDur(b) / 1000)} (온실 하나마다 50% 빨라짐, 실제 시간이라 꺼 둬도 진행돼요).`;
 }
-function tfStart(b) {
+async function tfStart(b) {
   const cost = tfCost(b.body);
   if (tfEnvBlock(b.body) || b.tf || terraDone(b.body) || !b.mods.tf || b.crew < TF_CREW) return;
   if (S.sw < cost) { toast(`SW가 모자라요 (${sw(cost)} 필요)`); return; }
-  if (!confirm(`${BODIES[b.body].name} 테라포밍을 시작할까요? ${sw(cost)}이 들고 ${dur(tfDur(b) / 1000)} 걸려요.`)) return;
-  S.sw -= cost; refreshMoney();
-  b.tf = { start: Date.now(), dur: tfDur(b), cost };
-  toast(`🌱 ${BODIES[b.body].name} 테라포밍 시작! −${sw(cost)}`); sfx.zone();
-  save();
+  if (!confirm(`${BODIES[b.body].name} 테라포밍을 시작할까요? ${sw(cost)}이 들고 ${dur(tfDur(b) / 1000)} 걸려요.${loggedIn ? " 가장 먼저 끝내면 이 행성의 주인이 돼요." : " (로그인 안 하면 행성 주인은 못 돼요)"}`)) return;
+  if (loggedIn) {                                             // 서버가 돈을 받고 시작 시각을 기록 — 이게 끝나야 행성을 차지할 수 있음
+    let ok = false;                                            // 서버가 저장된 기지(대기 생성기·승무원)를 보므로 먼저 저장
+    for (let i = 0; i < 4 && !ok; i++) { ok = await pushSave(); if (!ok) await new Promise((r) => setTimeout(r, 1600)); }
+    if (!ok) { toast("저장이 안 돼서 시작 못 했어요 — 잠시 뒤 다시 해 주세요"); return; }
+    swBusy = true;
+    try {
+      const j = await apiJSON("api/rocket/terraform/start", { body: b.body });
+      S.sw -= j.cost;
+      b.tf = { start: j.start, dur: j.dur, cost: j.cost, srv: 1 };
+      S.tfSrv = S.tfSrv || {}; S.tfSrv[b.body] = j.start + j.dur;
+    } catch (e) { toast(e.message); swBusy = false; return; }
+    swBusy = false;
+  } else {
+    S.sw -= cost;
+    b.tf = { start: Date.now(), dur: tfDur(b), cost };
+  }
+  refreshMoney();
+  toast(`🌱 ${BODIES[b.body].name} 테라포밍 시작! −${sw(b.tf.cost)} (${dur(b.tf.dur / 1000)})`); sfx.zone();
+  save(); if (!$("tab-record").hidden) renderBases();
 }
 /** 테라포밍 끝났나 (tickIncome 에서) */
 function tfCheck() {
   let changed = false;
   for (const b of S.bases || []) if (b.tf && Date.now() >= b.tf.start + b.tf.dur) {
-    const cost = b.tf.cost || 0;
     S.terra[b.body] = Date.now(); b.tf = null; changed = true;
     toast(`🌍 ${BODIES[b.body].name} 테라포밍 완료! 생물이 살 수 있는 세상이 됐어요`); sfx.reward();
-    claimPlanet(b.body, cost);
   }
   const n = Object.keys(S.terra || {}).length;
   if (n >= 1) achieve("terra_1");
   if (n >= 3) achieve("terra_3");
   applyTerra();
   if (changed) save();
+  claimPending();
 }
 /* ---------- 행성 소유 (2026-12-01) — 서버 rocket_planets. 먼저 테라포밍을 끝낸 사람이 주인, 남은 착륙·위성·기지에 이용료 ---------- */
 let PLANETS = {};
@@ -3889,23 +3903,33 @@ async function loadPlanets() {
   try { const j = await apiJSON("api/rocket/planets"); PLANETS = j.planets || {}; } catch (e) { return; }
   for (const id of Object.keys(PLANETS)) if (!BODIES[id]) delete PLANETS[id];
   for (const b of S.bases || []) if (b.tf && PLANETS[b.body] && !PLANETS[b.body].mine) {   // 남이 먼저 끝냄 → 멈추고 절반 환불
-    const back = Math.round((b.tf.cost || 0) / 2);
-    b.tf = null; S.sw += back; refreshMoney(); save();
-    toast(`😢 ${PLANETS[b.body].owner}님이 ${BODIES[b.body].name} 테라포밍을 먼저 끝내 행성을 가졌어요 — 내 테라포밍은 멈추고 절반(${sw(back)})을 돌려받았어요`);
+    const back = Math.round((b.tf.cost || 0) / 2), srv = b.tf.srv;
+    b.tf = null; if (S.tfSrv) delete S.tfSrv[b.body];
+    if (!srv) { S.sw += back; refreshMoney(); }               // 서버 기록이 있던 건 서버가 돌려줌 (다음 저장 때 들어옴)
+    save();
+    toast(`😢 ${PLANETS[b.body].owner}님이 ${BODIES[b.body].name} 테라포밍을 먼저 끝내 행성을 가졌어요 — 내 테라포밍은 멈추고 절반(${sw(back)})을 돌려받아요`);
   }
-  if (loggedIn) for (const id of Object.keys(S.terra || {})) if (!PLANETS[id] && BODIES[id] && !tfEnvBlock(id) && Date.now() - (claimTried[id] || 0) > 60000) claimPlanet(id, 0, true);
+  claimPending();
   applyTerra();
   if (!$("tab-record").hidden) renderPlanets();
 }
-async function claimPlanet(id, cost, quiet) {
+/** 서버에 기록된 테라포밍 중 끝난 것 → 행성 차지 (실패하면 1분 뒤 다시) */
+function claimPending() {
+  if (!loggedIn || !S.tfSrv) return;
+  for (const [id, end] of Object.entries(S.tfSrv)) if (Date.now() >= end && Date.now() - (claimTried[id] || 0) > 60000) claimPlanet(id);
+}
+async function claimPlanet(id) {
   if (!loggedIn) return;
   claimTried[id] = Date.now();
-  await pushSave();                                           // 서버가 저장된 기록으로 확인
   try {
     const j = await apiJSON("api/rocket/planet/claim", { body: id, fees: feeDefault(id) });
-    if (j.mine) { if (!quiet) toast(`👑 ${BODIES[id].name}은(는) 이제 내 행성! 남이 착륙·위성·기지를 하면 이용료를 받아요`); sfx.reward(); }
-    else if (cost) { const back = Math.round(cost / 2); S.sw += back; refreshMoney(); save(); toast(`😢 ${BODIES[id].name}은(는) 이미 다른 사람 행성이라 절반(${sw(back)})을 돌려받았어요`); }
-  } catch (e) { /* 다음에 불러올 때 다시 */ }
+    delete S.tfSrv[id]; save();
+    if (j.mine) { toast(`👑 ${BODIES[id].name}은(는) 이제 내 행성! 남이 착륙·위성·기지를 하면 이용료를 받아요`); sfx.reward(); }
+    else toast(`😢 ${BODIES[id].name}은(는) 이미 다른 사람 행성이에요 — 테라포밍 비용 절반은 다음 저장 때 돌려받아요`);
+  } catch (e) {
+    if (e.status === 400) { delete S.tfSrv[id]; save(); }     // 서버 기록 없음 → 그만 (409 아직·네트워크 오류는 1분 뒤 다시)
+    return;
+  }
   loadPlanets();
 }
 /** 내가 낼 이용료 (남의 행성일 때만) */
@@ -3995,7 +4019,7 @@ function baseAct(k) {
     F.based = b.name;
     closeModal(); save(); endFlight();
     return;
-  } else if (k === "tf") { tfStart(b); }
+  } else if (k === "tf") { tfStart(b).then(() => { if (F && baseHere()) openBase(); }); return; }
   F._geo = null; save(); updateCtrl(); openBase();
 }
 function renderBases() {
