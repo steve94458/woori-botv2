@@ -403,6 +403,8 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         <button class="btn cyan" id="dockBtn" hidden>🔗 정거장</button>
         <button class="btn cyan" id="baseBtn" hidden>🏠 기지</button>
         <button class="btn danger" id="cannonBtn" hidden>🛰️💥 캐논 배치</button>
+        <button class="btn danger" id="strikeBtn" hidden>🎯 캐논 요격</button>
+        <button class="btn cyan" id="cargoBtn" hidden>📦 광석</button>
         <button class="btn" id="engBtn" hidden>⚙️ 추진기</button>
         <button class="btn" id="chuteBtn" hidden>🪂 낙하산</button>
         <button class="btn cyan" id="satBtn" hidden>🛰️ 위성 배치</button>
@@ -424,7 +426,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <div class="shop" id="upgrades"></div>
     </div>
     <div class="panel" style="margin-bottom:12px">
-      <h2>🛰️ 위성 모듈</h2>
+      <h2>🛰️ 소모품 (위성 모듈 · 캐논 방어막)</h2>
       <p class="muted" style="margin-top:-4px">한 번 쓰면 없어져요 — 위성을 배치할 때마다 새로 사야 해요. 로켓에 실으면 발사 때 쓰이고, 배치 안 하고 지구에 무사히 내려오면 돌려받아요. 배치한 위성은 수명 동안 분당 수익을 내고 사라져요.</p>
       <div class="shop" id="consums"></div>
     </div>
@@ -438,6 +440,14 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
 
   <!-- 기록 -->
   <section id="tab-record" hidden>
+    <div class="panel" style="margin-bottom:12px">
+      <h2 style="display:flex;align-items:center;gap:8px">🏁 주간 챌린지 <button class="btn small" id="chReload" style="margin-left:auto">새로고침</button></h2>
+      <div id="challenge"></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px">
+      <h2>🌠 우주 사건</h2>
+      <div id="events"></div>
+    </div>
     <div class="panel" style="margin-bottom:12px">
       <h2>📜 계약 임무</h2>
       <div id="contracts"></div>
@@ -540,6 +550,19 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <p>상점 '탑재물'의 <b>오비탈 캐논</b>을 싣고 행성·위성의 안정된 궤도에서 <b>🛰️💥 캐논 배치</b>를 누르면 설치비 250만 SW를 내고 띄워요(로그인 필요, 1인 3개, 천체마다 1개). 허락하지 않은 사람의 비행체가 그 천체 중력권에 들어오면 <b>모두 격추</b>해요(레이저 → 폭발, 승무원도 잃음).
         <b>지구</b>에 띄운 캐논은 다른 사람이 로켓을 발사할 때 <b>20% 확률</b>로 격추해요. 대신 살아남은 로켓이 우주(70 km)에 닿으면 <b>10% 확률로 캐논과 부딪혀</b> 우주선도 캐논도 폭발해요(캐논은 사라짐). 이 두 확률은 서버가 굴려요.
         허락할 사람은 🏆 기록 '🛰️💥 오비탈 캐논'의 <b>허락 목록</b>에서 골라요(나는 늘 안전). 지도에서 캐논이 있는 천체엔 🛰️💥⚠️가 붙고, 예상 궤도가 그 중력권에 들어가면 빨간 경고가 나와요. 격추하거나 캐논이 부서지면 주인에게 알림이 가요.</p>
+      <h2>🛡️ 캐논 대응</h2>
+      <p>상점 '캐논 방어' 칸 부품으로 남의 오비탈 캐논을 버텨요. <b>캐논 방어막</b>(소모품, 15만)은 레이저를 한 번 막고 부서져요(여러 개면 그만큼). <b>스텔스 코팅</b>(40%)·<b>고급 스텔스 장치</b>(70%)는 캐논을 만날 때마다(중력권에 들어갈 때·지구 발사 때) 그 확률로 들키지 않아요 — 가장 좋은 것 하나만 쳐요.
+        <b>요격 미사일</b>을 싣고 캐논이 있는 천체 중력권(또는 그 천체를 도는 위성이 있는 행성의 중력권)에 오면 <b>🎯 캐논 요격</b>이 나와요. 한 발에 발사비 50만 SW(서버가 받음), <b>50% 확률로 캐논을 부숴요</b> — 주인은 설치비 250만을 잃고 알림을 받아요. 캐논이 있는 위성을 노린다면 그 행성 중력권에서 미리 쏘고 들어가세요.</p>
+      <h2>📦 광석·화물</h2>
+      <p>기지에 <b>채굴기</b>(기지 칸)를 붙이면 시간당 1 t씩 광석을 캐요(채굴기마다 20 t까지). 그 천체에 <b>화물칸</b>을 단 로켓으로 내려 🏠 기지 → <b>📦 광석 싣기</b> — 광석은 무거워서 로켓이 그만큼 무거워져요.
+        <b>지구에 착륙하면 자동으로 제값에 팔려요</b>(t당 1,500 × 천체 배율^1.2 — 달 약 4천, 화성 약 1만3천, 프록시마 b 약 16만). 정거장에 도킹해서 팔면 70%. 계약에 '광석을 지구로 가져오기'도 나와요.</p>
+      <h2>🌠 우주 사건</h2>
+      <p>모두에게 같은 시각·같은 곳에서 일어나요(🏆 기록 '🌠 우주 사건'에서 미리 봐요). <b>☀️ 태양 플레어</b> — 4시간마다 50% 확률로 15~45분, 그동안 태양계의 위성·정거장·궤도 우주선 수익이 멈추고 태양계 우주(대기 밖)에선 자동항법이 끊겨요.
+        <b>🪨 우주 쓰레기</b> — 날마다 천체마다(지구 60%, 나머지 30%) 낮은 궤도에 쓰레기 띠가 생겨요. 지도에 갈색 점선 띠로 보이고, 그 고도에 머물면 평균 5분(게임 시간)에 한 번 부품이 부서져요. 자동항법 궤도 진입은 띠를 피해 더 높이 올라가요.
+        <b>🔧 엔진 고장</b> — 추진기를 오래 태우면 가끔(평균 3시간 연소에 한 번) 하나가 멈춰요. 승무원이 있으면 30초 만에 고치고, 무인이면 그 비행 내내 고장이에요.</p>
+      <h2>🏁 주간 챌린지</h2>
+      <p>매주 월요일(한국 시각) 새 과제 하나 — 모두 같은 조건으로 겨뤄요(로그인 필요). 🏆 기록 맨 위에서 과제·조건·순위를 봐요. 조건(부품 수·설계 값·승무원)에 맞는 로켓으로 발사하면 저절로 도전하고, 목표를 이루면 기록이 올라가요. 점수는 과제마다 설계 값·쓴 연료·걸린 시간(낮을수록) 또는 최고 고도·최고 속도(높을수록).
+        기지·정거장에서 연료를 받으면 그 비행은 빠져요. 그 주 처음 성공하면 보상, 순위는 보여 주기만 해요. 설계 값은 서버가 다시 세지만 나머지 점수는 브라우저 계산이에요.</p>
       <h2>🤖 자동항법</h2>
       <p>비행 화면의 <b>🤖 자동항법</b>으로 컴퓨터에게 조종을 맡겨요. <b>켤 때마다 SW를 내요</b>(값 × 지금 천체 배율, 끄거나 실패해도 안 돌려줘요).
         <b>🚀 궤도 진입</b>(2,000) — 땅에서 중력 선회로 올라가 대기 위 원 궤도까지, 연료 다 쓴 단은 알아서 분리. <b>⭕ 원 궤도</b>(1,000) — 다음 최고점에서 궤도를 동그랗게.
@@ -844,6 +867,16 @@ const PARTS = {
   hb5: { name: "연료 정제소", cat: "기지", w: 2, h: 2, m: 5, base: "fuel", price: 400000, desc: "기지에서 땅을 캐 연료를 만들어요 (시간당 2 t, 50 t까지 쌓임) — 내려온 로켓이 채워 가요" },
   // cannon: 오비탈 캐논 — 안정 궤도에서 배치(설치비는 서버가 받음). 허용 안 된 사람의 비행체가 그 중력권에 오면 격추, 지구는 발사 때 20%
   oc1: { name: "오비탈 캐논", cat: "탑재물", w: 2, h: 2, m: 8, cannon: 1, price: 500000, desc: "행성·위성 궤도에 띄우면(설치비 250만 SW) 허락 안 한 사람의 비행체가 그 중력권에 들어올 때 모두 격추해요. 지구 캐논은 발사하는 로켓을 20% 확률로 격추하지만, 살아남은 우주선과 10% 확률로 부딪혀 폭발해요 (1인 3개, 천체마다 1개)" },
+  // 캐논 대응 (2026-12-01): shield 방어막(소모품, 한 발 막고 사라짐) · stealth 스텔스(만날 때마다 이 확률로 캐논이 못 봄, 가장 큰 것만) · missile 요격 미사일(쏠 때마다 서버가 50만 SW, 50% 로 캐논 파괴)
+  df1: { name: "캐논 방어막", cat: "방어", w: 1, h: 1, m: 0.4, consum: 1, shield: 1, price: 150000, desc: "오비탈 캐논 레이저를 한 번 막고 부서져요. 한 번 쓰면 없어지는 소모품 — 여러 개 실으면 그만큼 막아요" },
+  df2: { name: "스텔스 코팅", cat: "방어", w: 1, h: 1, m: 0.2, stealth: 0.4, price: 1500000, desc: "캐논을 만날 때마다 40% 확률로 들키지 않아요 (지구 발사 격추도). 여러 개 달아도 가장 좋은 것 하나만 쳐요" },
+  df3: { name: "고급 스텔스 장치", cat: "방어", w: 2, h: 1, m: 0.8, stealth: 0.7, price: 6000000, desc: "캐논을 만날 때마다 70% 확률로 들키지 않아요" },
+  df4: { name: "요격 미사일", cat: "방어", w: 1, h: 2, m: 1.5, missile: 1, price: 300000, desc: "그 천체(또는 그 천체를 도는 위성)의 남의 캐논을 노려 쏴요 — 쏠 때마다 발사비 50만 SW, 50% 확률로 캐논을 부숴요. 한 번 쏘면 그 비행에선 없어져요" },
+  // ore: 화물칸 — 기지 채굴기가 캔 광석을 실어 지구(제값)나 정거장(70%)에 팔아요
+  hb6: { name: "채굴기", cat: "기지", w: 2, h: 2, m: 5, base: "mine", price: 500000, desc: "기지에서 광석을 캐요 (시간당 1 t, 20 t까지 쌓임). 화물칸에 실어 지구에 내리면 팔려요 — 먼 천체 광석일수록 비싸요" },
+  cg1: { name: "소형 화물칸", cat: "기지", w: 1, h: 1, m: 0.2, cargo: 2000, price: 20000, desc: "광석 2 t를 실어요" },
+  cg2: { name: "화물칸", cat: "기지", w: 2, h: 2, m: 0.8, cargo: 12000, price: 120000, desc: "광석 12 t를 실어요" },
+  cg3: { name: "대형 화물칸", cat: "기지", w: 3, h: 3, m: 2.5, cargo: 40000, price: 450000, desc: "광석 40 t를 실어요" },
   // dock: 도킹 포트 — 궤도에 남기면 정거장이 되고, 정거장 가까이(DOCK_R)에서 느리면 붙을 수 있음
   dk1: { name: "도킹 포트", cat: "구조", w: 1, h: 1, m: 0.1, dock: 1, price: 15000, desc: "이걸 단 채 궤도에서 비행을 끝내면 우주 정거장이 돼요. 정거장 가까이 느리게 다가가면 도킹 — 연료·승무원을 주고받아요" },
   n7: { name: "초대형 긴 노즈콘", cat: "노즈콘", w: 3, h: 2, m: 0.5, sharp: 1.25, price: 20000, desc: "3칸 너비의 뾰족한 노즈콘" },
@@ -1068,7 +1101,7 @@ function aeroShape(parts) {
     Afront: Math.PI / 4 * fTop * CELL * CELL, Aback: Math.PI / 4 * fBot * CELL * CELL,
     Aside: bb.L * CELL * Math.sqrt(Math.max(fTop, fBot)) * CELL * 0.8 };
 }
-function partMass(p) { return PARTS[p.id].m * 1000 + (p.fuel || 0) + (p.abl || 0) + (p.crew || 0) * CREW_KG; }
+function partMass(p) { return PARTS[p.id].m * 1000 + (p.fuel || 0) + (p.abl || 0) + (p.crew || 0) * CREW_KG + (p.ore || 0); }
 function rocketMass(parts) { return parts.reduce((a, p) => a + partMass(p), 0); }
 function groupFuel(parts, topo) {
   const g = topo.groups.map(() => 0);
@@ -1076,7 +1109,7 @@ function groupFuel(parts, topo) {
   return g;
 }
 function activeEngines(parts, topo, gFuel) {
-  return parts.filter((p) => p.thr && !p.off && !topo.blocked.has(p) && gFuel[topo.gOf.get(p)] > 1e-6);
+  return parts.filter((p) => p.thr && !p.off && !p.broken && !topo.blocked.has(p) && gFuel[topo.gOf.get(p)] > 1e-6);
 }
 function drainGroup(parts, topo, g, use, total) {
   if (total <= 0) return;
@@ -2008,7 +2041,7 @@ async function loadSave() {
   if (local) S = Object.assign(defaultSave(), local);
 }
 function save(now) {
-  try { S.rec = S.rec || {}; S.rec.inc = Math.round(incomeRate()); } catch (e) { /* 처음 불러오기 전 */ }
+  try { S.rec = S.rec || {}; S.rec.inc = Math.round(incomeRate({ raw: true })); } catch (e) { /* 처음 불러오기 전 */ }
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 저장소 막힘 */ }
   if (!loggedIn) return;
   clearTimeout(saveTimer);
@@ -2251,6 +2284,7 @@ const CON_KINDS = {
   rover: { icon: "🚙", base: 7000, title: (b) => `${b}에 로버 배치하기`, ok: (B) => B.solid && B.id !== "earth" },
   sci:   { icon: "🔬", base: 3000, title: (b) => `${b}에서 연구하기` },
   dock:  { icon: "🔗", base: 6000, title: (b) => `${b} 궤도의 정거장에 도킹하기`, ok: (B) => (S.stations || []).some((x) => x.body === B.id) },
+  cargo: { icon: "📦", base: 8000, title: (b) => `${b} 광석 1 t 이상 지구로 가져오기`, ok: (B) => !!(baseOn(B.id) && baseOn(B.id).mods.mine) },
 };
 function conDay() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
 function conRng(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
@@ -2367,24 +2401,31 @@ function earningSats(t) {
   return out;
 }
 function roverValue(b) { return 8000 * BODIES[b].F * PAY_FIRST; }
-function incomeRate() {
+/** 분당 수익 — o.noSats 위성 빼고, o.noSun 태양계 궤도 것(위성·우주선·정거장) 빼고 (기본: 지금 태양 플레어면 뺌) */
+function incomeRate(o = {}) {
   let r = 0;
-  const cnt = {};
+  const cnt = {}, noSun = o.noSun ?? (!o.raw && !!flareNow());
+  const orb = (b) => !(noSun && inSunSys(b));
   const add = (k, max, v) => { cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] <= max) r += v; };
-  for (const s of earningSats(Date.now())) r += satRate(s);
+  if (!o.noSats) for (const s of earningSats(Date.now())) if (orb(s.body)) r += satRate(s);
   for (const s of S.rovers) add("r" + s.body, ROVER_MAX, 10 * PAY_INCOME * BODIES[s.body].F);
-  for (const s of S.crafts || []) add("c" + s.body, CRAFT_MAX, 1 * PAY_INCOME * BODIES[s.body].F);
-  for (const st of S.stations || []) if (BODIES[st.body]) r += stIncome(st);
+  for (const s of S.crafts || []) if (orb(s.body)) add("c" + s.body, CRAFT_MAX, 1 * PAY_INCOME * BODIES[s.body].F);
+  for (const st of S.stations || []) if (BODIES[st.body] && orb(st.body)) r += stIncome(st);
   for (const b of S.bases || []) if (BODIES[b.body]) r += baseIncome(b);
   return r;
 }
 function tickIncome() {
   tfCheck();
+  flareNotice();
   const now = Date.now(), sec = Math.min(INCOME_CAP, Math.max(0, (now - (S.lastIncome || now)) / 1000)), from = now - sec * 1000;
   const sats = earningSats(from);
   let satV = 0;
-  for (const s of sats) satV += satRate(s) * Math.max(0, Math.min(now, satEnd(s)) - Math.max(from, s.at)) / 60000;   // 수명이 다한 때까지만
-  const r = incomeRate() - earningSats(now).reduce((a, s) => a + satRate(s), 0);   // 위성 빼고 (로버·우주선)
+  for (const s of sats) {                                    // 수명이 다한 때까지만, 태양계 것은 플레어 동안 빼고
+    const a = Math.max(from, s.at), b = Math.min(now, satEnd(s));
+    if (b > a) satV += satRate(s) * (b - a - (inSunSys(s.body) ? flareOverlap(a, b) : 0)) / 60000;
+  }
+  const rAll = incomeRate({ noSats: true, noSun: false }), rSun = rAll - incomeRate({ noSats: true, noSun: true });
+  const r = rAll - (sec > 0 ? rSun * flareOverlap(from, now) / 1000 / sec : 0);      // 위성 빼고 (로버·우주선·정거장·기지)
   S.lastIncome = now;
   const dead = S.sats.filter((s) => satEnd(s) <= now);
   if (dead.length) {
@@ -2529,6 +2570,24 @@ function drawPart(ctx, id, x, y, cs, alpha) {
     g.addColorStop(0, "#F2E3FF"); g.addColorStop(0.35, id === "x2" ? "#B36BFF" : "#8F7BFF"); g.addColorStop(1, "rgba(80,40,160,0)");
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.4, 0, 7); ctx.fill();
     ctx.strokeStyle = "#C9A6FF"; ctx.lineWidth = Math.max(1, cs * 0.06); ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.3, 0, 7); ctx.stroke();
+  } else if (d.shield) {                                  // 방어막: 파란 육각 방패
+    ctx.fillStyle = "#1E3350"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad); ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
+    ctx.fillStyle = "#5AC8FF"; ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; ctx[i ? "lineTo" : "moveTo"](w / 2 + Math.cos(a) * w * 0.32, h / 2 + Math.sin(a) * h * 0.32); }
+    ctx.closePath(); ctx.fill(); ctx.fillStyle = "#E6F6FF"; ctx.beginPath(); ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.1, 0, 7); ctx.fill();
+  } else if (d.stealth) {                                 // 스텔스: 검은 각진 판
+    ctx.fillStyle = "#14161B"; ctx.beginPath(); ctx.moveTo(pad, h - pad); ctx.lineTo(w * 0.3, pad); ctx.lineTo(w * 0.7, pad); ctx.lineTo(w - pad, h - pad); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = d.stealth > 0.5 ? "#B48CFF" : "#6B7585"; ctx.lineWidth = Math.max(1, cs * 0.05);
+    ctx.beginPath(); ctx.moveTo(w * 0.3, h * 0.6); ctx.lineTo(w * 0.7, h * 0.6); ctx.stroke();
+  } else if (d.missile) {                                 // 요격 미사일: 흰 몸통 + 빨간 머리
+    ctx.fillStyle = "#3A404A"; ctx.fillRect(pad, h * 0.75, w - 2 * pad, h * 0.25 - pad);
+    ctx.fillStyle = "#E9ECF1"; ctx.fillRect(w * 0.32, h * 0.18, w * 0.36, h * 0.6); ctx.strokeRect(w * 0.32, h * 0.18, w * 0.36, h * 0.6);
+    ctx.fillStyle = "#FF4D6A"; ctx.beginPath(); ctx.moveTo(w * 0.32, h * 0.18); ctx.lineTo(w / 2, pad); ctx.lineTo(w * 0.68, h * 0.18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#FF4D6A"; ctx.fillRect(w * 0.2, h * 0.62, w * 0.12, h * 0.14); ctx.fillRect(w * 0.68, h * 0.62, w * 0.12, h * 0.14);
+  } else if (d.cargo) {                                   // 화물칸: 갈색 상자 + 띠
+    ctx.fillStyle = "#7A5A3A"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad); ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
+    ctx.strokeStyle = "#C9A06A"; ctx.lineWidth = Math.max(1, cs * 0.06);
+    ctx.beginPath(); ctx.moveTo(pad, pad); ctx.lineTo(w - pad, h - pad); ctx.moveTo(w - pad, pad); ctx.lineTo(pad, h - pad); ctx.stroke();
   } else if (d.cannon) {                                  // 오비탈 캐논: 검은 몸통 + 포신
     ctx.fillStyle = "#2A2F38"; ctx.fillRect(pad, h * 0.3, w - 2 * pad, h * 0.7 - pad); ctx.strokeRect(pad, h * 0.3, w - 2 * pad, h * 0.7 - pad);
     ctx.fillStyle = "#59606C"; ctx.fillRect(w * 0.42, pad, w * 0.16, h * 0.45);
@@ -2537,11 +2596,12 @@ function drawPart(ctx, id, x, y, cs, alpha) {
   } else if (d.base) {                                    // 기지 모듈: 흰 돔·창
     ctx.fillStyle = "#D9DEE6"; ctx.fillRect(pad, h * 0.35, w - 2 * pad, h * 0.65 - pad); ctx.strokeRect(pad, h * 0.35, w - 2 * pad, h * 0.65 - pad);
     ctx.beginPath(); ctx.ellipse(w / 2, h * 0.36, w / 2 - pad, h * 0.3, 0, Math.PI, 0); ctx.fill(); ctx.stroke();
-    const col = { core: "#3DD6F5", hab: "#7FB2F0", farm: "#35D07F", tf: "#A78BFA", fuel: "#FFB020" }[d.base];
+    const col = { core: "#3DD6F5", hab: "#7FB2F0", farm: "#35D07F", tf: "#A78BFA", fuel: "#FFB020", mine: "#C9A06A" }[d.base];
     ctx.fillStyle = col;
     if (d.base === "farm") for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(w * (0.2 + i * 0.2), h * 0.7, cs * 0.1, 0, 7); ctx.fill(); }
     else if (d.base === "tf") { ctx.fillRect(w * 0.42, pad, w * 0.16, h * 0.4); ctx.beginPath(); ctx.arc(w / 2, h * 0.65, w * 0.18, 0, 7); ctx.fill(); }
     else if (d.base === "fuel") { ctx.fillRect(w * 0.2, h * 0.5, w * 0.6, h * 0.12); ctx.fillRect(w * 0.45, h * 0.62, w * 0.1, h * 0.3); }
+    else if (d.base === "mine") { ctx.beginPath(); ctx.moveTo(w * 0.3, h * 0.92); ctx.lineTo(w * 0.5, h * 0.5); ctx.lineTo(w * 0.7, h * 0.92); ctx.closePath(); ctx.fill(); ctx.fillRect(w * 0.47, h * 0.2, w * 0.06, h * 0.35); }
     else for (let i = 0; i < d.w * 2; i++) ctx.fillRect(pad + (i + 0.25) * (w - 2 * pad) / (d.w * 2), h * 0.55, (w - 2 * pad) / (d.w * 2) * 0.5, h * 0.18);
   } else if (d.dock) {                                    // 도킹 포트: 노란 고리
     ctx.fillStyle = "#3A404A"; ctx.fillRect(w * 0.15, pad, w * 0.7, h - 2 * pad); ctx.strokeRect(w * 0.15, pad, w * 0.7, h - 2 * pad);
@@ -2690,10 +2750,10 @@ function dragCancel() {
   if (drag) { if (drag.ghost) drag.ghost.remove(); if (drag.moved && drag.part) S.design.parts.push(drag.part); }
   drag = null; hover = null; drawBuild();
 }
-const CATS = ["추진기", "연료통", "노즈콘", "구조", "사람", "낙하산", "열 방패", "날개", "바퀴", "장비", "연구", "탑재물", "기지"];
+const CATS = ["추진기", "연료통", "노즈콘", "구조", "사람", "낙하산", "열 방패", "날개", "바퀴", "장비", "연구", "탑재물", "기지", "방어"];
 const CAT_ICON = { "기지": "🏠", "추진기": "🔥", "연료통": "🛢️", "노즈콘": "🔺", "구조": "🔩", "사람": "🧑‍🚀", "낙하산": "🪂", "열 방패": "🛡️",
-  "날개": "✈️", "바퀴": "🛞", "장비": "🔧", "연구": "🔬", "탑재물": "🛰️" };
-const CAT_NAME = { "구조": "구조·분리기" };
+  "날개": "✈️", "바퀴": "🛞", "장비": "🔧", "연구": "🔬", "탑재물": "🛰️", "방어": "🛡️" };
+const CAT_NAME = { "구조": "구조·분리기", "기지": "기지·화물", "방어": "캐논 방어" };
 const catLabel = (c) => `${CAT_ICON[c] || ""} ${CAT_NAME[c] || c}`;
 let palCat = "전체", shopCat = "전체", shopNotOwned = false;
 /** 카테고리 고르는 단추 줄 — counts: {카테고리: 개수}, 개수 0인 카테고리는 안 보임 */
@@ -2748,7 +2808,7 @@ function specText(id) {
   const d = PARTS[id], u = S.up;
   if (d.thr) return `${n0(d.thr * (1 + 0.05 * u.thrust))} kN · Isp ${n0(d.ispA * (1 + 0.04 * u.isp))}/${n0(d.ispV * (1 + 0.04 * u.isp))}s${d.fuel ? ` · 연료 ${(d.fuel * (1 + 0.06 * u.fuel)).toFixed(1)} t` : ""}`;
   if (d.fuel) return `연료 ${(d.fuel * (1 + 0.06 * u.fuel)).toFixed(2)} t`;
-  if (d.base) return { core: "기지 세우기", hab: "기지 +4명", farm: "테라포밍 +50%", tf: "테라포밍 장치", fuel: "연료 시간당 2 t" }[d.base] + (d.seats ? ` · ${d.seats}인승` : "") + ` · ${d.m} t`;
+  if (d.base) return { core: "기지 세우기", hab: "기지 +4명", farm: "테라포밍 +50%", tf: "테라포밍 장치", fuel: "연료 시간당 2 t", mine: "광석 시간당 1 t" }[d.base] + (d.seats ? ` · ${d.seats}인승` : "") + ` · ${d.m} t`;
   if (d.seats) return `${d.seats}인승 · ${d.m} t`;
   if (d.sci) return `${d.sci.sits.join("·")}${d.sci.crew ? " · 사람 필요" : ""}`;
   if (d.wing) return `날개 ${d.wing} m²`;
@@ -2758,6 +2818,10 @@ function specText(id) {
   if (d.gTol) return `G 내성 ×${n0(d.gTol)} (${n0(G_SAFE * d.gTol)}G까지) · ${d.m} t`;
   if (d.dock) return `도킹·정거장 · ${d.m} t`;
   if (d.cannon) return `격추 · 설치비 ${n0(CANNON_COST)} SW · ${d.m} t`;
+  if (d.shield) return `레이저 1번 막음 · ${d.m} t`;
+  if (d.stealth) return `캐논 회피 ${Math.round(d.stealth * 100)}% · ${d.m} t`;
+  if (d.missile) return `캐논 요격 50% · 발사비 ${n0(STRIKE_COST)} SW · ${d.m} t`;
+  if (d.cargo) return `광석 ${n0(d.cargo / 1000)} t · ${d.m} t`;
   if (d.jump) return `도약 ${lyText(d.jump)} · ${d.m} t`;
   if (d.cryo) return `동면 ${d.cryo}명 · ${d.m} t`;
   if (d.ctrl && !d.fin) return `회전 힘 +${d.ctrl}`;
@@ -3177,7 +3241,7 @@ function renderShop() {
     const top = document.createElement("div"); top.className = "top";
     top.appendChild(partIcon(id, 48));
     const t = document.createElement("div");
-    t.innerHTML = `<div class="name">${esc(d.name)} <span style="color:var(--gold)">보유 ${stockOf(id)}개</span></div><div class="spec">${d.w}×${d.h} · ${d.m} t · 수명 ${dur(d.sat.life)} · 분당 ${d.sat.rate} SW×천체 배율</div>`;
+    t.innerHTML = `<div class="name">${esc(d.name)} <span style="color:var(--gold)">보유 ${stockOf(id)}개</span></div><div class="spec">${d.w}×${d.h} · ${d.m} t · ${d.sat ? `수명 ${dur(d.sat.life)} · 분당 ${d.sat.rate} SW×천체 배율` : d.shield ? "캐논 레이저 1번 막음" : ""}</div>`;
     top.appendChild(t); c.appendChild(top);
     const ds = document.createElement("div"); ds.className = "desc"; ds.textContent = d.desc; c.appendChild(ds);
     const row = document.createElement("div"); row.className = "buy"; row.style.cssText = "display:flex;gap:6px";
@@ -3249,7 +3313,7 @@ function renderRecord() {
   });
   rows.push(...Object.entries(by).map(([k, v]) => `<div><span>${esc(k)}</span><b>${v}개</b></div>`));
   $("assets").innerHTML = rows.join("") || `<p class="muted">아직 없어요. 궤도에서 비행을 끝내거나, 통신 위성·탐사 로버를 보내 보세요.</p>`;
-  renderStations(); renderBases(); renderPlanets(); renderCannons();
+  renderStations(); renderBases(); renderPlanets(); renderCannons(); renderChallenge(); renderEvents();
   $("incomeText").textContent = `· 분당 ${sw(incomeRate())} (천체마다 위성 ${SAT_MAX}·로버 ${ROVER_MAX}·우주선 ${CRAFT_MAX}개까지) · 비행 ${S.flights}번 · 최고 고도 ${dist(S.best || 0)}`;
 }
 /* ---------- 환전 (SW → 봇 돈) ---------- */
@@ -3413,6 +3477,7 @@ function startFlight() {
   save();
   F = f; warpI = 0; mapMode = false; zoom = 1; mapReset(); debris = [];
   F.keyMode = { ...(S.design.keyMode || {}) };
+  chStart(F);
   F.hire = hire; F.landBonus = {}; F.orbitMsg = {}; F.zone = null; F.zoneT = 0; F.warnT = 0; F.destruct = 0; F.sciDone = new Set(); F.sciGot = 0;
   showTab("flight");
   setWarp(0);
@@ -3427,6 +3492,7 @@ function stage() {
     S.flights++;
     achieve("launch");
     toast("🔥 점화!"); sfx.ignite();
+    if (F.ch) F.ch.t0 = F.t;
     if (F.body === "earth") cannonLaunch();
   } else if (stageSeparate(F)) { toast("💥 분리!"); sfx.stage(); }
   updateCtrl();
@@ -3492,7 +3558,7 @@ function renderEngines() {
   }
   es.forEach((p, i) => {
     const g = topo.gOf.get(p), n = gno.get(g) || 1, fuel = fs.gF[g] || 0;
-    const st = p.off ? ["꺼짐", "off"] : topo.blocked.has(p) ? ["막힘", "blk"] : fuel <= 1e-6 ? ["연료 없음", "dry"] : ["켜짐", "on"];
+    const st = p.broken ? ["고장", "off"] : p.off ? ["꺼짐", "off"] : topo.blocked.has(p) ? ["막힘", "blk"] : fuel <= 1e-6 ? ["연료 없음", "dry"] : ["켜짐", "on"];
     const b = box.children[i];
     b.className = "engRow " + st[1];
     const html = `<span class="no">${i + 1}</span><span class="nm">${esc(PARTS[p.id].name)}<small>연료 칸 <i style="color:${GCOL[(n - 1) % GCOL.length]}">●${n}</i> · ${(fuel / 1000).toFixed(2)} t</small></span><b>${st[0]}</b>`;
@@ -3532,6 +3598,12 @@ function updateCtrl() {
   $("tgtBtn").textContent = F.tgt ? `🎯 ${stName(F.tgt.id)}` : `🎯 목표 (${stHere.length})`;
   $("dockBtn").hidden = !F.docked;
   $("cannonBtn").hidden = !F.parts.some((p) => PARTS[p.id].cannon);
+  const nMis = F.parts.filter((p) => PARTS[p.id].missile).length;
+  $("strikeBtn").hidden = !nMis || !strikeTargets().length;
+  $("strikeBtn").textContent = `🎯 캐논 요격 (${nMis})`;
+  const ore = oreOn(F.parts);
+  $("cargoBtn").hidden = !ore.kg || !(F.docked && !F.crashed);
+  $("cargoBtn").textContent = `📦 광석 ${(ore.kg / 1000).toFixed(1)} t 팔기`;
   const bh = baseHere();
   $("baseBtn").hidden = !bh || (!bh.base && !bh.canBuild);
   $("baseBtn").textContent = bh && !bh.base ? "🏠 기지 건설" : "🏠 기지";
@@ -3681,6 +3753,7 @@ function apBlock(k) {
   if (!F || F.crashed) return "비행 중이 아니에요";
   const B = BODIES[F.body];
   if (B.void || B.star) return "행성·위성 중력권 안에서만 써요";
+  if (flareBlocks(F)) return `☀️ 태양 플레어로 통신이 끊겼어요 — ${dur((flareNow()[1] - Date.now()) / 1000)} 뒤 끝나요`;
   const hasEng = F.parts.some((p) => PARTS[p.id].thr);
   if (k === "orbit") {
     if (!F.landed) return "땅에 있을 때만 써요";
@@ -3727,6 +3800,8 @@ function openAP() {
     <button class="btn" style="width:100%;margin-top:12px" onclick="closeModal()">닫기</button>`);
   document.querySelectorAll("[data-ap]").forEach((b) => b.onclick = () => apStart(b.dataset.ap));
 }
+/** 목표 궤도 고도가 오늘 쓰레기 띠 안이면 띠 위로 */
+function apAvoidDebris(body, alt) { const d = debrisBand(body); return d && alt > d[0] - 3000 && alt < d[1] + 3000 ? d[1] + 5000 : alt; }
 function apStart(k) {
   const why = apBlock(k), pr = apPrice(k);
   if (why) { toast(why); return; }
@@ -3736,7 +3811,7 @@ function apStart(k) {
   if (k === "orbit" && !F.ignited) stage();
   const B = BODIES[F.body];
   F.ap = { mode: k, body: F.body, phase: k === "orbit" ? "up" : k === "circ" ? "circ" : k === "land" ? "deorbit" : "go",
-    alt: apTargetAlt(B), air: k === "land" && !!B.atm && F.parts.some((p) => PARTS[p.id].chute) };
+    alt: apAvoidDebris(F.body, apTargetAlt(B)), air: k === "land" && !!B.atm && F.parts.some((p) => PARTS[p.id].chute) };
   F.sas = "ap"; F.apAng = F.ang; F.apWaitUntil = 0;
   toast(`🤖 자동항법: ${AP_PROGS[k].name} 시작 −${sw(pr)}`); sfx.click();
   updateCtrl();
@@ -3848,11 +3923,14 @@ function openBase() {
     return;
   }
   baseFuelNow(base);
+  const ore = oreOn(F.parts);
   const p = terraP(base.body), tfOK = !env && !terraDone(base.body) && !base.tf && base.mods.tf && base.crew >= TF_CREW;
   showModal(`<h2>🏠 ${esc(base.name)}</h2><div class="list">${envRow}
     <div><span>🏠 모듈</span><b>${Object.entries(base.mods).map(([k, n]) => `${BASE_MOD_NAME[k]} ${n}`).join(" · ")}</b></div>
     <div><span>🏠 승무원</span><b>${base.crew} / ${base.seats}명 · 분당 ${sw(baseIncome(base))}</b></div>
     <div><span>🏠 연료</span><b>${t(base.fuel)} / ${t(base.fuelCap)}${base.mods.fuel ? ` (시간당 +${n0(base.mods.fuel * 2)} t)` : ""}</b></div>
+    ${base.mods.mine ? `<div><span>⛏️ 광석</span><b>${t(baseOreNow(base))} / ${t(base.mods.mine * ORE_CAP)} (시간당 +${base.mods.mine} t · 지구에서 t당 ${sw(Math.round(oreValue(base.body)))})</b></div>` : ""}
+    ${ore.cap ? `<div><span>📦 내 화물칸</span><b>${t(ore.kg)} / ${t(ore.cap)}</b></div>` : ""}
     <div><span>🚀 내 연료</span><b>${t(mf)} / ${t(mc)}</b></div><div><span>🚀 내 승무원</span><b>${alive} / ${seats}명</b></div>
     <div><span>🌱 테라포밍</span><b>${terraDone(base.body) ? "완료!" : base.tf ? `${(p * 100).toFixed(1)}% · ${dur((base.tf.start + base.tf.dur - Date.now()) / 1000)} 남음` : env ? "못 함" : "안 함"}</b></div></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
@@ -3860,6 +3938,7 @@ function openBase() {
       <button class="btn" data-ba="give"${mf > 0 && base.fuel < base.fuelCap ? "" : " disabled"}>⛽ 내 연료 다 주기</button>
       <button class="btn" data-ba="out"${alive > 0 && base.crew < base.seats ? "" : " disabled"}>👨‍🚀 1명 내리기</button>
       <button class="btn" data-ba="in"${base.crew > 0 && alive < seats ? "" : " disabled"}>👨‍🚀 1명 태우기</button>
+      ${base.mods.mine || ore.cap ? `<button class="btn primary" data-ba="ore" style="grid-column:1/-1"${(base.ore || 0) >= 1 && ore.kg < ore.cap ? "" : " disabled"}>📦 광석 싣기${ore.cap ? "" : " (화물칸 없음)"}</button>` : ""}
     </div>
     <button class="btn cyan" data-ba="merge" style="width:100%;margin-top:8px">🏗️ 내 기체를 기지에 합치기 (모듈·연료·승무원, 비행 끝)</button>
     <button class="btn" data-ba="tf" style="width:100%;margin-top:8px"${tfOK && S.sw >= tfCost(base.body) ? "" : " disabled"}>🌱 테라포밍 시작 (${sw(tfCost(base.body))})</button>
@@ -3867,7 +3946,7 @@ function openBase() {
     <button class="btn" style="width:100%;margin-top:10px" onclick="closeModal()">닫기</button>`);
   document.querySelectorAll("[data-ba]").forEach((b) => b.onclick = () => baseAct(b.dataset.ba));
 }
-const BASE_MOD_NAME = { core: "핵심", hab: "거주", farm: "온실", tf: "대기 생성기", fuel: "정제소" };
+const BASE_MOD_NAME = { core: "핵심", hab: "거주", farm: "온실", tf: "대기 생성기", fuel: "정제소", mine: "채굴기" };
 function tfHint(b, env) {
   if (terraDone(b.body)) return "🌱 테라포밍이 끝났어요 — 하늘과 땅이 지구처럼 바뀌었고 기지 수익이 3배예요.";
   if (b.tf) return `🌱 진행하는 만큼 대기가 짙어지고 따뜻해지며 하늘·땅이 푸르게 바뀌어요 (온실 ${b.mods.farm || 0}개).`;
@@ -4040,15 +4119,66 @@ function cannonFire(f, txt) {
 async function cannonLaunch() {
   const f = F;
   const hostile = CANNONS.filter((c) => c.body === "earth" && !c.safe);
+  const st = stealthOf(f.parts), sh = !!shieldPart(f);
   if (!loggedIn) {
-    if (hostile.length && Math.random() < 0.2) cannonFire(f, `🛰️💥 ${hostile[0].owner}님의 지구 오비탈 캐논에 발사 중 격추됐다`);
+    if (!hostile.length) return;
+    if (Math.random() < st) { toast("🥷 스텔스 — 지구 오비탈 캐논이 발사를 못 봤다"); return; }
+    if (Math.random() < 0.2) { if (!useShield(f, hostile[0].owner)) cannonFire(f, `🛰️💥 ${hostile[0].owner}님의 지구 오비탈 캐논에 발사 중 격추됐다`); }
     return;
   }
   try {
-    const j = await apiJSON("api/rocket/launch", {});
-    if (j.shot) cannonFire(f, `🛰️💥 ${j.shot.owner}님의 지구 오비탈 캐논에 발사 중 격추됐다`);
-    else if (F === f) f.passToken = j.token;
+    const j = await apiJSON("api/rocket/launch", { stealth: st, shield: sh });
+    if (j.hidden) toast("🥷 스텔스 — 지구 오비탈 캐논이 발사를 못 봤다");
+    if (j.blocked) useShield(f, j.blocked.owner);
+    else if (j.shot) cannonFire(f, `🛰️💥 ${j.shot.owner}님의 지구 오비탈 캐논에 발사 중 격추됐다`);
+    if (!j.shot && F === f) f.passToken = j.token;
   } catch (e) { /* 서버 안 되면 그냥 날아감 */ }
+}
+/* ---- 캐논 대응 (2026-12-01): 스텔스(만날 때마다 확률로 안 들킴) · 방어막(소모품, 한 발 막음) · 요격 미사일(서버가 발사비를 받고 50% 로 캐논 파괴) ---- */
+const STRIKE_COST = 500000, STRIKE_P = 0.5, STEALTH_MAX = 0.7;
+function stealthOf(parts) { return Math.min(STEALTH_MAX, parts.reduce((a, p) => Math.max(a, PARTS[p.id].stealth || 0), 0)); }
+function shieldPart(f) { return f.parts.find((p) => PARTS[p.id].shield); }
+/** 방어막 하나로 막음 → true (방어막은 부서져 떨어짐) */
+function useShield(f, owner) {
+  const p = shieldPart(f);
+  if (!p || F !== f || f.crashed) return false;
+  removePayload(f, p);
+  f.cannonFx = performance.now(); f.shieldFx = performance.now();
+  const left = f.parts.filter((q) => PARTS[q.id].shield).length;
+  toast(`🛡️ 방어막이 ${owner}님의 캐논 레이저를 막고 부서졌다!${left ? ` (방어막 ${left}개 남음)` : " (방어막 없음)"}`); sfx.stage();
+  updateCtrl();
+  return true;
+}
+/** 지금 노릴 수 있는 남의 캐논 — 지금 중력권 천체, 또는 그 천체를 도는 위성의 것 */
+function strikeTargets() {
+  if (!F || F.crashed || F.prelaunch) return [];
+  return CANNONS.filter((c) => !c.safe && BODIES[c.body] && (c.body === F.body || BODIES[c.body].parent === F.body));
+}
+function openStrike() {
+  const ts = strikeTargets(), n = F.parts.filter((p) => PARTS[p.id].missile).length;
+  if (!ts.length || !n) return;
+  if (!loggedIn) { toast("요격 미사일은 디스코드 로그인해야 쏠 수 있어요"); return; }
+  showModal(`<h2>🎯 캐논 요격</h2><p class="muted" style="margin-top:-4px">미사일 ${n}발 · 한 발마다 발사비 ${sw(STRIKE_COST)} · ${Math.round(STRIKE_P * 100)}% 확률로 캐논을 부숴요 (빗나가도 발사비는 안 돌아와요)</p>
+    <div class="list">${ts.map((c) => `<div><span>🛰️💥 <b>${esc(BODIES[c.body].name)}</b> <span class="muted">· ${esc(c.owner)}님 · 격추 ${n0(c.kills)}번</span></span><button class="btn small danger" data-stk="${c.id}"${S.sw < STRIKE_COST ? " disabled" : ""}>🚀 발사</button></div>`).join("")}</div>
+    <button class="btn" style="width:100%;margin-top:12px" onclick="closeModal()">닫기</button>`);
+  document.querySelectorAll("[data-stk]").forEach((b) => b.onclick = () => strikeCannon(+b.dataset.stk));
+}
+async function strikeCannon(id) {
+  const f = F, c = CANNONS.find((x) => x.id === id), p = f && f.parts.find((q) => PARTS[q.id].missile);
+  if (!c || !p || swBusy) return;
+  closeModal();
+  if (!(await pushSave())) { await new Promise((r) => setTimeout(r, 1600)); await pushSave(); }
+  swBusy = true;
+  try {
+    const j = await apiJSON("api/rocket/cannon/strike", { id });
+    S.sw -= j.cost; refreshMoney();
+    if (F === f && f.parts.includes(p)) removePayload(f, p);
+    if (F === f) f.strikeFx = { t: performance.now(), hit: j.hit };
+    if (j.hit) { toast(`🎯💥 명중! ${j.owner}님의 ${BODIES[c.body].name} 오비탈 캐논을 부쉈다 (−${sw(j.cost)})`); sfx.stage(); }
+    else { toast(`🎯 빗나갔다… ${j.owner}님의 캐논이 미사일을 피했다 (−${sw(j.cost)})`); sfx.warn(); }
+  } catch (e) { toast(e.message); }
+  swBusy = false;
+  save(); loadCannons(); updateCtrl();
 }
 /** 발사에서 살아남아 우주에 닿음 — 10% 로 지구 캐논과 충돌 (서버가 굴림, 너무 빠르면 기다렸다 다시) */
 async function cannonPass(f) {
@@ -4069,9 +4199,11 @@ function cannonSOI() {
   if (!F || F.crashed || F.body === "earth") return;
   const c = hostileAt(F.body);
   if (!c) return;
+  if (Math.random() < stealthOf(F.parts)) { toast(`🥷 스텔스 — ${c.owner}님의 ${BODIES[F.body].name} 오비탈 캐논이 못 봤다`); return; }
   toast(`🚨 ${c.owner}님의 ${BODIES[F.body].name} 오비탈 캐논이 조준했다!`);
-  cannonFire(F, `🛰️💥 ${c.owner}님의 ${BODIES[F.body].name} 오비탈 캐논에 격추됐다`);
-  if (loggedIn) apiJSON("api/rocket/cannon/hit", { id: c.id, body: c.body }).catch(() => {});
+  const blocked = useShield(F, c.owner);
+  if (!blocked) cannonFire(F, `🛰️💥 ${c.owner}님의 ${BODIES[F.body].name} 오비탈 캐논에 격추됐다`);
+  if (loggedIn) apiJSON("api/rocket/cannon/hit", { id: c.id, body: c.body, blocked }).catch(() => {});
 }
 async function openAllow(id) {
   const c = CANNONS.find((x) => x.id === id);
@@ -4100,6 +4232,214 @@ function renderCannons() {
     try { await apiJSON("api/rocket/cannon/remove", { id: +b.dataset.cx }); loadCannons(); } catch (e) { toast(e.message); }
   });
 }
+/* ---------- 광석·화물 (2026-12-01) ----------
+   기지 채굴기(hb6)가 시간당 ORE_RATE 씩 캐서 ORE_CAP 까지 쌓고, 화물칸(cargo)에 실어 지구에 내리면 제값, 정거장에 도킹해 팔면 ORE_STATION 배.
+   광석은 무게라 실으면 무거워짐 (partMass 에 p.ore). 값은 캔 천체 F 가 클수록 비쌈 (oreValue, t 당). */
+const ORE_RATE = 1000 / 3600, ORE_CAP = 20000, ORE_STATION = 0.7;
+function oreValue(body) { return 1500 * Math.pow((BODIES[body] && BODIES[body].F) || 1, 1.2); }
+function baseOreNow(b) {
+  const now = Date.now(), n = b.mods.mine || 0;
+  if (n) b.ore = Math.min(n * ORE_CAP, (b.ore || 0) + n * ORE_RATE * Math.max(0, now - (b.oreT || now)) / 1000);
+  b.oreT = now;
+  return b.ore || 0;
+}
+/** 실은 광석 { kg, cap, v(지구 값), by {천체: kg} } */
+function oreOn(parts) {
+  const o = { kg: 0, cap: 0, v: 0, by: {} };
+  for (const p of parts) {
+    const c = PARTS[p.id].cargo;
+    if (!c) continue;
+    o.cap += c;
+    if (p.ore > 0) { o.kg += p.ore; o.v += p.ore / 1000 * oreValue(p.oreFrom); o.by[p.oreFrom] = (o.by[p.oreFrom] || 0) + p.ore; }
+  }
+  return o;
+}
+/** 기지 광석을 화물칸에 (다른 천체 광석이 든 칸엔 안 섞음) → 실은 kg */
+function loadOre(b) {
+  let left = baseOreNow(b), got = 0;
+  for (const p of F.parts) {
+    const c = PARTS[p.id].cargo;
+    if (!c || left <= 0 || (p.ore > 0 && p.oreFrom !== b.body)) continue;
+    const a = Math.min(c - (p.ore || 0), left);
+    if (a <= 0) continue;
+    p.ore = (p.ore || 0) + a; p.oreFrom = b.body; left -= a; got += a;
+  }
+  b.ore = left; F._geo = null;
+  return got;
+}
+function sellOre(where) {
+  if (!F || F.crashed) return;
+  const o = oreOn(F.parts);
+  if (!o.kg) return;
+  if (where !== "earth" && !confirm(`정거장에서 광석 ${(o.kg / 1000).toFixed(1)} t를 ${sw(Math.round(o.v * ORE_STATION))}에 팔까요? (지구에 내려 팔면 ${sw(Math.round(o.v))})`)) return;
+  const v = Math.round(o.v * (where === "earth" ? 1 : ORE_STATION));
+  for (const p of F.parts) if (p.ore) { p.ore = 0; delete p.oreFrom; }
+  F._geo = null;
+  addSW(v, `📦 광석 ${(o.kg / 1000).toFixed(1)} t 판매${where === "earth" ? "" : " (정거장 70%)"}`);
+  for (const [b, kg] of Object.entries(o.by)) if (kg >= 1000) conHit("cargo", b);
+  S.rec = S.rec || {}; S.rec.ore = (S.rec.ore || 0) + o.kg;
+  updateCtrl();
+}
+
+/* ---------- 우주 사건 (2026-12-01) — 모두에게 같은 시각·같은 곳 (시각·날짜로 정함) ----------
+   ☀️ 태양 플레어: 4시간 칸마다 50% 로 15~45분 — 그동안 태양계 위성·정거장·궤도 우주선 수익 0, 태양계 우주(대기 밖)에선 자동항법 끊김.
+   🪨 우주 쓰레기: 날마다(한국 시각) 천체마다 30%(지구 60%) 로 낮은 궤도에 띠 — 그 고도에 있으면 평균 DEBRIS_MEAN 초에 한 번 부품이 부서짐.
+   🔧 엔진 고장: 켜진 추진기를 ENGINE_MTBF 초 태우면 평균 한 번 하나가 멈춤 — 승무원이 있으면 REPAIR_T 초 뒤 고침, 무인이면 그 비행 내내 고장. */
+const FLARE_SLOT = 4 * 3600e3, KST_MS = 9 * 3600e3, DEBRIS_MEAN = 300, ENGINE_MTBF = 3 * 3600, REPAIR_T = 30;
+function flareOf(k) {
+  const r = conRng("flare:" + k);
+  if (r() >= 0.5) return null;
+  const st = k * FLARE_SLOT + r() * (FLARE_SLOT - 45 * 60e3);
+  return [st, st + (15 + r() * 30) * 60e3];
+}
+function flaresIn(a, b) {
+  const out = [];
+  for (let k = Math.floor(a / FLARE_SLOT); k <= Math.floor(b / FLARE_SLOT); k++) { const f = flareOf(k); if (f && f[1] > a && f[0] < b) out.push(f); }
+  return out;
+}
+function flareOverlap(a, b) { return flaresIn(a, b).reduce((s, [x, y]) => s + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0); }
+function flareNow(t = Date.now()) { return flaresIn(t, t + 1)[0] || null; }
+function nextFlare(t = Date.now()) { for (let k = Math.floor(t / FLARE_SLOT); k < Math.floor(t / FLARE_SLOT) + 60; k++) { const f = flareOf(k); if (f && f[1] > t) return f; } return null; }
+const inSunSys = (body) => !!BODIES[body] && starOf(BODIES[body]).id === "sun";
+/** 태양 플레어가 지금 이 비행을 막나 (태양계, 대기 밖) */
+function flareBlocks(F) {
+  if (!F || !flareNow() || !inSunSys(F.body) || F.landed) return false;
+  const B = BODIES[F.body];
+  return !B.atm || Math.hypot(F.x, F.y) - B.R > B.atm.top;
+}
+const kstDay = (t = Date.now()) => Math.floor((t + KST_MS) / 86400e3);
+/** 오늘 이 천체의 우주 쓰레기 띠 [낮은 고도, 높은 고도] m 또는 null */
+function debrisBand(body, t = Date.now()) {
+  const B = BODIES[body];
+  if (!B || !B.parent || B.star || B.void) return null;
+  const r = conRng("debris:" + kstDay(t) + ":" + body);
+  if (r() >= (body === "earth" ? 0.6 : 0.3)) return null;
+  const lo = (B.atm ? B.atm.top : 0) + Math.max(5000, 0.01 * B.R) + r() * Math.max(40000, 0.08 * B.R);
+  return [lo, lo + Math.max(8000, 0.02 * B.R) * (0.8 + r() * 0.8)];
+}
+function debrisHit() {
+  const core = corePart(F.parts), cand = F.parts.filter((p) => p !== core && !p.crew && !isThin(p));
+  if (!cand.length) { F.crashed = "🪨 우주 쓰레기에 부딪혀 부서졌다"; checkFlightEvents([]); return; }
+  const p = cand[Math.floor(Math.random() * cand.length)];
+  setParts(F, F.parts.filter((q) => q !== p), true);
+  F.cannonFx = 0; F.debrisFx = performance.now();
+  toast(`🪨 우주 쓰레기가 ${PARTS[p.id].name}을(를) 부쉈다! 쓰레기 지대를 벗어나요`); sfx.pop();
+  updateCtrl();
+}
+/** 화면마다 (advance 뒤) — dt = 이번에 흐른 게임 시간(초) */
+function spaceEvTick(dt) {
+  if (!F || F.crashed || !(dt > 0)) return;
+  if (F.ignited && F.thrustNow > 0 && Math.random() < dt / ENGINE_MTBF) {
+    const act = fuelState(F).act;
+    if (act.length) {
+      const p = act[Math.floor(Math.random() * act.length)], crew = F.crew - F.crewLost > 0;
+      p.broken = crew ? F.t + REPAIR_T : Infinity;
+      toast(`🔧⚠️ ${PARTS[p.id].name}이(가) 고장 나서 멈췄다! ${crew ? `승무원이 고치는 중 (${REPAIR_T}초)` : "무인이라 못 고쳐요"}`); sfx.warn();
+      updateCtrl();
+    }
+  }
+  for (const p of F.parts) if (p.broken && F.t >= p.broken) { delete p.broken; toast(`🔧 승무원이 ${PARTS[p.id].name}을(를) 고쳤다`); sfx.click(); updateCtrl(); }
+  if (!F.landed) {
+    const band = debrisBand(F.body), alt = Math.hypot(F.x, F.y) - BODIES[F.body].R, inB = !!band && alt >= band[0] && alt <= band[1];
+    if (inB !== !!F.inDebris) { F.inDebris = inB; if (inB) { toast(`🪨 우주 쓰레기 지대 (${dist(band[0])}~${dist(band[1])}) — 오래 있으면 부품이 부서져요!`); sfx.warn(); } }
+    const now = performance.now();
+    if (inB && now - (F.debrisT || 0) > 1500 && Math.random() < 1 - Math.exp(-dt / DEBRIS_MEAN)) { F.debrisT = now; debrisHit(); }
+  } else F.inDebris = false;
+  if (F && F.ap && flareBlocks(F)) apCancel("☀️ 태양 플레어로 통신이 끊겨 자동항법이 꺼졌어요");
+}
+let flareWas = null;
+function flareNotice() {
+  const f = flareNow(), on = !!f;
+  if (flareWas !== null && on !== flareWas) toast(on ? `☀️ 태양 플레어! ${dur((f[1] - Date.now()) / 1000)} 동안 태양계 위성·정거장 수익이 멈추고, 우주에선 자동항법이 안 돼요` : "☀️ 태양 플레어가 끝났어요");
+  flareWas = on;
+}
+function renderEvents() {
+  const box = $("events");
+  if (!box) return;
+  const now = Date.now(), f = flareNow(), nf = f || nextFlare();
+  const bands = Object.keys(BODIES).map((id) => [id, debrisBand(id)]).filter(([id, b]) => b && (id === "earth" || id === "moon" || S.miles["soi_" + id] || baseOn(id)));
+  box.innerHTML = `<div class="list">
+    <div><span>☀️ 태양 플레어</span><b>${f ? `<span style="color:var(--bad)">지금! ${dur((f[1] - now) / 1000)} 남음</span>` : nf ? `${dur((nf[0] - now) / 1000)} 뒤 (${dur((nf[1] - nf[0]) / 1000)})` : "당분간 없음"}</b></div>
+    ${bands.map(([id, b]) => `<div><span>🪨 ${esc(BODIES[id].name)} 우주 쓰레기</span><b>${dist(b[0])} ~ ${dist(b[1])}</b></div>`).join("") || `<div><span>🪨 우주 쓰레기</span><b>오늘은 가 본 천체에 없어요</b></div>`}
+  </div><p class="muted" style="margin:6px 0 0">플레어 동안 태양계 위성·정거장·궤도 우주선 수익이 멈추고, 태양계 우주에선 자동항법이 끊겨요. 쓰레기 띠는 매일(한국 시각 자정) 바뀌어요. 추진기는 오래 태우면 가끔 고장 나요 — 승무원이 있으면 ${REPAIR_T}초 만에 고쳐요.</p>`;
+}
+
+/* ---------- 주간 챌린지 (2026-12-01) — 서버가 주마다 과제 하나 (같은 조건으로 겨룸, 순위는 표시만) ----------
+   과제·순위는 /api/rocket/challenge. 발사 때 지금 설계가 조건(부품 수·값·승무원)에 맞으면 F.ch 로 도전 — 연료를 받으면(기지·정거장) 무효.
+   점수: cost 설계 값(서버가 다시 셈, 낮을수록) · fuel 쓴 연료 kg(낮을수록) · time 점화부터 걸린 게임 시간(낮을수록) · alt 지구 최고 고도 · speed 최고 속도(높을수록). 주마다 처음 성공하면 보상. */
+let CH = null;
+const CH_FMT = { cost: (v) => sw(v), fuel: (v) => `${(v / 1000).toFixed(2)} t`, time: (v) => dur(v), alt: (v) => dist(v), speed: (v) => spdText(v) };
+const CH_SCORE_NAME = { cost: "설계 값", fuel: "쓴 연료", time: "걸린 시간", alt: "최고 고도", speed: "최고 속도" };
+async function loadChallenge() {
+  try { CH = await apiJSON("api/rocket/challenge"); } catch (e) { return; }
+  if (!$("tab-record").hidden) renderChallenge();
+}
+function designPrice(parts) { return parts.reduce((a, p) => a + ((PARTS[p.id] && PARTS[p.id].price) || 0), 0); }
+/** 이 설계로 이번 주 챌린지를 할 수 없는 까닭 (되면 null) */
+function chWhyNot(d) {
+  if (!CH || !CH.ch) return "챌린지를 못 불러왔어요";
+  const L = CH.ch.limit || {}, ps = d.parts || [];
+  if (L.parts && ps.length > L.parts) return `부품이 ${ps.length}개 — ${L.parts}개까지`;
+  if (L.cost && designPrice(ps) > L.cost) return `설계 값 ${sw(designPrice(ps))} — ${sw(L.cost)}까지`;
+  if (L.crew && (d.crew || 0) < L.crew) return `승무원 ${L.crew}명 이상 태워야 해요`;
+  return null;
+}
+function chStart(f) {
+  f.ch = null;
+  if (!loggedIn || !CH || !CH.ch) return;
+  const why = chWhyNot(S.design);
+  if (why) { if (CH.ch.limit && Object.keys(CH.ch.limit).length) setTimeout(() => toast(`🏁 이 로켓은 주간 챌린지 조건이 안 맞아요 — ${why}`), 1500); return; }
+  f.ch = { week: CH.week, goal: CH.ch.goal, body: CH.ch.body, score: CH.ch.score, crewMin: (CH.ch.limit || {}).crew || 0,
+    design: JSON.parse(JSON.stringify({ parts: S.design.parts, crew: S.design.crew || 0 })), fuel0: tankSum(f.parts)[0], t0: null, vmax: 0, went: false };
+  setTimeout(() => toast(`🏁 주간 챌린지 '${CH.ch.title}' 도전 중`), 1500);
+}
+function chVoid(why) { if (F && F.ch && !F.ch.bad && !F.ch.sent) { F.ch.bad = why; toast(`🏁 ${why} 이번 비행은 주간 챌린지에서 빠져요`); } }
+function chMetric() {
+  const c = F.ch;
+  return c.score === "cost" ? designPrice(c.design.parts) : c.score === "fuel" ? Math.max(0, c.fuel0 - tankSum(F.parts)[0])
+    : c.score === "time" ? Math.max(0, F.t - (c.t0 ?? F.t)) : c.score === "alt" ? F.maxAlt : c.vmax;
+}
+/** 목표 달성 (orbit·land·return) — 끝까지 가야 하는 alt·speed 는 chEnd */
+function chGoal(kind, body) {
+  const c = F && F.ch;
+  if (!c || c.bad || c.sent || c.goal !== kind || F.crashed) return;
+  if (kind !== "return" && c.body && c.body !== body) return;
+  if (c.crewMin && F.crew - F.crewLost < c.crewMin) return;
+  chSubmit(chMetric());
+}
+function chEnd() {
+  const c = F && F.ch;
+  if (!c || c.bad || c.sent || !F.ignited || (c.goal !== "alt" && c.goal !== "speed")) return;
+  if (c.crewMin && F.crew - F.crewLost < c.crewMin) return;
+  const v = chMetric();
+  if (v > 0) chSubmit(v);
+}
+async function chSubmit(score) {
+  const c = F.ch;
+  c.sent = true;
+  try {
+    const j = await apiJSON("api/rocket/challenge", { week: c.week, design: c.design, score, crew: F ? F.crew - F.crewLost : 0 });
+    const fmt = CH_FMT[c.score];
+    toast(`🏁 주간 챌린지 성공! ${CH_SCORE_NAME[c.score]} ${fmt(j.score)}${j.improved ? ` — 내 최고 기록 (${j.rank}위)` : ` (내 최고 ${fmt(j.best)})`}`); sfx.reward();
+    if (S.chDone !== c.week && j.reward > 0) { S.chDone = c.week; addSW(j.reward, "🏁 이번 주 챌린지 첫 성공"); }
+    loadChallenge();
+  } catch (e) { toast(`🏁 챌린지 기록 실패: ${e.message}`); }
+}
+function renderChallenge() {
+  const box = $("challenge");
+  if (!box) return;
+  if (!loggedIn) { box.innerHTML = `<p class="muted">디스코드로 로그인하면 매주 바뀌는 과제로 다른 사람들과 겨뤄요.</p>`; return; }
+  if (!CH || !CH.ch) { box.innerHTML = `<p class="muted">불러오는 중…</p>`; loadChallenge(); return; }
+  const c = CH.ch, L = c.limit || {}, fmt = CH_FMT[c.score], medal = ["🥇", "🥈", "🥉"];
+  const lim = [L.parts ? `부품 ${L.parts}개 이하` : "", L.cost ? `설계 값 ${sw(L.cost)} 이하` : "", L.crew ? `승무원 ${L.crew}명 이상` : ""].filter(Boolean);
+  const why = chWhyNot(S.design);
+  box.innerHTML = `<div style="font-size:17px;font-weight:800">🏁 ${esc(c.title)}</div>
+    <div class="muted" style="margin:2px 0 8px">${esc(c.desc)} · 점수: ${CH_SCORE_NAME[c.score]} (${["cost", "fuel", "time"].includes(c.score) ? "낮을수록" : "높을수록"} 좋음)${lim.length ? ` · 조건: ${lim.join(", ")}` : ""} · 첫 성공 보상 ${sw(c.reward)}${S.chDone === CH.week ? " ✅" : ""} · ${dur((CH.ends - Date.now()) / 1000)} 남음</div>
+    <div class="muted" style="margin-bottom:6px">지금 조립대 로켓: ${why ? `<span style="color:var(--bad)">✖ ${esc(why)}</span>` : `<span style="color:var(--ok)">✔ 도전할 수 있어요</span>`} — 발사하면 저절로 도전, 기지·정거장에서 연료를 받으면 빠져요</div>
+    <div class="list">${(CH.rows || []).map((r, i) => `<div class="rk${r.me ? " me" : ""}"><i>${medal[i] || i + 1}</i><span>${esc(r.name)}${r.me ? ` <span class="muted">(나)</span>` : ""}</span><b class="num">${esc(fmt(r.score))}</b></div>`).join("") || `<p class="muted">아직 기록이 없어요 — 1등을 노려 보세요!</p>`}</div>
+    ${CH.mine && !(CH.rows || []).some((r) => r.me) ? `<div class="rk me"><i>${CH.mine.rank}</i><span>나</span><b class="num">${esc(fmt(CH.mine.score))}</b></div>` : ""}
+    ${CH.prev && CH.prev.rows.length ? `<div class="muted" style="margin-top:8px">지난주 '${esc(CH.prev.title)}' — ${CH.prev.rows.map((r, i) => `${medal[i]} ${esc(r.name)} ${esc(CH_FMT[CH.prev.score](r.score))}`).join(" · ")}</div>` : ""}`;
+}
 function baseAct(k) {
   const h = baseHere();
   if (!h) { closeModal(); return; }
@@ -4126,7 +4466,12 @@ function baseAct(k) {
   if (k === "fill") {
     let left = b.fuel;
     for (const p of F.parts) if (p.cap && left > 0) { const a = Math.min(p.cap - p.fuel, left); p.fuel += a; left -= a; }
-    toast(`⛽ 연료 ${((b.fuel - left) / 1000).toFixed(2)} t를 받았어요`); b.fuel = left;
+    toast(`⛽ 연료 ${((b.fuel - left) / 1000).toFixed(2)} t를 받았어요`);
+    if (b.fuel - left > 0) chVoid("기지에서 연료를 받아서");
+    b.fuel = left;
+  } else if (k === "ore") {
+    const got = loadOre(b);
+    toast(got ? `📦 광석 ${(got / 1000).toFixed(2)} t를 실었어요 (지구에서 ${sw(Math.round(got / 1000 * oreValue(b.body)))})` : "📦 실을 자리가 없어요");
   } else if (k === "give") {
     let room = b.fuelCap - b.fuel, got = 0;
     for (const p of F.parts) if (p.cap && p.fuel > 0 && room > 0) { const a = Math.min(p.fuel, room); p.fuel -= a; room -= a; got += a; }
@@ -4141,6 +4486,7 @@ function baseAct(k) {
     const [mf, mc] = tankSum(F.parts), m = modsOf(F.parts);
     for (const [key, n] of Object.entries(m)) b.mods[key] = (b.mods[key] || 0) + n;
     b.fuel += mf; b.fuelCap += mc + (m.fuel || 0) * BASE_FUEL_CAP; b.seats += seatSum(F.parts);
+    baseOreNow(b); b.ore = Math.min((b.mods.mine || 0) * ORE_CAP, (b.ore || 0) + F.parts.reduce((a, p) => a + (p.oreFrom === b.body ? p.ore || 0 : 0), 0));
     const alive = F.crew - F.crewLost; b.crew += alive; F.crew -= alive; for (const p of F.parts) p.crew = 0;
     F.based = b.name;
     closeModal(); save(); endFlight();
@@ -4155,7 +4501,7 @@ function renderBases() {
   box.innerHTML = list.map((b) => {
     baseFuelNow(b);
     const p = terraP(b.body), env = tfEnvBlock(b.body), tfOK = !env && !terraDone(b.body) && !b.tf && b.mods.tf && b.crew >= TF_CREW;
-    return `<div class="share" style="flex-wrap:wrap"><span style="white-space:normal">🏠 <b>${esc(b.name)}</b> <span class="muted">· ${Object.entries(b.mods).map(([k, n]) => `${BASE_MOD_NAME[k]} ${n}`).join(" · ")} · 승무원 ${b.crew}/${b.seats}명 · 연료 ${(b.fuel / 1000).toFixed(1)}/${(b.fuelCap / 1000).toFixed(0)} t · 분당 ${n0(baseIncome(b))}</span>
+    return `<div class="share" style="flex-wrap:wrap"><span style="white-space:normal">🏠 <b>${esc(b.name)}</b> <span class="muted">· ${Object.entries(b.mods).map(([k, n]) => `${BASE_MOD_NAME[k]} ${n}`).join(" · ")} · 승무원 ${b.crew}/${b.seats}명 · 연료 ${(b.fuel / 1000).toFixed(1)}/${(b.fuelCap / 1000).toFixed(0)} t${b.mods.mine ? ` · ⛏️ 광석 ${(baseOreNow(b) / 1000).toFixed(1)}/${b.mods.mine * ORE_CAP / 1000} t` : ""} · 분당 ${n0(baseIncome(b))}</span>
       ${terraDone(b.body) ? `<br><span style="color:var(--ok)">🌍 테라포밍 완료 (수익 ×3)${PLANETS[b.body] ? ` · 👑 ${esc(PLANETS[b.body].mine ? "내 행성" : PLANETS[b.body].owner + "님 행성")}` : ""}</span>` : b.tf ? `<br>🌱 테라포밍 ${(p * 100).toFixed(1)}% · ${dur((b.tf.start + b.tf.dur - Date.now()) / 1000)} 남음<i style="display:block;height:4px;border-radius:2px;margin-top:3px;background:linear-gradient(90deg,var(--ok) ${p * 100}%,#263040 0)"></i>` : `<br><span class="muted">${esc(tfHint(b, env))}</span>`}</span>
       ${tfOK ? `<button class="btn small primary" data-btf="${b.id}">🌱 ${sw(tfCost(b.body))}</button>` : ""}<button class="btn small" data-bn="${b.id}">이름</button><button class="btn small" data-bx="${b.id}">철수</button></div>`;
   }).join("") || `<p class="muted">아직 없어요. '기지' 칸의 <b>기지 핵심 모듈</b>을 싣고 지구 밖 단단한 땅에 착륙한 뒤 🏠 기지를 누르세요 (${BASE_MAX}곳까지).</p>`;
@@ -4280,6 +4626,7 @@ function dockAct(k) {
     let left = st.fuel;
     for (const p of F.parts) if (p.cap && left > 0) { const a = Math.min(p.cap - p.fuel, left); p.fuel += a; left -= a; }
     toast(`⛽ 연료 ${((st.fuel - left) / 1000).toFixed(2)} t를 받았어요`); st.fuel = left;
+    chVoid("정거장에서 연료를 받아서");
   } else if (k === "give") {
     let room = st.fuelCap - st.fuel, got = 0;
     for (const p of F.parts) if (p.cap && p.fuel > 0 && room > 0) { const a = Math.min(p.fuel, room); p.fuel -= a; room -= a; got += a; }
@@ -4404,6 +4751,7 @@ function settleCrew() {
 }
 function endFlight() {
   if (!F) return;
+  chEnd();
   const gotAlt = Math.round(Math.min(F.maxAlt, 100000) / 100 * PAY_REPEAT);
   const lines = [];
   if (F.ignited && gotAlt > 0) { addSW(gotAlt); lines.push(`최고 고도 ${dist(F.maxAlt)} 보상 +${sw(gotAlt)}`); }
@@ -4512,7 +4860,13 @@ function checkFlightEvents(evs) {
         F.landBonus[F.body] = v;
         addSW(v, `🛬 ${gname}! ${T.speed.toFixed(1)} m/s${upright > 1 ? " · 똑바로" : ""}`);
       } else toast(`🛬 착륙 (${T.speed.toFixed(1)} m/s)`);
-      if (F.body === "earth") { if (F.wasSpace) achieve("return"); }
+      if (F.ch && F.ch.body === F.body) F.ch.went = true;
+      chGoal("land", F.body);
+      if (F.body === "earth") {
+        if (F.wasSpace) achieve("return");
+        if (F.ch && F.ch.went && F.wasSpace) chGoal("return", "earth");
+        if (oreOn(F.parts).kg) sellOre("earth");
+      }
       else if (B.solid) {
         if (planetFee(F.body, "land") > 0 && !(F.paidLand = F.paidLand || {})[F.body]) { F.paidLand[F.body] = 1; payPlanet(F.body, "land"); }
         achieve("land_" + F.body); conHit("land", F.body); if (F.crew - F.crewLost > 0) conHit("crew", F.body); }
@@ -4539,6 +4893,7 @@ function checkFlightEvents(evs) {
   if (stableOrbit(F)) {
     achieve("orbit_" + F.body);
     conHit("orbit", F.body);
+    chGoal("orbit", F.body);
     if (!F.orbitMsg[F.body]) { F.orbitMsg[F.body] = 1; toast(`🛰️ 우주선이 ${B.name}의 인공위성이 되었다!`); sfx.zone(); }
     if (F.body === "earth" && !F.orbitPay) { F.orbitPay = 1000 * PAY_REPEAT; addSW(F.orbitPay, "🌍 지구 궤도 비행"); }
   }
@@ -4736,6 +5091,21 @@ function drawClose(W, H) {
     fx.fillStyle = g; fx.beginPath(); fx.arc(AX, AY, 40, 0, 7); fx.fill();
     fx.restore();
   }
+  // 방어막 (레이저를 막음) — 파란 구
+  if (F.shieldFx && performance.now() - F.shieldFx < 1400) {
+    const k = (performance.now() - F.shieldFx) / 1400, r = 50 + k * 30;
+    fx.save(); fx.globalCompositeOperation = "lighter";
+    const g = fx.createRadialGradient(AX, AY, r * 0.5, AX, AY, r); g.addColorStop(0, "rgba(90,200,255,0)"); g.addColorStop(0.85, `rgba(90,200,255,${0.55 * (1 - k)})`); g.addColorStop(1, "rgba(90,200,255,0)");
+    fx.fillStyle = g; fx.beginPath(); fx.arc(AX, AY, r, 0, 7); fx.fill();
+    fx.restore();
+  }
+  // 요격 미사일 — 로켓에서 화면 오른쪽 위로 날아가는 연기 줄 (명중이면 끝에 불꽃)
+  if (F.strikeFx && performance.now() - F.strikeFx.t < 1800) {
+    const k = (performance.now() - F.strikeFx.t) / 1800, ex = AX + (W * 0.95 - AX) * Math.min(1, k * 1.6), ey = AY + (H * 0.05 - AY) * Math.min(1, k * 1.6);
+    fx.save(); fx.strokeStyle = `rgba(230,230,240,${0.8 * (1 - k)})`; fx.lineWidth = 3; fx.beginPath(); fx.moveTo(AX, AY); fx.lineTo(ex, ey); fx.stroke();
+    if (F.strikeFx.hit && k > 0.6) { fx.globalCompositeOperation = "lighter"; const g = fx.createRadialGradient(ex, ey, 0, ex, ey, 60); g.addColorStop(0, `rgba(255,220,150,${1 - k})`); g.addColorStop(1, "rgba(255,80,0,0)"); fx.fillStyle = g; fx.beginPath(); fx.arc(ex, ey, 60, 0, 7); fx.fill(); }
+    fx.restore();
+  }
   // 폭발
   if (F.boomFx) {
     const el = (performance.now() - F.boomFx.t0) / 1000;
@@ -4839,6 +5209,12 @@ function drawMap(W, H) {
     if (b.parent && b !== focus) { const pp = absPos(BODIES[b.parent], t); circle(pp[0], pp[1], b.a, null, "rgba(120,140,170,.35)"); }
     if (b.soi !== Infinity && b !== focus) circle(p[0], p[1], b.soi, null, "rgba(61,214,245,.18)", [4, 4]);
     if (b.atm) circle(p[0], p[1], b.R + b.atm.top, "rgba(120,170,255,.12)");
+    const dband = debrisBand(b.id);
+    if (dband && (dband[1] - dband[0]) * ppm > 0.6) {
+      const [sx, sy] = toS(p[0], p[1]);
+      fx.save(); fx.strokeStyle = "rgba(210,160,110,.6)"; fx.lineWidth = Math.max(3, (dband[1] - dband[0]) * ppm); fx.setLineDash([3, 3]);
+      fx.beginPath(); fx.arc(sx, sy, (b.R + (dband[0] + dband[1]) / 2) * ppm, 0, 7); fx.stroke(); fx.restore();
+    }
     circle(p[0], p[1], b.R, b.color);
     if (b.blackhole) {                                  // 강착 원반
       const [sx, sy] = toS(p[0], p[1]), rr = Math.max(7, b.R * ppm);
@@ -5075,6 +5451,13 @@ function drawHUD() {
     chips.push(over || (alive && F.gDose > 0.05) ? `<span style="color:var(--bad)">🥴 <b>${gt}</b> G${F.gDose > 0.05 ? ` · 부담 ${Math.min(100, F.gDose / G_DEAD * 100).toFixed(0)}%` : ""}</span>` : `<b>${gt}</b> G`);
   }
   if ((F.heatFlux || 0) > 1e4) chips.push(`열유속 <b>${n0(F.heatFlux / 1000)}</b> kW/m²`);
+  const oreHere = oreOn(F.parts);
+  if (oreHere.kg) chips.push(`📦 광석 <b>${(oreHere.kg / 1000).toFixed(1)}</b> t`);
+  const nBroken = F.parts.filter((p) => p.broken).length;
+  if (nBroken) chips.push(`<em style="font-style:normal;color:var(--bad)">🔧 고장 ${nBroken}</em>`);
+  if (F.inDebris) chips.push(`<em style="font-style:normal;color:var(--bad)">🪨 쓰레기 지대</em>`);
+  if (flareBlocks(F)) chips.push(`<em style="font-style:normal;color:var(--gold)">☀️ 플레어</em>`);
+  if (F.ch) chips.push(F.ch.bad ? `<span class="muted">🏁 챌린지 빠짐</span>` : F.ch.sent ? `<em style="font-style:normal;color:var(--ok)">🏁 챌린지 기록</em>` : `<em style="font-style:normal;color:var(--cyan)">🏁 챌린지 중</em>`);
   for (const c of ((S.contracts && S.contracts.active) || []).filter((c) => c.body === F.body)) chips.push(`<em style="font-style:normal;color:var(--gold)">📜 ${esc(conTitle(c))}</em>`);
   $("chips").innerHTML = chips.map((c) => `<span>${c}</span>`).join("");
   $("gauges").style.bottom = ($("ctrl").offsetHeight + 6) + "px";
@@ -5107,6 +5490,8 @@ function loop(now) {
     if (!F.crashed) {
       const evs = advance(F, real * warp, warp);
       dockTick();
+      spaceEvTick(real * warp);
+      if (F.ch) F.ch.vmax = Math.max(F.ch.vmax, Math.hypot(F.vx, F.vy));
       if (F.tgt && !F.docked && (!F.tcaAt || now - F.tcaAt > 500)) { F.tcaAt = now; F.tca = F.tgt.body === F.body && !F.landed ? closestApproach(F) : null; }
       for (const d of F.drops || []) debris.push({ parts: d.parts, t: 0, x: d.x, y: d.y, vx: F.vx + (d.x - F.x) * 0.3, vy: F.vy + (d.y - F.y) * 0.3, ang: F.ang, body: F.body });
       F.drops = [];
@@ -5262,6 +5647,8 @@ $("apBtn").onclick = () => { sfx.click(); openAP(); };
 $("dockBtn").onclick = openDock;
 $("baseBtn").onclick = () => { sfx.click(); openBase(); };
 $("cannonBtn").onclick = deployCannon;
+$("strikeBtn").onclick = () => { sfx.click(); openStrike(); };
+$("cargoBtn").onclick = () => { sfx.click(); sellOre("station"); };
 $("launchBtn").onclick = startFlight;
 window.addEventListener("resize", () => { if (!$("tab-build").hidden) drawBuild(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) { if (F) S.time = F.t; save(true); } else tickIncome(); });
@@ -5299,6 +5686,8 @@ window.addEventListener("pagehide", () => { try { localStorage.setItem(SAVE_KEY,
   conEnsure();
   loadPlanets(); setInterval(loadPlanets, 60000);
   loadCannons(); setInterval(loadCannons, 30000);
+  loadChallenge(); setInterval(loadChallenge, 120000);
+  $("chReload").onclick = () => { sfx.click(); loadChallenge(); };
   showTab("build");
   setInterval(tickIncome, 15000);
   const dq = new URLSearchParams(location.search).get("d");      // 공유 링크 ?d=코드

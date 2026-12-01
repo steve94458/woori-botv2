@@ -15,7 +15,7 @@ import sys
 import time
 import secrets
 import threading
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 import math
 import json
@@ -2205,12 +2205,14 @@ def _로켓천체표():
     for id_, t in 모음.items():
         f = re.search(r'\bF: ([\d.]+)', t)
         a = re.search(r'atm: \{ rho: ([\d.e+-]+),.*?\bT: ([\d.]+)', t)
-        표[id_] = {"F": float(f[1]) if f else 0.0, "solid": "solid: true" in t, "star": "star: true" in t,
+        nm = re.search(r'name: "([^"]*)"', t)
+        표[id_] = {"name": nm[1] if nm else id_, "F": float(f[1]) if f else 0.0, "solid": "solid: true" in t, "star": "star: true" in t,
                    "rho": float(a[1]) if a else None, "T": float(a[2]) if a else None}
     return 표
 
 
 _로켓천체 = _로켓천체표()
+로켓_천체이름 = {k: v["name"] for k, v in _로켓천체.items()}
 _로켓배율 = {k: v["F"] for k, v in _로켓천체.items() if v["F"]}
 # 테라포밍 (rocket.html TF_* · habitOf · tfDiff · tfCost · tfDur 와 같게)
 로켓_테라T = (180, 400)
@@ -2407,6 +2409,10 @@ async def 로켓이용료설정(request: Request):
 로켓_지구충돌 = 0.1
 로켓_충돌최소초 = 20                 # 발사 뒤 이만큼 지나야 충돌 확인 (발사·통과를 빨리 반복해 캐논을 부수지 못하게)
 _로켓발사표 = {}                     # uid → (토큰, 지구 캐논 id 들, 시각) — 한 사람에 하나 (새로 발사하면 바뀜)
+# 캐논 대응 (2026-12-01): 스텔스 확률·방어막은 브라우저가 알려 줌(상한만 서버), 요격 미사일은 쏠 때마다 서버가 발사비를 받고 굴림
+로켓_스텔스최대 = 0.7
+로켓_요격비 = 500_000
+로켓_요격확률 = 0.5
 with _db락:
     tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_cannons (id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT, body TEXT, allow TEXT DEFAULT '[]', "
                          "kills INTEGER DEFAULT 0, created TEXT)")
@@ -2523,19 +2529,36 @@ async def 로켓발사(request: Request):
     _쓰기요청_확인(request)
     uid = str(_로그인유저(request)["id"])
     _로켓발사표.pop(uid, None)
+    try:
+        b = await request.json()
+    except ValueError:
+        b = {}
+    try:
+        스텔스 = min(로켓_스텔스최대, max(0.0, float(b.get("stealth", 0) or 0)))
+    except (TypeError, ValueError):
+        스텔스 = 0.0
+    숨음 = False
     with _db락:
         적 = _로켓적캐논(uid, "earth")
         if not 적:
             return {"ok": True, "shot": None, "token": None}
-        if secrets.randbelow(10_000) < 로켓_지구격추 * 10_000:
+        if secrets.randbelow(10_000) < 스텔스 * 10_000:
+            숨음 = True
+        elif secrets.randbelow(10_000) < 로켓_지구격추 * 10_000:
             i, o, n, _ = 적[secrets.randbelow(len(적))]
+            if b.get("shield"):                                  # 방어막이 막음 — 우주선은 살고 충돌 확인도 계속
+                _로켓알림(o, f"🛡️ 지구 오비탈 캐논이 {_로켓이름(uid)}님의 로켓을 쐈지만 방어막에 막혔어요")
+                tools.conn.commit()
+                토큰 = secrets.token_hex(8)
+                _로켓발사표[uid] = (토큰, [x[0] for x in 적], time.time())
+                return {"ok": True, "shot": None, "blocked": {"id": i, "owner": n}, "token": 토큰}
             tools.cursor.execute("UPDATE rocket_cannons SET kills = kills + 1 WHERE id = ?", (i,))
             _로켓알림(o, f"🛰️💥 지구 오비탈 캐논이 {_로켓이름(uid)}님의 로켓을 발사 중에 격추했어요")
             tools.conn.commit()
             return {"ok": True, "shot": {"id": i, "owner": n}, "token": None}
     토큰 = secrets.token_hex(8)
     _로켓발사표[uid] = (토큰, [x[0] for x in 적], time.time())
-    return {"ok": True, "shot": None, "token": 토큰}
+    return {"ok": True, "shot": None, "hidden": 숨음, "token": 토큰}
 
 
 @app.post("/api/rocket/cannon/pass")
@@ -2576,10 +2599,157 @@ async def 로켓캐논격추(request: Request):
     with _db락:
         적 = [x for x in _로켓적캐논(uid, str(b.get("body", ""))) if x[0] == int(b.get("id", 0))]
         if 적:
-            tools.cursor.execute("UPDATE rocket_cannons SET kills = kills + 1 WHERE id = ?", (적[0][0],))
-            _로켓알림(적[0][1], f"🛰️💥 {적[0][3]} 오비탈 캐논이 {_로켓이름(uid)}님의 우주선을 격추했어요")
+            천체 = 로켓_천체이름.get(적[0][3], 적[0][3])
+            if b.get("blocked"):
+                _로켓알림(적[0][1], f"🛡️ {천체} 오비탈 캐논이 {_로켓이름(uid)}님의 우주선을 쐈지만 방어막에 막혔어요")
+            else:
+                tools.cursor.execute("UPDATE rocket_cannons SET kills = kills + 1 WHERE id = ?", (적[0][0],))
+                _로켓알림(적[0][1], f"🛰️💥 {천체} 오비탈 캐논이 {_로켓이름(uid)}님의 우주선을 격추했어요")
             tools.conn.commit()
     return {"ok": True}
+
+
+@app.post("/api/rocket/cannon/strike")
+async def 로켓캐논요격(request: Request):
+    """요격 미사일 — 발사비(저장 SW)를 받고 로켓_요격확률로 남의 캐논을 부숨. 미사일을 실었는지는 브라우저 말을 믿지만 쏠 때마다 돈이 들어 막 쏘진 못함"""
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("rocket-strike", uid), 5)
+    b = await request.json()
+    cid = int(b.get("id", 0) or 0)
+    with _db락:
+        적 = [x for x in _로켓적캐논(uid) if x[0] == cid]
+        if not 적:
+            raise HTTPException(status_code=400, detail="노릴 수 있는 캐논이 아니에요 (이미 부서졌거나 나를 허락한 캐논).")
+        i, o, n, body = 적[0]
+        d = _로켓저장SW(uid)
+        있음 = float((d or {}).get("sw", 0) or 0)
+        if not d or 있음 < 로켓_요격비:
+            raise HTTPException(status_code=400, detail=f"발사비 {로켓_요격비:,} SW 가 모자라요 (저장된 SW {int(있음):,}).")
+        d["sw"] = 있음 - 로켓_요격비
+        tools.cursor.execute("UPDATE rocket_saves SET data = ?, updated = ? WHERE user_id = ?",
+                             (json.dumps(d, ensure_ascii=False), datetime.now().isoformat(timespec="seconds"), uid))
+        명중 = secrets.randbelow(10_000) < 로켓_요격확률 * 10_000
+        천체 = 로켓_천체이름.get(body, body)
+        if 명중:
+            tools.cursor.execute("DELETE FROM rocket_cannons WHERE id = ?", (i,))
+            _로켓알림(o, f"🎯💥 {_로켓이름(uid)}님의 요격 미사일에 {천체} 오비탈 캐논이 부서졌어요")
+        else:
+            _로켓알림(o, f"🎯 {천체} 오비탈 캐논이 {_로켓이름(uid)}님의 요격 미사일을 피했어요")
+        tools.conn.commit()
+    print(f"[{datetime.now()}] 로켓 캐논 요격 {uid} → {o} {body}: {'명중' if 명중 else '빗나감'}")
+    return {"ok": True, "hit": 명중, "cost": 로켓_요격비, "owner": n, "sw": d["sw"]}
+
+
+# ── 주간 챌린지 (2026-12-01) ──
+#   주마다(한국 시각 월요일) 과제 하나 — 모두 같은 조건. 기록은 rocket_challenge (주·사람마다 최고 하나), 순위는 보여 주기만.
+#   설계 값(cost)은 서버가 rocket.html PARTS 값으로 다시 세고, 부품 수·값·승무원 조건도 서버가 봄. 연료·시간·고도·속도 점수는 브라우저 계산(SW 와 같은 수준).
+로켓_챌린지시작 = date(2026, 1, 5)          # 월요일 — 여기서부터 주 번호
+로켓_챌린지 = [
+    {"key": "cheap_moon", "title": "저예산 달 착륙", "desc": "가장 싼 로켓으로 달에 착륙하기", "goal": "land", "body": "moon", "score": "cost", "reward": 500_000},
+    {"key": "fuel_orbit", "title": "연료 아껴 지구 궤도", "desc": "연료를 가장 적게 써서 지구 궤도에 오르기", "goal": "orbit", "body": "earth", "score": "fuel", "limit": {"parts": 20}, "reward": 300_000},
+    {"key": "fast_mars", "title": "화성 최단 착륙", "desc": "점화부터 가장 빨리 화성에 착륙하기", "goal": "land", "body": "mars", "score": "time", "reward": 1_000_000},
+    {"key": "alt_small", "title": "작은 로켓 최고 고도", "desc": "부품 6개 이하·설계 값 1만 SW 이하로 지구에서 가장 높이", "goal": "alt", "body": "earth", "score": "alt", "limit": {"parts": 6, "cost": 10_000}, "reward": 200_000},
+    {"key": "moon_return", "title": "달 왕복 (유인)", "desc": "승무원을 태우고 달에 착륙했다가 지구로 무사히 돌아오기 — 가장 싼 로켓으로", "goal": "return", "body": "moon", "score": "cost", "limit": {"crew": 1}, "reward": 1_500_000},
+    {"key": "speed_cheap", "title": "50만 SW 최고 속도", "desc": "설계 값 50만 SW 이하 로켓으로 가장 빠르게", "goal": "speed", "body": None, "score": "speed", "limit": {"cost": 500_000}, "reward": 500_000},
+    {"key": "cheap_orbit", "title": "가장 싼 지구 궤도", "desc": "가장 싼 로켓으로 지구 궤도에 오르기", "goal": "orbit", "body": "earth", "score": "cost", "reward": 200_000},
+    {"key": "fast_jupiter", "title": "목성 최단 궤도", "desc": "점화부터 가장 빨리 목성 궤도에 오르기", "goal": "orbit", "body": "jupiter", "score": "time", "reward": 2_000_000},
+]
+_로켓낮을수록 = {"cost", "fuel", "time"}
+with _db락:
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_challenge (week INTEGER, user_id TEXT, score REAL, data TEXT, at TEXT, PRIMARY KEY (week, user_id))")
+    tools.conn.commit()
+
+
+def _로켓부품값표():
+    """rocket.html PARTS → {id: price} (챌린지 설계 값 계산용)"""
+    try:
+        글 = open(os.path.join(STATIC_DIR, "rocket.html"), encoding="utf-8").read()
+        칸 = 글.split("const PARTS = {", 1)[1].split("\n};", 1)[0]
+    except (OSError, IndexError):
+        return {}
+    return {m[1]: int(m[2]) for m in re.finditer(r'^\s+([a-z0-9]+): \{ name: "[^"]*",.*?\bprice: (\d+)', 칸, re.M)}
+
+
+_로켓부품값 = _로켓부품값표()
+
+
+def _로켓주(t=None):
+    """(주 번호, 그 주가 끝나는 시각 ms)"""
+    지금 = t or datetime.now()
+    n = (지금.date() - 로켓_챌린지시작).days // 7
+    끝 = datetime.combine(로켓_챌린지시작 + timedelta(days=7 * (n + 1)), datetime.min.time())
+    return n, int(끝.timestamp() * 1000)
+
+
+def _로켓과제(n):
+    c = dict(로켓_챌린지[n % len(로켓_챌린지)])
+    c.setdefault("limit", {})
+    return c
+
+
+def _로켓챌린지순위(n, score):
+    순서 = "ASC" if score in _로켓낮을수록 else "DESC"
+    return _조회(f"SELECT c.user_id, COALESCE(u.name, '익명'), c.score FROM rocket_challenge c LEFT JOIN users u ON u.user_id = c.user_id "
+                f"WHERE c.week = ? ORDER BY c.score {순서}, c.at ASC", (n,))
+
+
+@app.get("/api/rocket/challenge")
+def 로켓챌린지(request: Request):
+    내 = str((request.session.get("user") or {}).get("id", ""))
+    n, 끝 = _로켓주()
+    c = _로켓과제(n)
+    행 = _로켓챌린지순위(n, c["score"])
+    mine = next(({"rank": i + 1, "score": s} for i, (u, _, s) in enumerate(행) if u == 내), None)
+    p = _로켓과제(n - 1)
+    지난 = _로켓챌린지순위(n - 1, p["score"])[:3]
+    return {"ok": True, "week": n, "ends": 끝, "ch": c, "mine": mine,
+            "rows": [{"name": nm, "score": s, "me": u == 내} for u, nm, s in 행[:10]],
+            "prev": {"title": p["title"], "score": p["score"], "rows": [{"name": nm, "score": s} for _, nm, s in 지난]}}
+
+
+@app.post("/api/rocket/challenge")
+async def 로켓챌린지기록(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("rocket-ch", uid), 3)
+    b = await request.json()
+    n, _ = _로켓주()
+    if int(b.get("week", -1)) != n:
+        raise HTTPException(status_code=400, detail="챌린지 주가 바뀌었어요 — 새 과제로 다시 해 주세요.")
+    c = _로켓과제(n)
+    try:
+        d = _로켓설계정리(b.get("design"))
+        score = float(b.get("score"))
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail="설계·점수가 이상해요.")
+    if any(p["id"] not in _로켓부품값 for p in d["parts"]):
+        raise HTTPException(status_code=400, detail="모르는 부품이 있어요.")
+    값 = sum(_로켓부품값[p["id"]] for p in d["parts"])
+    L = c["limit"]
+    if L.get("parts") and len(d["parts"]) > L["parts"]:
+        raise HTTPException(status_code=400, detail=f"부품은 {L['parts']}개까지예요.")
+    if L.get("cost") and 값 > L["cost"]:
+        raise HTTPException(status_code=400, detail=f"설계 값은 {L['cost']:,} SW 까지예요.")
+    if L.get("crew") and (d.get("crew", 0) < L["crew"] or int(b.get("crew", 0) or 0) < L["crew"]):
+        raise HTTPException(status_code=400, detail=f"승무원 {L['crew']}명 이상이어야 해요.")
+    if c["score"] == "cost":
+        score = 값
+    if not math.isfinite(score) or score < 0 or score > 1e15 or (c["score"] not in _로켓낮을수록 and score <= 0):
+        raise HTTPException(status_code=400, detail="점수가 이상해요.")
+    낮을 = c["score"] in _로켓낮을수록
+    with _db락:
+        tools.cursor.execute("SELECT score FROM rocket_challenge WHERE week = ? AND user_id = ?", (n, uid))
+        r = tools.cursor.fetchone()
+        좋아짐 = r is None or (score < r[0] if 낮을 else score > r[0])
+        if 좋아짐:
+            tools.cursor.execute("INSERT OR REPLACE INTO rocket_challenge (week, user_id, score, data, at) VALUES (?, ?, ?, ?, ?)",
+                                 (n, uid, score, json.dumps(d, ensure_ascii=False), datetime.now().isoformat(timespec="seconds")))
+            tools.conn.commit()
+        best = score if 좋아짐 else r[0]
+    행 = _로켓챌린지순위(n, c["score"])
+    rank = next((i + 1 for i, (u, _, _) in enumerate(행) if u == uid), None)
+    return {"ok": True, "score": score, "best": best, "improved": 좋아짐, "rank": rank, "reward": c["reward"] if r is None else 0}
 
 
 @app.get("/trpg")
