@@ -2205,7 +2205,7 @@ def _로켓천체표():
     for id_, t in 모음.items():
         f = re.search(r'\bF: ([\d.]+)', t)
         a = re.search(r'atm: \{ rho: ([\d.e+-]+),.*?\bT: ([\d.]+)', t)
-        표[id_] = {"F": float(f[1]) if f else 0.0, "solid": "solid: true" in t,
+        표[id_] = {"F": float(f[1]) if f else 0.0, "solid": "solid: true" in t, "star": "star: true" in t,
                    "rho": float(a[1]) if a else None, "T": float(a[2]) if a else None}
     return 표
 
@@ -2395,6 +2395,190 @@ async def 로켓이용료설정(request: Request):
         tools.conn.commit()
     if not n:
         raise HTTPException(status_code=403, detail="내 행성이 아니에요.")
+    return {"ok": True}
+
+
+# ── 오비탈 캐논 (2026-12-01) ──
+#   주인이 행성 궤도에 띄움(설치비는 서버가 저장 SW 에서 뺌). 허용 안 된 사람의 비행체가 그 중력권에 들어오면 격추(브라우저가 판정).
+#   지구 캐논은 발사할 때 20% 확률로 격추, 살아남아 우주에 닿으면 10% 확률로 캐논과 충돌해 둘 다 폭발(캐논 사라짐) — 이 두 확률은 서버가 굴림.
+로켓_캐논설치비 = 2_500_000
+로켓_캐논최대 = 3                    # 1인
+로켓_지구격추 = 0.2
+로켓_지구충돌 = 0.1
+로켓_충돌최소초 = 20                 # 발사 뒤 이만큼 지나야 충돌 확인 (발사·통과를 빨리 반복해 캐논을 부수지 못하게)
+_로켓발사표 = {}                     # uid → (토큰, 지구 캐논 id 들, 시각) — 한 사람에 하나 (새로 발사하면 바뀜)
+with _db락:
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_cannons (id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT, body TEXT, allow TEXT DEFAULT '[]', "
+                         "kills INTEGER DEFAULT 0, created TEXT)")
+    tools.conn.commit()
+
+
+def _로켓적캐논(uid, body=None):
+    """uid 에게 적대적인 캐논 [(id, owner, owner 이름, body)] — _db락 안에서"""
+    tools.cursor.execute("SELECT c.id, c.owner, COALESCE(u.name, '익명'), c.body, c.allow FROM rocket_cannons c LEFT JOIN users u ON u.user_id = c.owner"
+                         + (" WHERE c.body = ?" if body else ""), (body,) if body else ())
+    out = []
+    for i, o, n, b, a in tools.cursor.fetchall():
+        try:
+            허용 = set(json.loads(a or "[]"))
+        except ValueError:
+            허용 = set()
+        if o != uid and uid not in 허용:
+            out.append((i, o, n, b))
+    return out
+
+
+def _로켓알림(user_id, why):
+    tools.cursor.execute("INSERT INTO rocket_credits (user_id, amount, why, created) VALUES (?, 0, ?, ?)", (user_id, why, datetime.now().isoformat(timespec="seconds")))
+
+
+def _로켓이름(uid):
+    tools.cursor.execute("SELECT COALESCE(name, '익명') FROM users WHERE user_id = ?", (uid,))
+    return (tools.cursor.fetchone() or ["익명"])[0]
+
+
+@app.get("/api/rocket/cannons")
+def 로켓캐논목록(request: Request):
+    내 = str((request.session.get("user") or {}).get("id", ""))
+    행 = _조회("SELECT c.id, c.owner, COALESCE(u.name, '익명'), c.body, c.allow, c.kills, c.created FROM rocket_cannons c "
+              "LEFT JOIN users u ON u.user_id = c.owner ORDER BY c.id")
+    out = []
+    for i, o, n, b, a, k, t in 행:
+        허용 = json.loads(a or "[]")
+        out.append({"id": i, "owner": n, "body": b, "kills": k, "created": t, "mine": o == 내, "safe": o == 내 or 내 in 허용,
+                    **({"allow": 허용} if o == 내 else {})})
+    return {"ok": True, "cannons": out}
+
+
+@app.get("/api/rocket/players")
+def 로켓플레이어(request: Request):
+    _로그인유저(request)
+    return {"ok": True, "players": [{"id": u, "name": n} for u, n in _조회(
+        "SELECT r.user_id, COALESCE(u.name, '익명') FROM rocket_saves r LEFT JOIN users u ON u.user_id = r.user_id ORDER BY u.name")]}
+
+
+@app.post("/api/rocket/cannon/deploy")
+async def 로켓캐논설치(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("rocket-cannon", uid), 3)
+    b = await request.json()
+    body = str(b.get("body", ""))
+    t = _로켓천체.get(body)
+    if not t or t["star"]:
+        raise HTTPException(status_code=400, detail="행성·위성 궤도에만 띄울 수 있어요.")
+    with _db락:
+        tools.cursor.execute("SELECT body FROM rocket_cannons WHERE owner = ?", (uid,))
+        내것 = [r[0] for r in tools.cursor.fetchall()]
+        if len(내것) >= 로켓_캐논최대:
+            raise HTTPException(status_code=400, detail=f"오비탈 캐논은 {로켓_캐논최대}개까지예요.")
+        if body in 내것:
+            raise HTTPException(status_code=400, detail="이 천체엔 이미 내 캐논이 있어요.")
+        d = _로켓저장SW(uid)
+        있음 = float((d or {}).get("sw", 0) or 0)
+        if not d or 있음 < 로켓_캐논설치비:
+            raise HTTPException(status_code=400, detail=f"설치비 {로켓_캐논설치비:,} SW 가 모자라요 (저장된 SW {int(있음):,}).")
+        d["sw"] = 있음 - 로켓_캐논설치비
+        tools.cursor.execute("UPDATE rocket_saves SET data = ?, updated = ? WHERE user_id = ?",
+                             (json.dumps(d, ensure_ascii=False), datetime.now().isoformat(timespec="seconds"), uid))
+        tools.cursor.execute("INSERT INTO rocket_cannons (owner, body, allow, kills, created) VALUES (?, ?, '[]', 0, ?)",
+                             (uid, body, datetime.now().isoformat(timespec="seconds")))
+        tools.conn.commit()
+    print(f"[{datetime.now()}] 로켓 오비탈 캐논 설치 {uid}: {body}")
+    return {"ok": True, "cost": 로켓_캐논설치비, "sw": d["sw"]}
+
+
+@app.post("/api/rocket/cannon/allow")
+async def 로켓캐논허용(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    b = await request.json()
+    허용 = [str(x) for x in (b.get("users") or []) if re.fullmatch(r"\d{5,25}", str(x))][:200]
+    with _db락:
+        tools.cursor.execute("UPDATE rocket_cannons SET allow = ? WHERE id = ? AND owner = ?", (json.dumps(허용), int(b.get("id", 0)), uid))
+        n = tools.cursor.rowcount
+        tools.conn.commit()
+    if not n:
+        raise HTTPException(status_code=403, detail="내 캐논이 아니에요.")
+    return {"ok": True}
+
+
+@app.post("/api/rocket/cannon/remove")
+async def 로켓캐논철거(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    b = await request.json()
+    with _db락:
+        tools.cursor.execute("DELETE FROM rocket_cannons WHERE id = ? AND owner = ?", (int(b.get("id", 0)), uid))
+        n = tools.cursor.rowcount
+        tools.conn.commit()
+    if not n:
+        raise HTTPException(status_code=403, detail="내 캐논이 아니에요.")
+    return {"ok": True}
+
+
+@app.post("/api/rocket/launch")
+async def 로켓발사(request: Request):
+    """발사 순간 — 지구에 적대 캐논이 있으면 20% 로 격추 (서버가 굴림). 살면 충돌 확인용 토큰"""
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _로켓발사표.pop(uid, None)
+    with _db락:
+        적 = _로켓적캐논(uid, "earth")
+        if not 적:
+            return {"ok": True, "shot": None, "token": None}
+        if secrets.randbelow(10_000) < 로켓_지구격추 * 10_000:
+            i, o, n, _ = 적[secrets.randbelow(len(적))]
+            tools.cursor.execute("UPDATE rocket_cannons SET kills = kills + 1 WHERE id = ?", (i,))
+            _로켓알림(o, f"🛰️💥 지구 오비탈 캐논이 {_로켓이름(uid)}님의 로켓을 발사 중에 격추했어요")
+            tools.conn.commit()
+            return {"ok": True, "shot": {"id": i, "owner": n}, "token": None}
+    토큰 = secrets.token_hex(8)
+    _로켓발사표[uid] = (토큰, [x[0] for x in 적], time.time())
+    return {"ok": True, "shot": None, "token": 토큰}
+
+
+@app.post("/api/rocket/cannon/pass")
+async def 로켓캐논통과(request: Request):
+    """발사에서 살아남아 우주에 닿음 — 10% 로 지구 캐논과 충돌 (캐논 사라짐, 우주선도 폭발). 토큰은 한 번만"""
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    b = await request.json()
+    t = _로켓발사표.get(uid)
+    if not t or t[0] != str(b.get("token", "")):
+        return {"ok": True, "collide": None}
+    if time.time() - t[2] < 로켓_충돌최소초:                  # 너무 빨리 옴 → 그때 다시 물어보라고
+        return {"ok": True, "collide": None, "wait": 로켓_충돌최소초 - (time.time() - t[2]) + 0.5}
+    del _로켓발사표[uid]
+    if secrets.randbelow(10_000) >= 로켓_지구충돌 * 10_000:
+        return {"ok": True, "collide": None}
+    with _db락:
+        tools.cursor.execute(f"SELECT c.id, c.owner, COALESCE(u.name, '익명') FROM rocket_cannons c LEFT JOIN users u ON u.user_id = c.owner "
+                             f"WHERE c.id IN ({','.join('?' * len(t[1]))})", t[1])
+        남은 = tools.cursor.fetchall()
+        if not 남은:
+            return {"ok": True, "collide": None}
+        i, o, n = 남은[secrets.randbelow(len(남은))]
+        tools.cursor.execute("DELETE FROM rocket_cannons WHERE id = ?", (i,))
+        _로켓알림(o, f"💥 지구 오비탈 캐논이 {_로켓이름(uid)}님의 우주선과 부딪혀 폭발했어요 (캐논 잃음)")
+        tools.conn.commit()
+    print(f"[{datetime.now()}] 로켓 오비탈 캐논 충돌 파괴 {o} ← {uid}")
+    return {"ok": True, "collide": {"id": i, "owner": n}}
+
+
+@app.post("/api/rocket/cannon/hit")
+async def 로켓캐논격추(request: Request):
+    """다른 천체 캐논에 격추됨 (브라우저 판정) — 기록·주인 알림만"""
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("rocket-hit", uid), 5)
+    b = await request.json()
+    with _db락:
+        적 = [x for x in _로켓적캐논(uid, str(b.get("body", ""))) if x[0] == int(b.get("id", 0))]
+        if 적:
+            tools.cursor.execute("UPDATE rocket_cannons SET kills = kills + 1 WHERE id = ?", (적[0][0],))
+            _로켓알림(적[0][1], f"🛰️💥 {적[0][3]} 오비탈 캐논이 {_로켓이름(uid)}님의 우주선을 격추했어요")
+            tools.conn.commit()
     return {"ok": True}
 
 
