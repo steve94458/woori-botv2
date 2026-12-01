@@ -2062,6 +2062,10 @@ async function pushSave() {
       headers: { "Content-Type": "application/json", "X-Requested-With": "uri-web" }, body: JSON.stringify({ data: S }) });
     const j = await r.json().catch(() => null);
     ok = r.ok;
+    if (j && Array.isArray(j.partsAdded) && j.partsAdded.length) {      // 관리자가 넣어 준 부품
+      const got = j.partsAdded.filter((id) => PARTS[id] && !S.owned.includes(id));
+      if (got.length) { S.owned.push(...got); toast(`🎁 부품을 받았어요: ${got.map((id) => PARTS[id].name).join(", ")}`); sfx.reward(); renderShop(); renderPalette(); }
+    }
     if (j && j.designsAdded && Object.keys(j.designsAdded).length) {   // 관리자가 넣어 준 설계
       for (const [k, d] of Object.entries(j.designsAdded)) { if (!S.designs[k]) toast(`📐 설계 '${k}'를 받았어요 — 저장한 설계 목록에 있어요`); S.designs[k] = d; }
       renderDesigns(); save();

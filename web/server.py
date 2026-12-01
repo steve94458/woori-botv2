@@ -1375,6 +1375,8 @@ with _db락:
     tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_saves (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated TEXT)")
     # 관리자가 넣어 주는 설계 — 열린 창이 옛 저장으로 덮어도 저장 때마다 다시 끼워 넣고, 브라우저가 받아서 다시 보내면 지운다
     tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_gift_designs (user_id TEXT, name TEXT, data TEXT, PRIMARY KEY (user_id, name))")
+    # 관리자가 넣어 준 부품 (2026-12-01) — 저장할 때마다 owned 에 있게 해 줌 (열린 창이 옛 owned 로 덮어도 안 사라짐), 줄은 지우지 않음
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_gift_parts (user_id TEXT, part TEXT, PRIMARY KEY (user_id, part))")
     tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_wallet (user_id TEXT PRIMARY KEY, bucket REAL, bucket_t REAL, "
                          "ex_sum REAL DEFAULT 0, ex_t REAL DEFAULT 0, won_total INTEGER DEFAULT 0, sw_total REAL DEFAULT 0)")
     for 열 in ("buy_sum REAL DEFAULT 0", "buy_t REAL DEFAULT 0", "buy_won INTEGER DEFAULT 0", "buy_sw REAL DEFAULT 0"):
@@ -1907,6 +1909,14 @@ async def 로켓저장(request: Request):
                 tools.cursor.execute("DELETE FROM rocket_gift_designs WHERE user_id = ? AND name = ?", (uid, 이름))
             else:
                 data["designs"][이름] = 받은설계[이름] = json.loads(설계)
+        받은부품 = []
+        tools.cursor.execute("SELECT part FROM rocket_gift_parts WHERE user_id = ?", (uid,))
+        for (부품,) in tools.cursor.fetchall():
+            if not isinstance(data.get("owned"), list):
+                data["owned"] = []
+            if 부품 not in data["owned"]:
+                data["owned"].append(부품)
+                받은부품.append(부품)
         # 남이 낸 행성 이용료 (rocket_credits) — 저장할 때 SW 에 더하고 지움, 브라우저도 그만큼 더함
         tools.cursor.execute("SELECT id, amount, why FROM rocket_credits WHERE user_id = ?", (uid,))
         받을돈 = tools.cursor.fetchall()
@@ -1921,7 +1931,7 @@ async def 로켓저장(request: Request):
         tools.conn.commit()
     if 깎음:
         print(f"[{datetime.now()}] 로켓 SW 증가 깎음 {uid}: {옛:.0f} → 요청 {float(몸['data'].get('sw', 0)):.0f} → {새:.0f}")
-    return {"ok": True, "sw": 새, "clamped": 깎음, "designsAdded": 받은설계,
+    return {"ok": True, "sw": 새, "clamped": 깎음, "designsAdded": 받은설계, "partsAdded": 받은부품,
             "credits": [{"amount": r[1], "why": r[2]} for r in 받을돈]}
 
 
