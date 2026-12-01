@@ -1305,6 +1305,7 @@ function coolRails(F, dt) {
 const PHYS_MAX_WARP = 10;
 // 엔진을 켠 채로도 대기 밖(대기 꼭대기 + 1 km 위)이면 여기까지 — 걸음을 0.2초로 키워 숫자 적분 (2026-11-30)
 const THRUST_MAX_WARP = 1000, FAST_STEP = 0.2;
+const AP_ATM_WARP = 50;   // 자동항법 중엔 대기·낮은 고도에서도 ×50 (걸음은 0.02초 그대로라 물리는 같음)
 // 행성 중력권 밖(항성 중력권)에선 ×1만·걸음 2초 — 광속 추진기로 오래 가속할 때
 const DEEP_MAX_WARP = 10000, DEEP_STEP = 2;
 // 다리 없이 내려앉아도 되는 속도 (2026-11-30 6 → 8: 캡슐+열 방패+낙하산이 6.2~6.8 m/s로 내려와 승무원이 계속 죽었음)
@@ -1664,7 +1665,7 @@ function fastOK(F) {
 const RAILS_MAX_WARP = 1e7, VOID_MAX_WARP = 1e11;   // 성간 공간에선 엔진 끄고 ×1,000억까지 (직선 이동)
 function maxWarp(F) {
   const B = BODIES[F.body];
-  return canRails(F) ? (B.void ? VOID_MAX_WARP : RAILS_MAX_WARP) : !fastOK(F) ? PHYS_MAX_WARP : B.star || B.void ? DEEP_MAX_WARP : THRUST_MAX_WARP;
+  return canRails(F) ? (B.void ? VOID_MAX_WARP : RAILS_MAX_WARP) : !fastOK(F) ? (F.ap ? AP_ATM_WARP : PHYS_MAX_WARP) : B.star || B.void ? DEEP_MAX_WARP : THRUST_MAX_WARP;
 }
 /** 성간 공간에서 가장 가까운 항성 {S, d(m), eta(초 — 지금 속도로 경계까지, 안 가면 Infinity)} — 진행 방향에 있는 별을 먼저 */
 /* ---------- 자동항법 (2026-12-01) ----------
@@ -2240,7 +2241,7 @@ function advance(F, dt, warp) {
   if (F.crashed) return evs;
   if (F.landed && warp > PHYS_MAX_WARP && canRails(F)) { F.t += dt; coolRails(F, dt); F.gNow = 0; return evs; }
   if (warp <= PHYS_MAX_WARP || !canRails(F)) {
-    const fast = warp > PHYS_MAX_WARP;                     // 엔진 켜고 빨리 감기 — 걸음을 키우고, 대기·땅 가까이 오면 멈춤
+    const fast = warp > PHYS_MAX_WARP && !(F.ap && !fastOK(F));   // 엔진 켜고 빨리 감기 — 걸음을 키우고, 대기·땅 가까이 오면 멈춤 (자동항법의 대기 ×50 은 걸음 그대로)
     const n = Math.min(fast ? 2000 : 800, Math.ceil(dt / (warp > THRUST_MAX_WARP ? DEEP_STEP : fast ? FAST_STEP : 0.02)));
     const h = dt / n;
     for (let i = 0; i < n; i++) {
@@ -3866,7 +3867,7 @@ let F = null, warpI = 0, mapMode = false, mapFocus = "cur", zoom = 1, mapZoom = 
 // 지도 이동: mapPan = 화면 가운데가 초점 천체에서 떨어진 거리(m), mapBase = 손댄 뒤엔 기준 크기를 고정(안 그러면 궤도가 바뀔 때 화면이 밀림)
 let mapPan = [0, 0], mapBase = null, mapView = null;
 function mapReset() { mapZoom = 1; mapPan = [0, 0]; mapBase = null; }
-const WARPS = [1, 2, 4, 10, 50, 100, 1000, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11];   // 1e8 부터는 성간 공간 전용
+const WARPS = [1, 2, 4, 10, 50, 100, 300, 1000, 3000, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11];   // 1e8 부터는 성간 공간 전용
 const keys = {};
 const stars = Array.from({ length: 220 }, () => [Math.random(), Math.random(), Math.random() * 1.4 + 0.3]);
 let debris = [];
@@ -4289,10 +4290,19 @@ function apCancel(why) {
   F.ap = null; F.apWaitUntil = 0; F.sas = "hold"; F.sasAng = F.ang;
   toast(`🤖 ${why}`); updateCtrl();
 }
-/** 자동항법 중 시간 가속: 기다리는 동안 남은 시간의 1/3 쯤씩 (3초 안에 닿게), 일하는 동안엔 착륙 ×10까지 */
+/** 자동항법 중 시간 가속: 기다리는 동안 남은 시간의 1/3 쯤씩 (3초 안에 닿게), 일하는 동안엔 착륙 ×10까지 (궤도 올리기·원 궤도는 더 빨리) */
+const AP_BURN_WARP = 100;   // 궤도 올리기·원 궤도 분사는 대기 밖이면 ×100
 function apWarp() {
   if (!F || !F.ap) return;
   const wait = (F.apWaitUntil || 0) - F.t, cap = maxWarp(F);
+  if (F.ap.mode === "orbit" || F.ap.mode === "circ") {          // 일하는 동안에도 빨리 — 대기 안 ×50, 대기 밖 분사 ×100, 엔진 끈 채 기다림은 ×10 이상
+    const work = canRails(F) ? PHYS_MAX_WARP : !fastOK(F) ? AP_ATM_WARP : AP_BURN_WARP;   // 레일(엔진 끔·발사대)이면 ×10 — 넘으면 자동항법이 안 돎
+    const want = Math.min(cap, wait > 6 ? Math.max(wait, work) : work);   // 한 화면이 최대 0.05초라 한 번에 남은 시간의 5% 넘게 안 감
+    let i = 0;
+    while (i + 1 < WARPS.length && WARPS[i + 1] <= want) i++;
+    if (i !== warpI) setWarp(i);
+    return;
+  }
   if (wait > 6) {
     let i = 0;
     while (i + 1 < WARPS.length && WARPS[i + 1] <= Math.min(wait / 3, cap)) i++;
