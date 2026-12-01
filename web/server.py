@@ -1907,6 +1907,13 @@ async def 로켓저장(request: Request):
                 tools.cursor.execute("DELETE FROM rocket_gift_designs WHERE user_id = ? AND name = ?", (uid, 이름))
             else:
                 data["designs"][이름] = 받은설계[이름] = json.loads(설계)
+        # 남이 낸 행성 이용료 (rocket_credits) — 저장할 때 SW 에 더하고 지움, 브라우저도 그만큼 더함
+        tools.cursor.execute("SELECT id, amount, why FROM rocket_credits WHERE user_id = ?", (uid,))
+        받을돈 = tools.cursor.fetchall()
+        if 받을돈:
+            새 += sum(r[1] for r in 받을돈)
+            data["sw"] = 새
+            tools.cursor.execute(f"DELETE FROM rocket_credits WHERE id IN ({','.join('?' * len(받을돈))})", [r[0] for r in 받을돈])
         tools.cursor.execute("UPDATE rocket_wallet SET bucket = ?, bucket_t = ? WHERE user_id = ?", (통, time.time(), uid))
         tools.cursor.execute("INSERT INTO rocket_saves (user_id, data, updated) VALUES (?, ?, ?) "
                              "ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated",
@@ -1914,7 +1921,8 @@ async def 로켓저장(request: Request):
         tools.conn.commit()
     if 깎음:
         print(f"[{datetime.now()}] 로켓 SW 증가 깎음 {uid}: {옛:.0f} → 요청 {float(몸['data'].get('sw', 0)):.0f} → {새:.0f}")
-    return {"ok": True, "sw": 새, "clamped": 깎음, "designsAdded": 받은설계}
+    return {"ok": True, "sw": 새, "clamped": 깎음, "designsAdded": 받은설계,
+            "credits": [{"amount": r[1], "why": r[2]} for r in 받을돈]}
 
 
 @app.get("/api/rocket/exchange")
@@ -2059,6 +2067,9 @@ def _로켓순위행들():
                          "terra": len(d.get("terra") or {}) if isinstance(d.get("terra"), dict) else 0})
         except Exception:
             continue
+    소유 = dict(_조회("SELECT owner, COUNT(*) FROM rocket_planets GROUP BY owner"))
+    for r in rows:
+        r["planets"] = 소유.get(r["uid"], 0)
     _로켓순위.update(t=time.time(), rows=rows)
     return rows
 
@@ -2163,6 +2174,120 @@ def 로켓공유지우기(code: str, request: Request):
         tools.conn.commit()
     if not n:
         raise HTTPException(status_code=404, detail="내가 공유한 설계가 아니에요.")
+    return {"ok": True}
+
+
+# ── 행성 소유 (2026-12-01) ──
+#   테라포밍을 먼저 끝낸 사람이 그 행성 주인(rocket_planets). 남이 그 행성에 착륙·위성 배치·기지 건설할 때 이용료를 낸다.
+#   낸 돈은 낸 사람의 저장 SW 에서 빼고, 주인 몫은 rocket_credits 에 쌓았다가 주인이 다음에 저장할 때 더한다 (주인의 열린 창이 덮어쓰지 않게).
+#   계산이 다 브라우저라 안 내고 버티는 건 못 막음 (SW 와 같은 수준).
+로켓_이용료최대 = 50_000_000
+with _db락:
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_planets (body TEXT PRIMARY KEY, owner TEXT, since TEXT, "
+                         "fee_land REAL, fee_sat REAL, fee_base REAL, earned REAL DEFAULT 0)")
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_credits (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, amount REAL, why TEXT, created TEXT)")
+    tools.conn.commit()
+
+
+def _로켓요금(v):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="이용료가 이상해요.")
+    if not math.isfinite(v) or not 0 <= v <= 로켓_이용료최대:
+        raise HTTPException(status_code=400, detail=f"이용료는 0 ~ {로켓_이용료최대:,} SW 예요.")
+    return round(v)
+
+
+@app.get("/api/rocket/planets")
+def 로켓행성목록(request: Request):
+    내 = str((request.session.get("user") or {}).get("id", ""))
+    행 = _조회("SELECT p.body, p.owner, COALESCE(u.name, '익명'), p.since, p.fee_land, p.fee_sat, p.fee_base, p.earned FROM rocket_planets p "
+              "LEFT JOIN users u ON u.user_id = p.owner")
+    return {"ok": True, "planets": {b: {"owner": 이름, "mine": o == 내, "since": t, "fees": {"land": fl, "sat": fs, "base": fb},
+                                        **({"earned": e} if o == 내 else {})} for b, o, 이름, t, fl, fs, fb, e in 행}}
+
+
+@app.post("/api/rocket/planet/claim")
+async def 로켓행성차지(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("rocket-claim", uid), 2)
+    b = await request.json()
+    body = str(b.get("body", ""))
+    if not re.fullmatch(r"[a-z0-9_]{1,16}", body) or body == "earth":
+        raise HTTPException(status_code=400, detail="그 천체는 가질 수 없어요.")
+    fees = {k: _로켓요금(b.get("fees", {}).get(k, 0)) for k in ("land", "sat", "base")}
+    with _db락:
+        d = _로켓저장SW(uid) or {}
+        끝 = False
+        if isinstance(d.get("terra"), dict) and d["terra"].get(body):
+            끝 = True
+        for 기지 in d.get("bases") or []:              # 저장에 끝난 테라포밍이 있어야 (시작 + 걸리는 시간 ≤ 지금)
+            if isinstance(기지, dict) and 기지.get("body") == body and isinstance(기지.get("tf"), dict):
+                try:
+                    if float(기지["tf"]["start"]) + float(기지["tf"]["dur"]) <= time.time() * 1000 + 60_000 and float(기지["tf"]["dur"]) >= 600_000:
+                        끝 = True
+                except (TypeError, ValueError, KeyError):
+                    pass
+        if not 끝:
+            raise HTTPException(status_code=400, detail="저장된 기록에 끝난 테라포밍이 없어요. 잠시 뒤 다시 해 주세요.")
+        tools.cursor.execute("INSERT OR IGNORE INTO rocket_planets (body, owner, since, fee_land, fee_sat, fee_base, earned) VALUES (?, ?, ?, ?, ?, ?, 0)",
+                             (body, uid, datetime.now().isoformat(timespec="seconds"), fees["land"], fees["sat"], fees["base"]))
+        tools.conn.commit()
+        tools.cursor.execute("SELECT owner FROM rocket_planets WHERE body = ?", (body,))
+        주인 = tools.cursor.fetchone()[0]
+    if 주인 == uid:
+        print(f"[{datetime.now()}] 로켓 행성 소유 {uid}: {body}")
+    return {"ok": True, "mine": 주인 == uid}
+
+
+@app.post("/api/rocket/planet/pay")
+async def 로켓이용료(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("rocket-pay", uid), 1)
+    b = await request.json()
+    body, kind = str(b.get("body", "")), str(b.get("kind", ""))
+    if kind not in ("land", "sat", "base"):
+        raise HTTPException(status_code=400, detail="잘못된 요청이에요.")
+    이름표 = {"land": "착륙료", "sat": "위성 궤도 사용료", "base": "기지 부지료"}
+    with _db락:
+        tools.cursor.execute(f"SELECT owner, fee_{kind} FROM rocket_planets WHERE body = ?", (body,))
+        r = tools.cursor.fetchone()
+        if not r or r[0] == uid:
+            return {"ok": True, "fee": 0}
+        주인, 요금 = r[0], float(r[1] or 0)
+        if 요금 <= 0:
+            return {"ok": True, "fee": 0}
+        d = _로켓저장SW(uid)
+        if not d:
+            raise HTTPException(status_code=400, detail="로켓 저장이 없어요.")
+        d["sw"] = float(d.get("sw", 0) or 0) - 요금         # 착륙료는 못 피하니 마이너스도 됨
+        tools.cursor.execute("UPDATE rocket_saves SET data = ?, updated = ? WHERE user_id = ?",
+                             (json.dumps(d, ensure_ascii=False), datetime.now().isoformat(timespec="seconds"), uid))
+        tools.cursor.execute("SELECT COALESCE(name, '익명') FROM users WHERE user_id = ?", (uid,))
+        낸이 = (tools.cursor.fetchone() or ["익명"])[0]
+        tools.cursor.execute("INSERT INTO rocket_credits (user_id, amount, why, created) VALUES (?, ?, ?, ?)",
+                             (주인, 요금, f"{낸이}님이 {body} {이름표[kind]}", datetime.now().isoformat(timespec="seconds")))
+        tools.cursor.execute("UPDATE rocket_planets SET earned = earned + ? WHERE body = ?", (요금, body))
+        tools.conn.commit()
+    return {"ok": True, "fee": 요금}
+
+
+@app.post("/api/rocket/planet/fees")
+async def 로켓이용료설정(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    b = await request.json()
+    fees = {k: _로켓요금(b.get(k)) for k in ("land", "sat", "base")}
+    with _db락:
+        tools.cursor.execute("UPDATE rocket_planets SET fee_land = ?, fee_sat = ?, fee_base = ? WHERE body = ? AND owner = ?",
+                             (fees["land"], fees["sat"], fees["base"], str(b.get("body", "")), uid))
+        n = tools.cursor.rowcount
+        tools.conn.commit()
+    if not n:
+        raise HTTPException(status_code=403, detail="내 행성이 아니에요.")
     return {"ok": True}
 
 

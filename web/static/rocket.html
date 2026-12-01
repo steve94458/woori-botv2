@@ -451,6 +451,10 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <div class="list" id="assets"></div>
     </div>
     <div class="panel" style="margin-bottom:12px">
+      <h2>👑 행성 소유</h2>
+      <div id="planets"></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px">
       <h2>🏠 행성 기지 · 🌱 테라포밍</h2>
       <div id="bases"></div>
     </div>
@@ -524,6 +528,9 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <p>상점 '기지' 칸의 <b>기지 핵심 모듈</b>을 싣고 지구 밖 단단한 땅에 착륙한 뒤 <b>🏠 기지 건설</b>을 누르면 기체가 기지가 돼요(천체마다 하나, 8곳까지). 승무원은 기지에 남고, 모듈·승무원이 많을수록 분당 수익이 커요.
         <b>거주 모듈</b>은 4명 더, <b>연료 정제소</b>는 시간당 연료 2 t(50 t까지)를 만들어서 그 천체에 내려온 로켓이 🏠 기지 창에서 연료를 채워 갈 수 있어요. 다른 로켓으로 내려와 <b>합치기</b>하면 기지가 커지고, 승무원을 내리고 태울 수도 있어요.
         <b>테라포밍</b>은 대기가 있고 생물이 살 만한 천체(온도 180~400 K, 대기가 너무 옅지 않음 — 화성·트라피스트-1 e·프록시마 b 등, 금성은 너무 뜨거워서 안 돼요)에서만 돼요. 기지에 <b>대기 생성기</b>와 승무원 2명이 있으면 SW를 내고 시작해요. 실제 시간으로 몇 시간 걸리고(살기 어려운 곳일수록 비싸고 오래, 온실 하나마다 50% 빨라짐), 진행하는 만큼 대기가 짙어지고 따뜻해지며 하늘·땅이 푸르게 바뀌고 나무가 자라요(공기가 짙어져 낙하산도 잘 먹혀요). 끝나면 그 기지 수익이 3배예요. 🏆 기록에서 진행 상황을 봐요.</p>
+      <h2>👑 행성 소유</h2>
+      <p>행성은 모두가 같이 써요. 대기가 있고 생물이 살 만한 행성을 <b>가장 먼저 테라포밍한 사람</b>이 그 행성의 주인이 돼요(디스코드 로그인 필요). 주인이 생긴 행성은 다른 사람 화면에서도 테라포밍된 모습이 되고, 같은 행성을 테라포밍하던 다른 사람은 멈추고 비용의 절반을 돌려받아요.
+        남의 행성에 <b>착륙</b>하면 착륙료(비행마다 한 번), 그 궤도에 <b>위성</b>을 띄우거나 <b>기지</b>를 세우면 사용료를 주인에게 내요(기본 착륙 2,000·위성 1,000·기지 20,000 × 행성 배율). 주인은 🏆 기록 '👑 행성 소유'에서 이용료를 0~3배로 바꿀 수 있고, 받은 돈은 다음에 저장될 때 SW에 들어와요. 내 행성에선 공짜예요. 지도에 행성 이름 옆 👑 주인이 나와요.</p>
       <h2>🤖 자동항법</h2>
       <p>비행 화면의 <b>🤖 자동항법</b>으로 컴퓨터에게 조종을 맡겨요. <b>켤 때마다 SW를 내요</b>(값 × 지금 천체 배율, 끄거나 실패해도 안 돌려줘요).
         <b>🚀 궤도 진입</b>(2,000) — 땅에서 중력 선회로 올라가 대기 위 원 궤도까지, 연료 다 쓴 단은 알아서 분리. <b>⭕ 원 궤도</b>(1,000) — 다음 최고점에서 궤도를 동그랗게.
@@ -2010,6 +2017,13 @@ async function pushSave() {
       for (const [k, d] of Object.entries(j.designsAdded)) { if (!S.designs[k]) toast(`📐 설계 '${k}'를 받았어요 — 저장한 설계 목록에 있어요`); S.designs[k] = d; }
       renderDesigns(); save();
     }
+    if (j && j.credits && j.credits.length) {   // 내 행성에서 남이 낸 이용료
+      if (!j.clamped) S.sw += j.credits.reduce((a, c) => a + c.amount, 0);
+      for (const c of j.credits) toast(`💰 ${c.why.replace(/ ([a-z0-9_]+) /, (m, id) => " " + (BODIES[id] ? BODIES[id].name : id) + " ")} +${sw(c.amount)}`);
+      refreshMoney();
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 막힘 */ }
+      if (Object.keys(PLANETS).length) loadPlanets();
+    }
     if (j && j.clamped) {                 // 서버가 비정상 증가를 깎음 → 그 값을 따른다
       S.sw = j.sw; refreshMoney();
       try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 막힘 */ }
@@ -2298,7 +2312,7 @@ function renderContracts() {
 const RANK_CATS = [
   ["miles", "🏆 업적", (v) => `${n0(v)}개`], ["v", "⚡ 최고 속도", (v) => spdText(v)], ["ly", "🌌 가장 먼 곳", (v) => v > 0.01 ? lyText(v) : "태양계"],
   ["land", "🛬 착륙한 천체", (v) => `${n0(v)}곳`], ["earned", "💰 번 SW", (v) => sw(v)], ["inc", "📡 분당 수익", (v) => sw(v)],
-  ["contracts", "📜 계약", (v) => `${n0(v)}건`], ["stations", "🏗️ 정거장", (v) => `${n0(v)}개`], ["bases", "🏠 기지", (v) => `${n0(v)}곳`], ["terra", "🌱 테라포밍", (v) => `${n0(v)}곳`], ["flights", "🚀 비행", (v) => `${n0(v)}번`],
+  ["contracts", "📜 계약", (v) => `${n0(v)}건`], ["stations", "🏗️ 정거장", (v) => `${n0(v)}개`], ["bases", "🏠 기지", (v) => `${n0(v)}곳`], ["planets", "👑 행성", (v) => `${n0(v)}개`], ["terra", "🌱 테라포밍", (v) => `${n0(v)}곳`], ["flights", "🚀 비행", (v) => `${n0(v)}번`],
   ["alt", "⛰️ 최고 고도", (v) => dist(v)],
 ];
 let rankCat = "miles", RANK = null, rankAt = 0;
@@ -3217,7 +3231,7 @@ function renderRecord() {
   });
   rows.push(...Object.entries(by).map(([k, v]) => `<div><span>${esc(k)}</span><b>${v}개</b></div>`));
   $("assets").innerHTML = rows.join("") || `<p class="muted">아직 없어요. 궤도에서 비행을 끝내거나, 통신 위성·탐사 로버를 보내 보세요.</p>`;
-  renderStations(); renderBases();
+  renderStations(); renderBases(); renderPlanets();
   $("incomeText").textContent = `· 분당 ${sw(incomeRate())} (천체마다 위성 ${SAT_MAX}·로버 ${ROVER_MAX}·우주선 ${CRAFT_MAX}개까지) · 비행 ${S.flights}번 · 최고 고도 ${dist(S.best || 0)}`;
 }
 /* ---------- 환전 (SW → 봇 돈) ---------- */
@@ -3552,6 +3566,8 @@ function deploySat() {
   const lost = (p) => { const rest = F.parts.filter((q) => q !== p), cs = components(rest); return cs.length <= 1 ? 0 : rocketMass(rest) - Math.max(...cs.map(rocketMass)); };
   const p = F.parts.filter((q) => PARTS[q.id].sat).map((q) => [q, lost(q)]).sort((a, b) => a[1] - b[1] || PARTS[b[0].id].sat.val - PARTS[a[0].id].sat.val).map((x) => x[0])[0];
   if (!p) return;
+  if (!feeOK(body, "sat")) return;
+  payPlanet(body, "sat");
   tickIncome();
   removePayload(F, p);
   const d = PARTS[p.id], now = Date.now(), n = S.sats.filter((s) => s.body === body && satEnd(s) > now).length;
@@ -3744,6 +3760,7 @@ function habitOf(id) {
 function tfEnvBlock(id) {
   const B = BODIES[id], A = ATM0[id] && ATM0[id].atm;
   if (id === "earth") return "지구는 이미 살 수 있어요";
+  if (PLANETS[id] && !PLANETS[id].mine) return `이미 ${PLANETS[id].owner}님이 테라포밍해서 가진 행성이에요`;
   if (!B.solid) return "땅이 없어요";
   if (!A) return "대기가 없어요 — 대기가 있는 천체만 테라포밍할 수 있어요";
   if (A.T < TF_T[0]) return `너무 추워요 (${Math.round(A.T)} K — ${TF_T[0]} K 이상이어야 생물이 버텨요)`;
@@ -3756,7 +3773,7 @@ function tfCost(id) { return Math.round(TF_BASE_SW * tfDiff(id) / 1000) * 1000; 
 function tfDur(b) { return TF_BASE_H * 3600e3 * tfDiff(b.body) / (1 + 0.5 * (b.mods.farm || 0)); }   // ms
 /** 테라포밍 진행 0~1 */
 function terraP(id) {
-  if (S.terra && S.terra[id]) return 1;
+  if ((S.terra && S.terra[id]) || PLANETS[id]) return 1;
   const b = (S.bases || []).find((x) => x.body === id);
   if (!b || !b.tf) return 0;
   return Math.max(0, Math.min(1, (Date.now() - b.tf.start) / b.tf.dur));
@@ -3774,7 +3791,8 @@ function applyTerra() {
   }
 }
 function baseOn(id) { return (S.bases || []).find((x) => x.body === id); }
-function baseIncome(b) { return Math.round((5 + 3 * (b.crew || 0) + 4 * Object.values(b.mods).reduce((a, x) => a + x, 0)) * PAY_INCOME * Math.pow(BODIES[b.body].F || 1, 0.6) * (S.terra && S.terra[b.body] ? 3 : 1)); }
+function baseIncome(b) { return Math.round((5 + 3 * (b.crew || 0) + 4 * Object.values(b.mods).reduce((a, x) => a + x, 0)) * PAY_INCOME * Math.pow(BODIES[b.body].F || 1, 0.6) * (terraDone(b.body) ? 3 : 1)); }
+function terraDone(id) { return !!((S.terra && S.terra[id]) || PLANETS[id]); }
 function baseFuelNow(b) {                                     // 정제소가 만든 연료 반영
   const now = Date.now(), cap = b.fuelCap;
   if (b.mods.fuel) b.fuel = Math.min(cap, b.fuel + b.mods.fuel * BASE_FUEL_RATE * Math.max(0, now - (b.fuelT || now)) / 1000);
@@ -3807,13 +3825,13 @@ function openBase() {
     return;
   }
   baseFuelNow(base);
-  const p = terraP(base.body), tfOK = !env && !S.terra[base.body] && !base.tf && base.mods.tf && base.crew >= TF_CREW;
+  const p = terraP(base.body), tfOK = !env && !terraDone(base.body) && !base.tf && base.mods.tf && base.crew >= TF_CREW;
   showModal(`<h2>🏠 ${esc(base.name)}</h2><div class="list">${envRow}
     <div><span>🏠 모듈</span><b>${Object.entries(base.mods).map(([k, n]) => `${BASE_MOD_NAME[k]} ${n}`).join(" · ")}</b></div>
     <div><span>🏠 승무원</span><b>${base.crew} / ${base.seats}명 · 분당 ${sw(baseIncome(base))}</b></div>
     <div><span>🏠 연료</span><b>${t(base.fuel)} / ${t(base.fuelCap)}${base.mods.fuel ? ` (시간당 +${n0(base.mods.fuel * 2)} t)` : ""}</b></div>
     <div><span>🚀 내 연료</span><b>${t(mf)} / ${t(mc)}</b></div><div><span>🚀 내 승무원</span><b>${alive} / ${seats}명</b></div>
-    <div><span>🌱 테라포밍</span><b>${S.terra[base.body] ? "완료!" : base.tf ? `${(p * 100).toFixed(1)}% · ${dur((base.tf.start + base.tf.dur - Date.now()) / 1000)} 남음` : env ? "못 함" : "안 함"}</b></div></div>
+    <div><span>🌱 테라포밍</span><b>${terraDone(base.body) ? "완료!" : base.tf ? `${(p * 100).toFixed(1)}% · ${dur((base.tf.start + base.tf.dur - Date.now()) / 1000)} 남음` : env ? "못 함" : "안 함"}</b></div></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
       <button class="btn primary" data-ba="fill"${base.fuel > 0 && mf < mc ? "" : " disabled"}>⛽ 내 연료 채우기</button>
       <button class="btn" data-ba="give"${mf > 0 && base.fuel < base.fuelCap ? "" : " disabled"}>⛽ 내 연료 다 주기</button>
@@ -3828,7 +3846,7 @@ function openBase() {
 }
 const BASE_MOD_NAME = { core: "핵심", hab: "거주", farm: "온실", tf: "대기 생성기", fuel: "정제소" };
 function tfHint(b, env) {
-  if (S.terra[b.body]) return "🌱 테라포밍이 끝났어요 — 하늘과 땅이 지구처럼 바뀌었고 기지 수익이 3배예요.";
+  if (terraDone(b.body)) return "🌱 테라포밍이 끝났어요 — 하늘과 땅이 지구처럼 바뀌었고 기지 수익이 3배예요.";
   if (b.tf) return `🌱 진행하는 만큼 대기가 짙어지고 따뜻해지며 하늘·땅이 푸르게 바뀌어요 (온실 ${b.mods.farm || 0}개).`;
   if (env) return `🧪 ${env}`;
   const need = [];
@@ -3838,7 +3856,7 @@ function tfHint(b, env) {
 }
 function tfStart(b) {
   const cost = tfCost(b.body);
-  if (tfEnvBlock(b.body) || b.tf || S.terra[b.body] || !b.mods.tf || b.crew < TF_CREW) return;
+  if (tfEnvBlock(b.body) || b.tf || terraDone(b.body) || !b.mods.tf || b.crew < TF_CREW) return;
   if (S.sw < cost) { toast(`SW가 모자라요 (${sw(cost)} 필요)`); return; }
   if (!confirm(`${BODIES[b.body].name} 테라포밍을 시작할까요? ${sw(cost)}이 들고 ${dur(tfDur(b) / 1000)} 걸려요.`)) return;
   S.sw -= cost; refreshMoney();
@@ -3850,8 +3868,10 @@ function tfStart(b) {
 function tfCheck() {
   let changed = false;
   for (const b of S.bases || []) if (b.tf && Date.now() >= b.tf.start + b.tf.dur) {
+    const cost = b.tf.cost || 0;
     S.terra[b.body] = Date.now(); b.tf = null; changed = true;
     toast(`🌍 ${BODIES[b.body].name} 테라포밍 완료! 생물이 살 수 있는 세상이 됐어요`); sfx.reward();
+    claimPlanet(b.body, cost);
   }
   const n = Object.keys(S.terra || {}).length;
   if (n >= 1) achieve("terra_1");
@@ -3859,12 +3879,85 @@ function tfCheck() {
   applyTerra();
   if (changed) save();
 }
+/* ---------- 행성 소유 (2026-12-01) — 서버 rocket_planets. 먼저 테라포밍을 끝낸 사람이 주인, 남은 착륙·위성·기지에 이용료 ---------- */
+let PLANETS = {};
+const claimTried = {};                                        // 천체 → 마지막으로 차지해 본 시각 (실패해도 1분 뒤에만 다시)
+const FEE_NAME = { land: "착륙료", sat: "위성 궤도 사용료", base: "기지 부지료" };
+const FEE_BASE = { land: 2000, sat: 1000, base: 20000 }, FEE_MAX_K = 3;   // 기본 이용료 × 천체 F, 주인이 0 ~ 3배로 정함
+function feeDefault(id) { const f = BODIES[id].F || 1; return { land: FEE_BASE.land * f, sat: FEE_BASE.sat * f, base: FEE_BASE.base * f }; }
+async function loadPlanets() {
+  try { const j = await apiJSON("api/rocket/planets"); PLANETS = j.planets || {}; } catch (e) { return; }
+  for (const id of Object.keys(PLANETS)) if (!BODIES[id]) delete PLANETS[id];
+  for (const b of S.bases || []) if (b.tf && PLANETS[b.body] && !PLANETS[b.body].mine) {   // 남이 먼저 끝냄 → 멈추고 절반 환불
+    const back = Math.round((b.tf.cost || 0) / 2);
+    b.tf = null; S.sw += back; refreshMoney(); save();
+    toast(`😢 ${PLANETS[b.body].owner}님이 ${BODIES[b.body].name} 테라포밍을 먼저 끝내 행성을 가졌어요 — 내 테라포밍은 멈추고 절반(${sw(back)})을 돌려받았어요`);
+  }
+  if (loggedIn) for (const id of Object.keys(S.terra || {})) if (!PLANETS[id] && BODIES[id] && !tfEnvBlock(id) && Date.now() - (claimTried[id] || 0) > 60000) claimPlanet(id, 0, true);
+  applyTerra();
+  if (!$("tab-record").hidden) renderPlanets();
+}
+async function claimPlanet(id, cost, quiet) {
+  if (!loggedIn) return;
+  claimTried[id] = Date.now();
+  await pushSave();                                           // 서버가 저장된 기록으로 확인
+  try {
+    const j = await apiJSON("api/rocket/planet/claim", { body: id, fees: feeDefault(id) });
+    if (j.mine) { if (!quiet) toast(`👑 ${BODIES[id].name}은(는) 이제 내 행성! 남이 착륙·위성·기지를 하면 이용료를 받아요`); sfx.reward(); }
+    else if (cost) { const back = Math.round(cost / 2); S.sw += back; refreshMoney(); save(); toast(`😢 ${BODIES[id].name}은(는) 이미 다른 사람 행성이라 절반(${sw(back)})을 돌려받았어요`); }
+  } catch (e) { /* 다음에 불러올 때 다시 */ }
+  loadPlanets();
+}
+/** 내가 낼 이용료 (남의 행성일 때만) */
+function planetFee(id, kind) { const o = PLANETS[id]; return !loggedIn || !o || o.mine ? 0 : Math.round(o.fees[kind] || 0); }
+async function payPlanet(id, kind) {
+  const fee = planetFee(id, kind);
+  if (fee <= 0) return 0;
+  S.sw -= fee; refreshMoney();
+  swBusy = true;
+  try {
+    const j = await apiJSON("api/rocket/planet/pay", { body: id, kind });
+    if (j.fee !== fee) { S.sw += fee - (j.fee || 0); refreshMoney(); }
+    if (j.fee) toast(`👑 ${PLANETS[id].owner}님의 ${BODIES[id].name} ${FEE_NAME[kind]} −${sw(j.fee)}`);
+  } catch (e) { S.sw += fee; refreshMoney(); }
+  swBusy = false; save();
+  return fee;
+}
+/** 위성·기지처럼 고를 수 있는 일: 이용료 확인 (못 내면 false) */
+function feeOK(id, kind) {
+  const fee = planetFee(id, kind);
+  if (fee <= 0) return true;
+  if (S.sw < fee) { toast(`👑 ${PLANETS[id].owner}님 행성이라 ${FEE_NAME[kind]} ${sw(fee)}이 필요해요`); return false; }
+  return confirm(`${BODIES[id].name}은(는) ${PLANETS[id].owner}님의 행성이에요. ${FEE_NAME[kind]} ${sw(fee)}을 낼까요?`);
+}
+function renderPlanets() {
+  const box = $("planets");
+  if (!box) return;
+  const ids = Object.keys(PLANETS);
+  box.innerHTML = ids.length ? ids.map((id) => { const o = PLANETS[id], f = o.fees;
+    return `<div class="share" style="flex-wrap:wrap"><span style="white-space:normal">👑 <b>${esc(BODIES[id].name)}</b> <span class="muted">· ${o.mine ? "<b style='color:var(--gold)'>내 행성</b>" : esc(o.owner) + "님"} · 착륙 ${n0(f.land || 0)} · 위성 ${n0(f.sat || 0)} · 기지 ${n0(f.base || 0)} SW${o.mine ? ` · 지금까지 받은 돈 ${sw(o.earned || 0)}` : ""}</span></span>
+      ${o.mine ? `<button class="btn small" data-pf="${id}">이용료 바꾸기</button>` : ""}</div>`; }).join("")
+    : `<p class="muted">아직 주인 있는 행성이 없어요. 대기가 있고 생물이 살 만한 행성을 <b>가장 먼저 테라포밍</b>하면 내 행성이 돼요 — 다른 사람이 거기 착륙하거나 위성을 띄우거나 기지를 세우면 이용료를 받아요.${loggedIn ? "" : " (디스코드 로그인 필요)"}</p>`;
+  box.querySelectorAll("[data-pf]").forEach((b) => b.onclick = async () => {
+    const id = b.dataset.pf, d = feeDefault(id), cur = PLANETS[id].fees, out = {};
+    for (const k of ["land", "sat", "base"]) {
+      const v = prompt(`${FEE_NAME[k]} (0 ~ ${n0(d[k] * FEE_MAX_K)} SW, 기본 ${n0(d[k])})`, Math.round(cur[k] || 0));
+      if (v === null) return;
+      const n = Math.round(Number(String(v).replace(/[^0-9.]/g, "")));
+      if (!isFinite(n) || n < 0 || n > d[k] * FEE_MAX_K) { toast(`0 ~ ${n0(d[k] * FEE_MAX_K)} SW 사이로 적어 주세요`); return; }
+      out[k] = n;
+    }
+    try { await apiJSON("api/rocket/planet/fees", { body: id, ...out }); toast("👑 이용료를 바꿨어요"); loadPlanets(); } catch (e) { toast(e.message); }
+  });
+}
 function baseAct(k) {
   const h = baseHere();
   if (!h) { closeModal(); return; }
   const B = h.B;
   if (k === "build") {
     if (h.base || !h.canBuild || (S.bases || []).length >= BASE_MAX) return;
+    if (!feeOK(F.body, "base")) return;
+    payPlanet(F.body, "base");
     const [fu, fc] = tankSum(F.parts), m = modsOf(F.parts), alive = F.crew - F.crewLost;
     S.bases = S.bases || [];
     const id = Math.max(0, ...S.bases.map((x) => x.id)) + 1;
@@ -3911,9 +4004,9 @@ function renderBases() {
   const list = S.bases || [];
   box.innerHTML = list.map((b) => {
     baseFuelNow(b);
-    const p = terraP(b.body), env = tfEnvBlock(b.body), tfOK = !env && !S.terra[b.body] && !b.tf && b.mods.tf && b.crew >= TF_CREW;
+    const p = terraP(b.body), env = tfEnvBlock(b.body), tfOK = !env && !terraDone(b.body) && !b.tf && b.mods.tf && b.crew >= TF_CREW;
     return `<div class="share" style="flex-wrap:wrap"><span style="white-space:normal">🏠 <b>${esc(b.name)}</b> <span class="muted">· ${Object.entries(b.mods).map(([k, n]) => `${BASE_MOD_NAME[k]} ${n}`).join(" · ")} · 승무원 ${b.crew}/${b.seats}명 · 연료 ${(b.fuel / 1000).toFixed(1)}/${(b.fuelCap / 1000).toFixed(0)} t · 분당 ${n0(baseIncome(b))}</span>
-      ${S.terra[b.body] ? `<br><span style="color:var(--ok)">🌍 테라포밍 완료 (수익 ×3)</span>` : b.tf ? `<br>🌱 테라포밍 ${(p * 100).toFixed(1)}% · ${dur((b.tf.start + b.tf.dur - Date.now()) / 1000)} 남음<i style="display:block;height:4px;border-radius:2px;margin-top:3px;background:linear-gradient(90deg,var(--ok) ${p * 100}%,#263040 0)"></i>` : `<br><span class="muted">${esc(tfHint(b, env))}</span>`}</span>
+      ${terraDone(b.body) ? `<br><span style="color:var(--ok)">🌍 테라포밍 완료 (수익 ×3)${PLANETS[b.body] ? ` · 👑 ${esc(PLANETS[b.body].mine ? "내 행성" : PLANETS[b.body].owner + "님 행성")}` : ""}</span>` : b.tf ? `<br>🌱 테라포밍 ${(p * 100).toFixed(1)}% · ${dur((b.tf.start + b.tf.dur - Date.now()) / 1000)} 남음<i style="display:block;height:4px;border-radius:2px;margin-top:3px;background:linear-gradient(90deg,var(--ok) ${p * 100}%,#263040 0)"></i>` : `<br><span class="muted">${esc(tfHint(b, env))}</span>`}</span>
       ${tfOK ? `<button class="btn small primary" data-btf="${b.id}">🌱 ${sw(tfCost(b.body))}</button>` : ""}<button class="btn small" data-bn="${b.id}">이름</button><button class="btn small" data-bx="${b.id}">철수</button></div>`;
   }).join("") || `<p class="muted">아직 없어요. '기지' 칸의 <b>기지 핵심 모듈</b>을 싣고 지구 밖 단단한 땅에 착륙한 뒤 🏠 기지를 누르세요 (${BASE_MAX}곳까지).</p>`;
   box.querySelectorAll("[data-btf]").forEach((x) => x.onclick = () => { tfStart(list.find((b) => b.id === +x.dataset.btf)); renderBases(); });
@@ -4228,7 +4321,11 @@ function checkFlightEvents(evs) {
     if (e === "enter" || e === "exit") {
       toast(`🌐 ${B.name} 중력권`); sfx.zone();
       if (F.body === "sun") achieve("soi_sun"); else if (F.body !== "earth") achieve("soi_" + F.body);
-      if (e === "enter") conHit("flyby", F.body);
+      if (e === "enter") {
+        conHit("flyby", F.body);
+        const o = PLANETS[F.body];
+        if (o) toast(o.mine ? `👑 내 행성 ${B.name}에 왔어요` : `👑 ${B.name}은(는) ${o.owner}님의 행성 — 착륙 ${sw(o.fees.land || 0)} · 위성 ${sw(o.fees.sat || 0)} · 기지 ${sw(o.fees.base || 0)}`);
+      }
       updateCtrl();
     }
     if (e === "void-out") {
@@ -4265,7 +4362,9 @@ function checkFlightEvents(evs) {
         addSW(v, `🛬 ${gname}! ${T.speed.toFixed(1)} m/s${upright > 1 ? " · 똑바로" : ""}`);
       } else toast(`🛬 착륙 (${T.speed.toFixed(1)} m/s)`);
       if (F.body === "earth") { if (F.wasSpace) achieve("return"); }
-      else if (B.solid) { achieve("land_" + F.body); conHit("land", F.body); if (F.crew - F.crewLost > 0) conHit("crew", F.body); }
+      else if (B.solid) {
+        if (planetFee(F.body, "land") > 0 && !(F.paidLand = F.paidLand || {})[F.body]) { F.paidLand[F.body] = 1; payPlanet(F.body, "land"); }
+        achieve("land_" + F.body); conHit("land", F.body); if (F.crew - F.crewLost > 0) conHit("crew", F.body); }
       updateCtrl();
     }
     if (e === "rails-off") setWarp(Math.min(warpI, warpCapIdx(F)));
@@ -4588,7 +4687,7 @@ function drawMap(W, H) {
     }
     if (b.ring) { const [sx, sy] = toS(p[0], p[1]); fx.strokeStyle = "rgba(229,207,143,.7)"; fx.beginPath(); fx.ellipse(sx, sy, Math.max(6, b.R * 2.2 * ppm), Math.max(2, b.R * 0.6 * ppm), 0.3, 0, 7); fx.stroke(); }
     const pp = b.parent && b !== focus ? absPos(BODIES[b.parent], t) : null;
-    if (!pp || b.parent === focus.id || Math.hypot(p[0] - pp[0], p[1] - pp[1]) * ppm > 24) label(p[0], p[1], b.name);
+    if (!pp || b.parent === focus.id || Math.hypot(p[0] - pp[0], p[1] - pp[1]) * ppm > 24) label(p[0], p[1], b.name + (PLANETS[b.id] ? ` 👑${PLANETS[b.id].mine ? "나" : PLANETS[b.id].owner}` : ""), PLANETS[b.id] ? "#FFD23F" : undefined);
   }
   if (focus !== cur && !show.includes(cur)) { circle(rpos[0], rpos[1], cur.R, cur.color); label(rpos[0], rpos[1], cur.name); }
   for (const bs of S.bases || []) {                          // 행성 기지
@@ -5034,6 +5133,7 @@ window.addEventListener("pagehide", () => { try { localStorage.setItem(SAVE_KEY,
   tickIncome();
   refreshMoney();
   conEnsure();
+  loadPlanets(); setInterval(loadPlanets, 60000);
   showTab("build");
   setInterval(tickIncome, 15000);
   const dq = new URLSearchParams(location.search).get("d");      // 공유 링크 ?d=코드
