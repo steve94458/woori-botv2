@@ -2182,6 +2182,27 @@ def 로켓공유지우기(code: str, request: Request):
 #   낸 돈은 낸 사람의 저장 SW 에서 빼고, 주인 몫은 rocket_credits 에 쌓았다가 주인이 다음에 저장할 때 더한다 (주인의 열린 창이 덮어쓰지 않게).
 #   계산이 다 브라우저라 안 내고 버티는 건 못 막음 (SW 와 같은 수준).
 로켓_이용료최대 = 50_000_000
+로켓_이용료기본 = {"land": 2000, "sat": 1000, "base": 20000}   # × 천체 F (rocket.html FEE_BASE 와 같게)
+로켓_이용료배수 = 3                                           # 주인이 정할 수 있는 최대 = 기본 × 3
+
+
+def _로켓행성배율():
+    """rocket.html BODIES 에서 천체 id → F (이용료 상한 계산용, 한 곳에서만 관리)"""
+    표 = {}
+    try:
+        글 = open(os.path.join(STATIC_DIR, "rocket.html"), encoding="utf-8").read()
+        for m in re.finditer(r'^\s+([a-z0-9_]+):\s*\{ name: "[^"]*",[^\n]*?\bF: ([\d.]+)', 글, re.M):
+            표[m[1]] = float(m[2])
+    except OSError:
+        pass
+    return 표
+
+
+_로켓배율 = _로켓행성배율()
+
+
+def _로켓요금상한(body, kind):
+    return 로켓_이용료기본[kind] * _로켓배율.get(body, 0) * 로켓_이용료배수
 with _db락:
     tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_planets (body TEXT PRIMARY KEY, owner TEXT, since TEXT, "
                          "fee_land REAL, fee_sat REAL, fee_base REAL, earned REAL DEFAULT 0)")
@@ -2189,13 +2210,14 @@ with _db락:
     tools.conn.commit()
 
 
-def _로켓요금(v):
+def _로켓요금(v, body=None, kind=None):
     try:
         v = float(v)
     except (TypeError, ValueError):
         raise HTTPException(status_code=400, detail="이용료가 이상해요.")
-    if not math.isfinite(v) or not 0 <= v <= 로켓_이용료최대:
-        raise HTTPException(status_code=400, detail=f"이용료는 0 ~ {로켓_이용료최대:,} SW 예요.")
+    상한 = min(로켓_이용료최대, _로켓요금상한(body, kind)) if body else 로켓_이용료최대
+    if not math.isfinite(v) or not 0 <= v <= 상한:
+        raise HTTPException(status_code=400, detail=f"이용료는 0 ~ {상한:,.0f} SW 예요.")
     return round(v)
 
 
@@ -2215,9 +2237,9 @@ async def 로켓행성차지(request: Request):
     _속도제한(("rocket-claim", uid), 2)
     b = await request.json()
     body = str(b.get("body", ""))
-    if not re.fullmatch(r"[a-z0-9_]{1,16}", body) or body == "earth":
+    if not re.fullmatch(r"[a-z0-9_]{1,16}", body) or body == "earth" or body not in _로켓배율:
         raise HTTPException(status_code=400, detail="그 천체는 가질 수 없어요.")
-    fees = {k: _로켓요금(b.get("fees", {}).get(k, 0)) for k in ("land", "sat", "base")}
+    fees = {k: min(_로켓요금상한(body, k) / 로켓_이용료배수, max(0, float(b.get("fees", {}).get(k, 0) or 0))) for k in ("land", "sat", "base")}
     with _db락:
         d = _로켓저장SW(uid) or {}
         끝 = False
@@ -2257,13 +2279,16 @@ async def 로켓이용료(request: Request):
         r = tools.cursor.fetchone()
         if not r or r[0] == uid:
             return {"ok": True, "fee": 0}
-        주인, 요금 = r[0], float(r[1] or 0)
-        if 요금 <= 0:
-            return {"ok": True, "fee": 0}
+        주인 = r[0]
         d = _로켓저장SW(uid)
         if not d:
             raise HTTPException(status_code=400, detail="로켓 저장이 없어요.")
-        d["sw"] = float(d.get("sw", 0) or 0) - 요금         # 착륙료는 못 피하니 마이너스도 됨
+        있음 = float(d.get("sw", 0) or 0)
+        # 가진 만큼만 옮긴다 (없는 SW 를 만들어 주인에게 주지 않게 — 마이너스로 빼고 전액 적립하면 부계정으로 무한 복사가 됐음)
+        요금 = min(float(r[1] or 0), _로켓요금상한(body, kind), max(0.0, 있음))
+        if 요금 <= 0:
+            return {"ok": True, "fee": 0}
+        d["sw"] = 있음 - 요금
         tools.cursor.execute("UPDATE rocket_saves SET data = ?, updated = ? WHERE user_id = ?",
                              (json.dumps(d, ensure_ascii=False), datetime.now().isoformat(timespec="seconds"), uid))
         tools.cursor.execute("SELECT COALESCE(name, '익명') FROM users WHERE user_id = ?", (uid,))
@@ -2280,7 +2305,8 @@ async def 로켓이용료설정(request: Request):
     _쓰기요청_확인(request)
     uid = str(_로그인유저(request)["id"])
     b = await request.json()
-    fees = {k: _로켓요금(b.get(k)) for k in ("land", "sat", "base")}
+    body = str(b.get("body", ""))
+    fees = {k: _로켓요금(b.get(k), body, k) for k in ("land", "sat", "base")}
     with _db락:
         tools.cursor.execute("UPDATE rocket_planets SET fee_land = ?, fee_sat = ?, fee_base = ? WHERE body = ? AND owner = ?",
                              (fees["land"], fees["sat"], fees["base"], str(b.get("body", "")), uid))
