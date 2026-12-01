@@ -401,6 +401,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         <button class="btn small tgOnly" data-sas="tgt" hidden title="목표 정거장 쪽">목표 쪽</button>
         <button class="btn cyan" id="tgtBtn" hidden>🎯 목표</button>
         <button class="btn cyan" id="dockBtn" hidden>🔗 정거장</button>
+        <button class="btn cyan" id="baseBtn" hidden>🏠 기지</button>
         <button class="btn" id="engBtn" hidden>⚙️ 추진기</button>
         <button class="btn" id="chuteBtn" hidden>🪂 낙하산</button>
         <button class="btn cyan" id="satBtn" hidden>🛰️ 위성 배치</button>
@@ -448,6 +449,10 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
     <div class="panel" style="margin-bottom:12px">
       <h2>궤도·지표의 내 것들 <span class="muted" id="incomeText"></span></h2>
       <div class="list" id="assets"></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px">
+      <h2>🏠 행성 기지 · 🌱 테라포밍</h2>
+      <div id="bases"></div>
     </div>
     <div class="panel" style="margin-bottom:12px">
       <h2>🏗️ 우주 정거장</h2>
@@ -515,6 +520,10 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <p><b>은하 도약 장치</b>(3만 광년)로 우리 은하 중심의 블랙홀 <b>궁수자리 A*</b>(2.6만 광년)에, <b>은하간 도약 장치</b>(300만 광년)로 <b>대마젤란 은하</b>(17만 광년)·<b>안드로메다 은하</b>(251만 광년)에 갈 수 있어요. 보상 배율은 ×110~220이에요.
         블랙홀 근처 행성은 블랙홀을 초속 80~130 km로 돌아요. 블랙홀 반지름(사건의 지평선) 안으로 들어가면 돌아올 수 없어요 — 반지름 3배 안까지 다가갔다 살아 나오면 업적이 있어요.
         <b>100광년 넘는 도약은 승무원이 동면해야 버텨요.</b> '사람' 칸의 <b>동면 모듈</b>(2명)·<b>대형 동면 모듈</b>(6명)을 실어 두면 그만큼 살고, 자리가 모자라면 남는 승무원은 도약 중에 죽어요(도약 전에 경고). 동면 모듈은 자리가 아니라서 승무원 자리는 캡슐에 따로 있어야 해요.</p>
+      <h2>🏠 행성 기지 · 🌱 테라포밍</h2>
+      <p>상점 '기지' 칸의 <b>기지 핵심 모듈</b>을 싣고 지구 밖 단단한 땅에 착륙한 뒤 <b>🏠 기지 건설</b>을 누르면 기체가 기지가 돼요(천체마다 하나, 8곳까지). 승무원은 기지에 남고, 모듈·승무원이 많을수록 분당 수익이 커요.
+        <b>거주 모듈</b>은 4명 더, <b>연료 정제소</b>는 시간당 연료 2 t(50 t까지)를 만들어서 그 천체에 내려온 로켓이 🏠 기지 창에서 연료를 채워 갈 수 있어요. 다른 로켓으로 내려와 <b>합치기</b>하면 기지가 커지고, 승무원을 내리고 태울 수도 있어요.
+        <b>테라포밍</b>은 대기가 있고 생물이 살 만한 천체(온도 180~400 K, 대기가 너무 옅지 않음 — 화성·트라피스트-1 e·프록시마 b 등, 금성은 너무 뜨거워서 안 돼요)에서만 돼요. 기지에 <b>대기 생성기</b>와 승무원 2명이 있으면 SW를 내고 시작해요. 실제 시간으로 몇 시간 걸리고(살기 어려운 곳일수록 비싸고 오래, 온실 하나마다 50% 빨라짐), 진행하는 만큼 대기가 짙어지고 따뜻해지며 하늘·땅이 푸르게 바뀌고 나무가 자라요(공기가 짙어져 낙하산도 잘 먹혀요). 끝나면 그 기지 수익이 3배예요. 🏆 기록에서 진행 상황을 봐요.</p>
       <h2>🤖 자동항법</h2>
       <p>비행 화면의 <b>🤖 자동항법</b>으로 컴퓨터에게 조종을 맡겨요. <b>켤 때마다 SW를 내요</b>(값 × 지금 천체 배율, 끄거나 실패해도 안 돌려줘요).
         <b>🚀 궤도 진입</b>(2,000) — 땅에서 중력 선회로 올라가 대기 위 원 궤도까지, 연료 다 쓴 단은 알아서 분리. <b>⭕ 원 궤도</b>(1,000) — 다음 최고점에서 궤도를 동그랗게.
@@ -811,6 +820,12 @@ const PARTS = {
   g1: { name: "G 내성 좌석", cat: "사람", w: 1, h: 1, m: 0.3, gTol: 2, price: 25000, desc: "승무원이 받는 G를 절반으로 — 30G까지 괜찮아요 (여러 개 달아도 하나만 쳐요)" },
   g2: { name: "관성 감쇠기", cat: "장비", w: 2, h: 2, m: 4, gTol: 30, price: 2500000, desc: "승무원이 느끼는 G를 30분의 1로 — 450G까지 괜찮아요" },
   g3: { name: "중력장 안정기", cat: "장비", w: 3, h: 3, m: 12, gTol: 3000, price: 30000000, desc: "승무원이 느끼는 G를 3,000분의 1로 — 빛폭풍 엔진을 끝까지 올려도 버텨요" },
+  // base: 행성 기지 모듈 (2026-12-01) — core 핵심(기지를 세움)·hab 거주·farm 온실(테라포밍 빨라짐)·tf 대기 생성기(테라포밍)·fuel 연료 정제소
+  hb1: { name: "기지 핵심 모듈", cat: "기지", w: 2, h: 2, m: 6, base: "core", seats: 2, price: 300000, desc: "지구 밖 단단한 땅에 내려 🏠 기지를 세워요 (천체마다 하나). 2명이 탈 수 있어요" },
+  hb2: { name: "거주 모듈", cat: "기지", w: 2, h: 1, m: 2.5, base: "hab", seats: 4, price: 120000, desc: "기지에 4명이 더 살 수 있어요 (승무원이 많을수록 기지 수익이 커요)" },
+  hb3: { name: "온실 모듈", cat: "기지", w: 2, h: 1, m: 2, base: "farm", price: 200000, desc: "기지에서 식물을 길러요 — 하나마다 테라포밍이 50% 빨라져요" },
+  hb4: { name: "대기 생성기", cat: "기지", w: 2, h: 3, m: 10, base: "tf", price: 2000000, desc: "기지에 있으면 테라포밍을 할 수 있어요 (대기가 있고 생물이 살 만한 천체만)" },
+  hb5: { name: "연료 정제소", cat: "기지", w: 2, h: 2, m: 5, base: "fuel", price: 400000, desc: "기지에서 땅을 캐 연료를 만들어요 (시간당 2 t, 50 t까지 쌓임) — 내려온 로켓이 채워 가요" },
   // dock: 도킹 포트 — 궤도에 남기면 정거장이 되고, 정거장 가까이(DOCK_R)에서 느리면 붙을 수 있음
   dk1: { name: "도킹 포트", cat: "구조", w: 1, h: 1, m: 0.1, dock: 1, price: 15000, desc: "이걸 단 채 궤도에서 비행을 끝내면 우주 정거장이 돼요. 정거장 가까이 느리게 다가가면 도킹 — 연료·승무원을 주고받아요" },
   n7: { name: "초대형 긴 노즈콘", cat: "노즈콘", w: 3, h: 2, m: 0.5, sharp: 1.25, price: 20000, desc: "3칸 너비의 뾰족한 노즈콘" },
@@ -862,7 +877,7 @@ const PARTS = {
   s3: { name: "항법 위성", cat: "탑재물", w: 2, h: 2, m: 2.0, price: 30000, consum: 1, sat: { life: 24 * 3600, rate: 160, val: 5 }, desc: "아주 크고 비싼 위성. 24시간 동안 크게 벌어요" },
 };
 // 견디는 온도 (K) — 넘으면 그 부품이 타서 떨어져 나간다
-const MAXT = { "노즈콘": 2000, "연료통": 1300, "추진기": 1600, "구조": 1500, "장비": 1200, "탑재물": 1100, "열 방패": 3300,
+const MAXT = { "기지": 1200, "노즈콘": 2000, "연료통": 1300, "추진기": 1600, "구조": 1500, "장비": 1200, "탑재물": 1100, "열 방패": 3300,
   "낙하산": 1000, "연구": 1200, "사람": 2200, "날개": 1500, "바퀴": 1100 };
 for (const d of Object.values(PARTS)) d.maxT = d.maxT || MAXT[d.cat] || 1300;
 const STARTER = ["n1", "t1", "e1"];
@@ -1956,7 +1971,7 @@ function defaultSave() {
     v: 1, sw: 500, owned: [...STARTER], up: { area: 0, isp: 0, fuel: 0, thrust: 0, turn: 0 },
     miles: {}, sats: [], rovers: [], crafts: [], science: {}, stock: {}, time: 0, lastIncome: Date.now(),
     design: { parts: [{ id: "n1", x: 0, y: 0 }, { id: "t1", x: 0, y: 1 }, { id: "t1", x: 0, y: 2 }, { id: "e1", x: 0, y: 3 }] },
-    designs: {}, flights: 0, best: 0, rec: {}, contracts: null, stations: [],
+    designs: {}, flights: 0, best: 0, rec: {}, contracts: null, stations: [], bases: [], terra: {},
   };
 }
 let S = defaultSave();
@@ -2175,6 +2190,10 @@ for (const [k, f] of [["sgra_b", 50], ["sgra_c", 60], ["lmc_b", 75], ["lmc_c", 8
   mile("orbit_" + k, `${B.name} 궤도`, 10000 * f);
   if (B.solid) mile("land_" + k, `${B.name} 착륙`, 20000 * f);
 }
+mile("base_1", "첫 행성 기지", 150000);
+mile("base_3", "행성 기지 3곳", 500000);
+mile("terra_1", "첫 테라포밍 완료", 1000000);
+mile("terra_3", "테라포밍 3곳", 3000000);
 const MILE_BY = Object.fromEntries(MILES.map((m) => [m.id, m]));
 function achieve(id) {
   if (S.miles[id] || !MILE_BY[id]) return;
@@ -2279,7 +2298,7 @@ function renderContracts() {
 const RANK_CATS = [
   ["miles", "🏆 업적", (v) => `${n0(v)}개`], ["v", "⚡ 최고 속도", (v) => spdText(v)], ["ly", "🌌 가장 먼 곳", (v) => v > 0.01 ? lyText(v) : "태양계"],
   ["land", "🛬 착륙한 천체", (v) => `${n0(v)}곳`], ["earned", "💰 번 SW", (v) => sw(v)], ["inc", "📡 분당 수익", (v) => sw(v)],
-  ["contracts", "📜 계약", (v) => `${n0(v)}건`], ["stations", "🏗️ 정거장", (v) => `${n0(v)}개`], ["flights", "🚀 비행", (v) => `${n0(v)}번`],
+  ["contracts", "📜 계약", (v) => `${n0(v)}건`], ["stations", "🏗️ 정거장", (v) => `${n0(v)}개`], ["bases", "🏠 기지", (v) => `${n0(v)}곳`], ["terra", "🌱 테라포밍", (v) => `${n0(v)}곳`], ["flights", "🚀 비행", (v) => `${n0(v)}번`],
   ["alt", "⛰️ 최고 고도", (v) => dist(v)],
 ];
 let rankCat = "miles", RANK = null, rankAt = 0;
@@ -2330,9 +2349,11 @@ function incomeRate() {
   for (const s of S.rovers) add("r" + s.body, ROVER_MAX, 10 * PAY_INCOME * BODIES[s.body].F);
   for (const s of S.crafts || []) add("c" + s.body, CRAFT_MAX, 1 * PAY_INCOME * BODIES[s.body].F);
   for (const st of S.stations || []) if (BODIES[st.body]) r += stIncome(st);
+  for (const b of S.bases || []) if (BODIES[b.body]) r += baseIncome(b);
   return r;
 }
 function tickIncome() {
+  tfCheck();
   const now = Date.now(), sec = Math.min(INCOME_CAP, Math.max(0, (now - (S.lastIncome || now)) / 1000)), from = now - sec * 1000;
   const sats = earningSats(from);
   let satV = 0;
@@ -2482,6 +2503,15 @@ function drawPart(ctx, id, x, y, cs, alpha) {
     g.addColorStop(0, "#F2E3FF"); g.addColorStop(0.35, id === "x2" ? "#B36BFF" : "#8F7BFF"); g.addColorStop(1, "rgba(80,40,160,0)");
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.4, 0, 7); ctx.fill();
     ctx.strokeStyle = "#C9A6FF"; ctx.lineWidth = Math.max(1, cs * 0.06); ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.3, 0, 7); ctx.stroke();
+  } else if (d.base) {                                    // 기지 모듈: 흰 돔·창
+    ctx.fillStyle = "#D9DEE6"; ctx.fillRect(pad, h * 0.35, w - 2 * pad, h * 0.65 - pad); ctx.strokeRect(pad, h * 0.35, w - 2 * pad, h * 0.65 - pad);
+    ctx.beginPath(); ctx.ellipse(w / 2, h * 0.36, w / 2 - pad, h * 0.3, 0, Math.PI, 0); ctx.fill(); ctx.stroke();
+    const col = { core: "#3DD6F5", hab: "#7FB2F0", farm: "#35D07F", tf: "#A78BFA", fuel: "#FFB020" }[d.base];
+    ctx.fillStyle = col;
+    if (d.base === "farm") for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(w * (0.2 + i * 0.2), h * 0.7, cs * 0.1, 0, 7); ctx.fill(); }
+    else if (d.base === "tf") { ctx.fillRect(w * 0.42, pad, w * 0.16, h * 0.4); ctx.beginPath(); ctx.arc(w / 2, h * 0.65, w * 0.18, 0, 7); ctx.fill(); }
+    else if (d.base === "fuel") { ctx.fillRect(w * 0.2, h * 0.5, w * 0.6, h * 0.12); ctx.fillRect(w * 0.45, h * 0.62, w * 0.1, h * 0.3); }
+    else for (let i = 0; i < d.w * 2; i++) ctx.fillRect(pad + (i + 0.25) * (w - 2 * pad) / (d.w * 2), h * 0.55, (w - 2 * pad) / (d.w * 2) * 0.5, h * 0.18);
   } else if (d.dock) {                                    // 도킹 포트: 노란 고리
     ctx.fillStyle = "#3A404A"; ctx.fillRect(w * 0.15, pad, w * 0.7, h - 2 * pad); ctx.strokeRect(w * 0.15, pad, w * 0.7, h - 2 * pad);
     ctx.strokeStyle = "#FFD23F"; ctx.lineWidth = Math.max(1.5, cs * 0.1);
@@ -2629,8 +2659,8 @@ function dragCancel() {
   if (drag) { if (drag.ghost) drag.ghost.remove(); if (drag.moved && drag.part) S.design.parts.push(drag.part); }
   drag = null; hover = null; drawBuild();
 }
-const CATS = ["추진기", "연료통", "노즈콘", "구조", "사람", "낙하산", "열 방패", "날개", "바퀴", "장비", "연구", "탑재물"];
-const CAT_ICON = { "추진기": "🔥", "연료통": "🛢️", "노즈콘": "🔺", "구조": "🔩", "사람": "🧑‍🚀", "낙하산": "🪂", "열 방패": "🛡️",
+const CATS = ["추진기", "연료통", "노즈콘", "구조", "사람", "낙하산", "열 방패", "날개", "바퀴", "장비", "연구", "탑재물", "기지"];
+const CAT_ICON = { "기지": "🏠", "추진기": "🔥", "연료통": "🛢️", "노즈콘": "🔺", "구조": "🔩", "사람": "🧑‍🚀", "낙하산": "🪂", "열 방패": "🛡️",
   "날개": "✈️", "바퀴": "🛞", "장비": "🔧", "연구": "🔬", "탑재물": "🛰️" };
 const CAT_NAME = { "구조": "구조·분리기" };
 const catLabel = (c) => `${CAT_ICON[c] || ""} ${CAT_NAME[c] || c}`;
@@ -2687,6 +2717,7 @@ function specText(id) {
   const d = PARTS[id], u = S.up;
   if (d.thr) return `${n0(d.thr * (1 + 0.05 * u.thrust))} kN · Isp ${n0(d.ispA * (1 + 0.04 * u.isp))}/${n0(d.ispV * (1 + 0.04 * u.isp))}s${d.fuel ? ` · 연료 ${(d.fuel * (1 + 0.06 * u.fuel)).toFixed(1)} t` : ""}`;
   if (d.fuel) return `연료 ${(d.fuel * (1 + 0.06 * u.fuel)).toFixed(2)} t`;
+  if (d.base) return { core: "기지 세우기", hab: "기지 +4명", farm: "테라포밍 +50%", tf: "테라포밍 장치", fuel: "연료 시간당 2 t" }[d.base] + (d.seats ? ` · ${d.seats}인승` : "") + ` · ${d.m} t`;
   if (d.seats) return `${d.seats}인승 · ${d.m} t`;
   if (d.sci) return `${d.sci.sits.join("·")}${d.sci.crew ? " · 사람 필요" : ""}`;
   if (d.wing) return `날개 ${d.wing} m²`;
@@ -3186,7 +3217,7 @@ function renderRecord() {
   });
   rows.push(...Object.entries(by).map(([k, v]) => `<div><span>${esc(k)}</span><b>${v}개</b></div>`));
   $("assets").innerHTML = rows.join("") || `<p class="muted">아직 없어요. 궤도에서 비행을 끝내거나, 통신 위성·탐사 로버를 보내 보세요.</p>`;
-  renderStations();
+  renderStations(); renderBases();
   $("incomeText").textContent = `· 분당 ${sw(incomeRate())} (천체마다 위성 ${SAT_MAX}·로버 ${ROVER_MAX}·우주선 ${CRAFT_MAX}개까지) · 비행 ${S.flights}번 · 최고 고도 ${dist(S.best || 0)}`;
 }
 /* ---------- 환전 (SW → 봇 돈) ---------- */
@@ -3465,6 +3496,9 @@ function updateCtrl() {
   $("tgtBtn").hidden = !stHere.length && !F.tgt;
   $("tgtBtn").textContent = F.tgt ? `🎯 ${stName(F.tgt.id)}` : `🎯 목표 (${stHere.length})`;
   $("dockBtn").hidden = !F.docked;
+  const bh = baseHere();
+  $("baseBtn").hidden = !bh || (!bh.base && !bh.canBuild);
+  $("baseBtn").textContent = bh && !bh.base ? "🏠 기지 건설" : "🏠 기지";
   document.querySelectorAll(".tgOnly").forEach((b) => b.hidden = !F.tgt || F.tgt.body !== F.body);
   document.querySelectorAll("[data-sas]").forEach((b) => b.classList.toggle("on", b.dataset.sas === F.sas));
   $("thrText").textContent = Math.round(F.throttle * 100) + "%";
@@ -3682,6 +3716,217 @@ function apWarp() {
     while (i + 1 < WARPS.length && WARPS[i + 1] <= Math.min(wait / 3, cap)) i++;
     if (i !== warpI) setWarp(i);
   } else if (WARPS[warpI] > (F.ap.mode === "land" ? 10 : PHYS_MAX_WARP) && wait <= 6) setWarp(Math.min(warpI, WARPS.indexOf(10)));
+}
+
+/* ---------- 행성 기지·테라포밍 (2026-12-01) ----------
+   기지 핵심 모듈(base core)을 싣고 지구 밖 단단한 땅에 착륙 → 🏠 기지 건설(비행 끝): 기체가 기지가 됨(S.bases, 천체마다 하나, BASE_MAX 개).
+   기지 = { id, body, name, ang(지표 각도), mods {core,hab,farm,tf,fuel}, seats, crew, fuel, fuelCap, fuelT, tf: {start, dur, cost} | null }.
+   그 천체에 착륙해 있으면 🏠 기지 창: 연료 받기·주기, 승무원 내리기·태우기, 확장(기체를 기지에 합침), 테라포밍.
+   테라포밍: 대기가 있고 생물이 살 만한 곳(TF_T 온도·TF_RHO 밀도 안, 지구 아님) + 대기 생성기 + 승무원 2명 → SW 를 내고 실제 시간으로 진행.
+   진행하는 만큼 대기 밀도·온도·하늘·땅 색이 지구 쪽으로 바뀌고(applyTerra — BODIES 를 직접 고침, 물리도 바뀜), 끝나면 S.terra[천체] = 완료 시각, 기지 수익 ×3. */
+const BASE_MAX = 8, TF_T = [180, 400], TF_RHO = 0.01, TF_BASE_SW = 3000000, TF_BASE_H = 3, TF_CREW = 2;
+const BASE_FUEL_RATE = 2000 / 3600, BASE_FUEL_CAP = 50000;   // 정제소 하나: 초당 kg, 쌓이는 한도 kg
+const ATM0 = {};                                             // 테라포밍 전 원래 값
+for (const B of Object.values(BODIES)) if (B.atm) ATM0[B.id] = { atm: { ...B.atm }, ground: B.ground, color: B.color };
+function hexMix(a, b, t) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = (k) => Math.round(((pa >> k) & 255) * (1 - t) + ((pb >> k) & 255) * t);
+  return "#" + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, "0");
+}
+/** 생물 거주 가능성 0~1 (원래 환경 기준) — 온도가 288 K 에서, 밀도가 1.225 에서 멀수록 낮음 */
+function habitOf(id) {
+  const A = ATM0[id] && ATM0[id].atm;
+  if (!A) return 0;
+  const tS = Math.max(0, 1 - Math.abs(A.T - 288) / 150), pS = Math.max(0, 1 - Math.abs(Math.log10(A.rho / 1.225)) / 2.5);
+  return tS * pS;
+}
+/** 테라포밍 못 하는 까닭 (환경만) */
+function tfEnvBlock(id) {
+  const B = BODIES[id], A = ATM0[id] && ATM0[id].atm;
+  if (id === "earth") return "지구는 이미 살 수 있어요";
+  if (!B.solid) return "땅이 없어요";
+  if (!A) return "대기가 없어요 — 대기가 있는 천체만 테라포밍할 수 있어요";
+  if (A.T < TF_T[0]) return `너무 추워요 (${Math.round(A.T)} K — ${TF_T[0]} K 이상이어야 생물이 버텨요)`;
+  if (A.T > TF_T[1]) return `너무 뜨거워요 (${Math.round(A.T)} K — ${TF_T[1]} K 이하여야 생물이 버텨요)`;
+  if (A.rho < TF_RHO) return "대기가 너무 옅어요";
+  return null;
+}
+function tfDiff(id) { return 1 + (1 - habitOf(id)) * 4; }       // 1(쉬움) ~ 5(어려움)
+function tfCost(id) { return Math.round(TF_BASE_SW * tfDiff(id) / 1000) * 1000; }
+function tfDur(b) { return TF_BASE_H * 3600e3 * tfDiff(b.body) / (1 + 0.5 * (b.mods.farm || 0)); }   // ms
+/** 테라포밍 진행 0~1 */
+function terraP(id) {
+  if (S.terra && S.terra[id]) return 1;
+  const b = (S.bases || []).find((x) => x.body === id);
+  if (!b || !b.tf) return 0;
+  return Math.max(0, Math.min(1, (Date.now() - b.tf.start) / b.tf.dur));
+}
+/** 진행만큼 천체 환경을 지구 쪽으로 (BODIES 를 고침) */
+function applyTerra() {
+  for (const id of Object.keys(ATM0)) {
+    const B = BODIES[id], o = ATM0[id], p = terraP(id);
+    if (!B.atm) continue;
+    B.atm.rho = o.atm.rho + (1.225 - o.atm.rho) * p;
+    B.atm.T = o.atm.T + (288 - o.atm.T) * p;
+    B.atm.sky = p > 0 ? hexMix(o.atm.sky, "#5A9BE6", p) : o.atm.sky;
+    B.ground = p > 0 ? hexMix(o.ground || o.color, "#3E7D3A", p) : o.ground;
+    B.color = p > 0 ? hexMix(o.color, "#4F8FB0", p * 0.7) : o.color;
+  }
+}
+function baseOn(id) { return (S.bases || []).find((x) => x.body === id); }
+function baseIncome(b) { return Math.round((5 + 3 * (b.crew || 0) + 4 * Object.values(b.mods).reduce((a, x) => a + x, 0)) * PAY_INCOME * Math.pow(BODIES[b.body].F || 1, 0.6) * (S.terra && S.terra[b.body] ? 3 : 1)); }
+function baseFuelNow(b) {                                     // 정제소가 만든 연료 반영
+  const now = Date.now(), cap = b.fuelCap;
+  if (b.mods.fuel) b.fuel = Math.min(cap, b.fuel + b.mods.fuel * BASE_FUEL_RATE * Math.max(0, now - (b.fuelT || now)) / 1000);
+  b.fuelT = now;
+  return b.fuel;
+}
+function modsOf(parts) { const m = {}; for (const p of parts) { const k = PARTS[p.id].base; if (k) m[k] = (m[k] || 0) + 1; } return m; }
+/** 기지 창을 열 수 있나 (그 천체에 착륙해 있음) */
+function baseHere() {
+  if (!F || F.crashed || !F.landed || F.prelaunch) return null;
+  const B = BODIES[F.body];
+  if (!B.solid || F.body === "earth") return null;
+  return { B, base: baseOn(F.body), canBuild: !baseOn(F.body) && F.parts.some((p) => PARTS[p.id].base === "core") };
+}
+function openBase() {
+  const h = baseHere();
+  if (!h) return;
+  const { B, base } = h, alive = F.crew - F.crewLost, seats = seatSum(F.parts), [mf, mc] = tankSum(F.parts), env = tfEnvBlock(F.body);
+  const t = (kg) => (kg / 1000 < 100 ? (kg / 1000).toFixed(2) : n0(kg / 1000)) + " t";
+  const envRow = `<div><span>🌍 환경</span><b>${ATM0[F.body] ? `대기 ${(BODIES[F.body].atm.rho / 1.225 * 100).toFixed(0)}% · ${Math.round(BODIES[F.body].atm.T)} K` : "대기 없음"} · 생물 거주 가능성 ${Math.round(habitOf(F.body) * 100)}%</b></div>`;
+  if (!base) {
+    const m = modsOf(F.parts);
+    showModal(`<h2>🏠 ${esc(B.name)}에 기지 세우기</h2><div class="list">${envRow}
+      <div><span>가져온 모듈</span><b>${Object.entries(m).map(([k, n]) => `${BASE_MOD_NAME[k]} ${n}`).join(" · ")}</b></div>
+      <div><span>남을 승무원</span><b>${alive} / ${seats}명</b></div><div><span>남길 연료</span><b>${t(mf)}</b></div></div>
+      <p class="muted">기체 전체가 기지가 되고 비행이 끝나요. 승무원은 기지에 남아 지켜요 (많을수록 수익↑). 기지는 천체마다 하나, ${BASE_MAX}곳까지.</p>
+      <p class="muted">${env ? `🧪 테라포밍: ${esc(env)}` : `🌱 이 천체는 테라포밍할 수 있어요 — 대기 생성기 + 승무원 ${TF_CREW}명이 있으면 (${sw(tfCost(F.body))}, 기본 ${dur(tfDur({ body: F.body, mods: m }) / 1000)})`}</p>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" id="bBuild" style="flex:1"${(S.bases || []).length >= BASE_MAX ? " disabled" : ""}>🏠 기지 건설 (비행 끝)</button><button class="btn" style="flex:1" onclick="closeModal()">닫기</button></div>`);
+    $("bBuild").onclick = () => baseAct("build");
+    return;
+  }
+  baseFuelNow(base);
+  const p = terraP(base.body), tfOK = !env && !S.terra[base.body] && !base.tf && base.mods.tf && base.crew >= TF_CREW;
+  showModal(`<h2>🏠 ${esc(base.name)}</h2><div class="list">${envRow}
+    <div><span>🏠 모듈</span><b>${Object.entries(base.mods).map(([k, n]) => `${BASE_MOD_NAME[k]} ${n}`).join(" · ")}</b></div>
+    <div><span>🏠 승무원</span><b>${base.crew} / ${base.seats}명 · 분당 ${sw(baseIncome(base))}</b></div>
+    <div><span>🏠 연료</span><b>${t(base.fuel)} / ${t(base.fuelCap)}${base.mods.fuel ? ` (시간당 +${n0(base.mods.fuel * 2)} t)` : ""}</b></div>
+    <div><span>🚀 내 연료</span><b>${t(mf)} / ${t(mc)}</b></div><div><span>🚀 내 승무원</span><b>${alive} / ${seats}명</b></div>
+    <div><span>🌱 테라포밍</span><b>${S.terra[base.body] ? "완료!" : base.tf ? `${(p * 100).toFixed(1)}% · ${dur((base.tf.start + base.tf.dur - Date.now()) / 1000)} 남음` : env ? "못 함" : "안 함"}</b></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+      <button class="btn primary" data-ba="fill"${base.fuel > 0 && mf < mc ? "" : " disabled"}>⛽ 내 연료 채우기</button>
+      <button class="btn" data-ba="give"${mf > 0 && base.fuel < base.fuelCap ? "" : " disabled"}>⛽ 내 연료 다 주기</button>
+      <button class="btn" data-ba="out"${alive > 0 && base.crew < base.seats ? "" : " disabled"}>👨‍🚀 1명 내리기</button>
+      <button class="btn" data-ba="in"${base.crew > 0 && alive < seats ? "" : " disabled"}>👨‍🚀 1명 태우기</button>
+    </div>
+    <button class="btn cyan" data-ba="merge" style="width:100%;margin-top:8px">🏗️ 내 기체를 기지에 합치기 (모듈·연료·승무원, 비행 끝)</button>
+    <button class="btn" data-ba="tf" style="width:100%;margin-top:8px"${tfOK && S.sw >= tfCost(base.body) ? "" : " disabled"}>🌱 테라포밍 시작 (${sw(tfCost(base.body))})</button>
+    <p class="muted" style="margin:6px 0 0">${tfHint(base, env)}</p>
+    <button class="btn" style="width:100%;margin-top:10px" onclick="closeModal()">닫기</button>`);
+  document.querySelectorAll("[data-ba]").forEach((b) => b.onclick = () => baseAct(b.dataset.ba));
+}
+const BASE_MOD_NAME = { core: "핵심", hab: "거주", farm: "온실", tf: "대기 생성기", fuel: "정제소" };
+function tfHint(b, env) {
+  if (S.terra[b.body]) return "🌱 테라포밍이 끝났어요 — 하늘과 땅이 지구처럼 바뀌었고 기지 수익이 3배예요.";
+  if (b.tf) return `🌱 진행하는 만큼 대기가 짙어지고 따뜻해지며 하늘·땅이 푸르게 바뀌어요 (온실 ${b.mods.farm || 0}개).`;
+  if (env) return `🧪 ${env}`;
+  const need = [];
+  if (!b.mods.tf) need.push("대기 생성기 모듈");
+  if (b.crew < TF_CREW) need.push(`승무원 ${TF_CREW}명 (지금 ${b.crew})`);
+  return need.length ? `🌱 테라포밍하려면 기지에 ${need.join(", ")}이(가) 있어야 해요.` : `🌱 테라포밍할 수 있어요 — 걸리는 시간 ${dur(tfDur(b) / 1000)} (온실 하나마다 50% 빨라짐, 실제 시간이라 꺼 둬도 진행돼요).`;
+}
+function tfStart(b) {
+  const cost = tfCost(b.body);
+  if (tfEnvBlock(b.body) || b.tf || S.terra[b.body] || !b.mods.tf || b.crew < TF_CREW) return;
+  if (S.sw < cost) { toast(`SW가 모자라요 (${sw(cost)} 필요)`); return; }
+  if (!confirm(`${BODIES[b.body].name} 테라포밍을 시작할까요? ${sw(cost)}이 들고 ${dur(tfDur(b) / 1000)} 걸려요.`)) return;
+  S.sw -= cost; refreshMoney();
+  b.tf = { start: Date.now(), dur: tfDur(b), cost };
+  toast(`🌱 ${BODIES[b.body].name} 테라포밍 시작! −${sw(cost)}`); sfx.zone();
+  save();
+}
+/** 테라포밍 끝났나 (tickIncome 에서) */
+function tfCheck() {
+  let changed = false;
+  for (const b of S.bases || []) if (b.tf && Date.now() >= b.tf.start + b.tf.dur) {
+    S.terra[b.body] = Date.now(); b.tf = null; changed = true;
+    toast(`🌍 ${BODIES[b.body].name} 테라포밍 완료! 생물이 살 수 있는 세상이 됐어요`); sfx.reward();
+  }
+  const n = Object.keys(S.terra || {}).length;
+  if (n >= 1) achieve("terra_1");
+  if (n >= 3) achieve("terra_3");
+  applyTerra();
+  if (changed) save();
+}
+function baseAct(k) {
+  const h = baseHere();
+  if (!h) { closeModal(); return; }
+  const B = h.B;
+  if (k === "build") {
+    if (h.base || !h.canBuild || (S.bases || []).length >= BASE_MAX) return;
+    const [fu, fc] = tankSum(F.parts), m = modsOf(F.parts), alive = F.crew - F.crewLost;
+    S.bases = S.bases || [];
+    const id = Math.max(0, ...S.bases.map((x) => x.id)) + 1;
+    S.bases.push({ id, body: F.body, name: `${B.name} 기지`, ang: Math.atan2(F.y, F.x), mods: m, seats: seatSum(F.parts.filter((p) => PARTS[p.id].base)) + seatSum(F.parts.filter((p) => !PARTS[p.id].base)),
+      crew: alive, fuel: fu, fuelCap: fc + (m.fuel || 0) * BASE_FUEL_CAP, fuelT: Date.now(), tf: null });
+    F.crew -= alive; for (const p of F.parts) p.crew = 0;
+    F.based = `${B.name} 기지`;
+    if (S.bases.length >= 1) achieve("base_1");
+    if (S.bases.length >= 3) achieve("base_3");
+    closeModal(); save(); endFlight();
+    return;
+  }
+  const b = h.base;
+  if (!b) return;
+  baseFuelNow(b);
+  if (k === "fill") {
+    let left = b.fuel;
+    for (const p of F.parts) if (p.cap && left > 0) { const a = Math.min(p.cap - p.fuel, left); p.fuel += a; left -= a; }
+    toast(`⛽ 연료 ${((b.fuel - left) / 1000).toFixed(2)} t를 받았어요`); b.fuel = left;
+  } else if (k === "give") {
+    let room = b.fuelCap - b.fuel, got = 0;
+    for (const p of F.parts) if (p.cap && p.fuel > 0 && room > 0) { const a = Math.min(p.fuel, room); p.fuel -= a; room -= a; got += a; }
+    b.fuel += got; toast(`⛽ 연료 ${(got / 1000).toFixed(2)} t를 기지에 줬어요`);
+  } else if (k === "out" || k === "in") {
+    if (k === "out" ? b.crew >= b.seats : b.crew <= 0) return;
+    const p = F.parts.find((q) => k === "out" ? q.crew > 0 : (PARTS[q.id].seats || 0) > (q.crew || 0));
+    if (!p) return;
+    if (k === "out") { p.crew--; F.crew--; b.crew++; } else { p.crew = (p.crew || 0) + 1; F.crew++; b.crew--; }
+  } else if (k === "merge") {
+    if (!confirm(`내 기체를 ${b.name}에 합칠까요? 비행이 끝나고 모듈·연료통·자리·승무원이 기지 것이 돼요.`)) return;
+    const [mf, mc] = tankSum(F.parts), m = modsOf(F.parts);
+    for (const [key, n] of Object.entries(m)) b.mods[key] = (b.mods[key] || 0) + n;
+    b.fuel += mf; b.fuelCap += mc + (m.fuel || 0) * BASE_FUEL_CAP; b.seats += seatSum(F.parts);
+    const alive = F.crew - F.crewLost; b.crew += alive; F.crew -= alive; for (const p of F.parts) p.crew = 0;
+    F.based = b.name;
+    closeModal(); save(); endFlight();
+    return;
+  } else if (k === "tf") { tfStart(b); }
+  F._geo = null; save(); updateCtrl(); openBase();
+}
+function renderBases() {
+  const box = $("bases");
+  if (!box) return;
+  const list = S.bases || [];
+  box.innerHTML = list.map((b) => {
+    baseFuelNow(b);
+    const p = terraP(b.body), env = tfEnvBlock(b.body), tfOK = !env && !S.terra[b.body] && !b.tf && b.mods.tf && b.crew >= TF_CREW;
+    return `<div class="share" style="flex-wrap:wrap"><span style="white-space:normal">🏠 <b>${esc(b.name)}</b> <span class="muted">· ${Object.entries(b.mods).map(([k, n]) => `${BASE_MOD_NAME[k]} ${n}`).join(" · ")} · 승무원 ${b.crew}/${b.seats}명 · 연료 ${(b.fuel / 1000).toFixed(1)}/${(b.fuelCap / 1000).toFixed(0)} t · 분당 ${n0(baseIncome(b))}</span>
+      ${S.terra[b.body] ? `<br><span style="color:var(--ok)">🌍 테라포밍 완료 (수익 ×3)</span>` : b.tf ? `<br>🌱 테라포밍 ${(p * 100).toFixed(1)}% · ${dur((b.tf.start + b.tf.dur - Date.now()) / 1000)} 남음<i style="display:block;height:4px;border-radius:2px;margin-top:3px;background:linear-gradient(90deg,var(--ok) ${p * 100}%,#263040 0)"></i>` : `<br><span class="muted">${esc(tfHint(b, env))}</span>`}</span>
+      ${tfOK ? `<button class="btn small primary" data-btf="${b.id}">🌱 ${sw(tfCost(b.body))}</button>` : ""}<button class="btn small" data-bn="${b.id}">이름</button><button class="btn small" data-bx="${b.id}">철수</button></div>`;
+  }).join("") || `<p class="muted">아직 없어요. '기지' 칸의 <b>기지 핵심 모듈</b>을 싣고 지구 밖 단단한 땅에 착륙한 뒤 🏠 기지를 누르세요 (${BASE_MAX}곳까지).</p>`;
+  box.querySelectorAll("[data-btf]").forEach((x) => x.onclick = () => { tfStart(list.find((b) => b.id === +x.dataset.btf)); renderBases(); });
+  box.querySelectorAll("[data-bn]").forEach((x) => x.onclick = () => {
+    const b = list.find((q) => q.id === +x.dataset.bn), n = (prompt("기지 이름", b.name) || "").trim().slice(0, 16);
+    if (n) { b.name = n; save(); renderBases(); }
+  });
+  box.querySelectorAll("[data-bx]").forEach((x) => x.onclick = () => {
+    const b = list.find((q) => q.id === +x.dataset.bx);
+    if (!confirm(`${b.name}에서 철수할까요? 기지가 없어져요.${b.tf ? " 진행 중인 테라포밍도 멈추고 돌아가요 (돈은 못 돌려받아요)." : ""}${S.terra[b.body] ? " (끝난 테라포밍은 그대로 남아요)" : ""}`)) return;
+    S.bases = list.filter((q) => q !== b);
+    applyTerra(); save(); renderBases(); renderRecord();
+  });
 }
 
 /* ---------- 우주 정거장·도킹 (2026-12-01) ----------
@@ -3929,9 +4174,10 @@ function endFlight() {
     if (k) lines.push(`🛰️ 쓰지 않은 위성 모듈 ${k}개 회수`);
   }
   S.stations = S.stations || [];
-  const mkStation = !F.merged && !F.crashed && !F.docked && stableOrbit(F) && hasDock(F.parts);
+  const mkStation = !F.merged && !F.based && !F.crashed && !F.docked && stableOrbit(F) && hasDock(F.parts);
   if (mkStation && S.stations.length >= STATION_MAX) lines.push(`🏗️ 정거장은 ${STATION_MAX}개까지라 그냥 우주선으로 남았어요 (기록에서 하나 해체하면 돼요)`);
   if (F.merged) lines.push(`🏗️ 우주선을 ${F.merged}에 합쳤어요`);
+  else if (F.based) lines.push(`🏠 기체가 ${F.based}의 일부가 됐어요`);
   else if (mkStation && S.stations.length < STATION_MAX && F.parts.length <= STATION_PARTS) {
     const B = BODIES[F.body], el = elements(B.GM, F.x, F.y, F.vx, F.vy), [fu, fc] = tankSum(F.parts);
     const id = Math.max(0, ...S.stations.map((x) => x.id)) + 1, alive = F.crew - F.crewLost;
@@ -4163,6 +4409,26 @@ function drawClose(W, H) {
       fx.fillStyle = "#777"; fx.fillRect(px + (box.W / 2 + 0.4) * cs, py - (box.L + 1) * cs, cs * 0.4, (box.L + 1) * cs);
     }
   }
+  // 행성 기지 (돔) — 테라포밍이 30% 넘으면 나무도
+  const bse = baseOn(F.body);
+  if (bse) {
+    const [bx0, by0] = toS(B.R * Math.cos(bse.ang), B.R * Math.sin(bse.ang));
+    if (bx0 > -2000 && bx0 < W + 2000 && by0 > -2000 && by0 < H + 2000) {
+      const ua = bse.ang + cr, ux = Math.cos(ua), uy = -Math.sin(ua), tx = -uy, ty = ux;
+      const n = Math.min(8, Object.values(bse.mods).reduce((a, x) => a + x, 0)), rr = 1.8 * CELL * ppm, tp = terraP(F.body);
+      for (let i = 0; i < n; i++) {
+        const off = (i - (n - 1) / 2) * rr * 2.3, cx = bx0 + tx * off, cy = by0 + ty * off;
+        fx.fillStyle = i === 0 ? "#E6EBF2" : "#C9D1DC"; const upA = Math.atan2(uy, ux); fx.beginPath(); fx.arc(cx, cy, rr, upA - Math.PI / 2, upA + Math.PI / 2); fx.fill();
+        fx.fillStyle = "#3DD6F5"; fx.beginPath(); fx.arc(cx + ux * rr * 0.45, cy + uy * rr * 0.45, rr * 0.18, 0, 7); fx.fill();
+      }
+      if (tp > 0.3) for (let i = 0; i < 10; i++) {
+        const off = (i < 5 ? -1 : 1) * ((n / 2) * rr * 2.3 + (i % 5 + 1) * rr * 1.6), cx = bx0 + tx * off, cy = by0 + ty * off, hgt = rr * (1 + (i * 7 % 3) * 0.3) * Math.min(1, (tp - 0.3) / 0.4);
+        fx.strokeStyle = "#6B4A2A"; fx.lineWidth = Math.max(1, rr * 0.15); fx.beginPath(); fx.moveTo(cx, cy); fx.lineTo(cx + ux * hgt, cy + uy * hgt); fx.stroke();
+        fx.fillStyle = "#2F8F3A"; fx.beginPath(); fx.arc(cx + ux * hgt, cy + uy * hgt, hgt * 0.45, 0, 7); fx.fill();
+      }
+      fx.fillStyle = "#E8ECF2"; fx.font = "12px sans-serif"; fx.textAlign = "center"; fx.fillText(`🏠 ${bse.name}`, bx0 + ux * rr * 3, by0 + uy * rr * 3); fx.textAlign = "left";
+    }
+  }
   // 떨어져 나간 단
   for (const d of debris) {
     if (d.body !== F.body) continue;
@@ -4325,6 +4591,13 @@ function drawMap(W, H) {
     if (!pp || b.parent === focus.id || Math.hypot(p[0] - pp[0], p[1] - pp[1]) * ppm > 24) label(p[0], p[1], b.name);
   }
   if (focus !== cur && !show.includes(cur)) { circle(rpos[0], rpos[1], cur.R, cur.color); label(rpos[0], rpos[1], cur.name); }
+  for (const bs of S.bases || []) {                          // 행성 기지
+    const b = BODIES[bs.body];
+    if (!b || (!show.includes(b) && b !== cur)) continue;
+    const bp = absPos(b, t), [sx, sy] = toS(bp[0] + b.R * Math.cos(bs.ang), bp[1] + b.R * Math.sin(bs.ang));
+    fx.fillStyle = S.terra[bs.body] ? "#35D07F" : "#E6EBF2"; fx.beginPath(); fx.moveTo(sx, sy - 6); fx.lineTo(sx + 5, sy - 1); fx.lineTo(sx + 5, sy + 4); fx.lineTo(sx - 5, sy + 4); fx.lineTo(sx - 5, sy - 1); fx.closePath(); fx.fill();
+    if (b === focus || b.R * ppm > 6) { fx.fillStyle = "#CFE8D6"; fx.font = "11px sans-serif"; fx.fillText(bs.name, sx + 7, sy + 4); }
+  }
   // 궤도에 남은 우주선들
   for (const c of S.crafts || []) {
     const b = BODIES[c.body];
@@ -4725,6 +4998,7 @@ $("rankReload").onclick = () => loadRank(true);
 $("tgtBtn").onclick = cycleTarget;
 $("apBtn").onclick = () => { sfx.click(); openAP(); };
 $("dockBtn").onclick = openDock;
+$("baseBtn").onclick = () => { sfx.click(); openBase(); };
 $("launchBtn").onclick = startFlight;
 window.addEventListener("resize", () => { if (!$("tab-build").hidden) drawBuild(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) { if (F) S.time = F.t; save(true); } else tickIncome(); });
@@ -4756,6 +5030,7 @@ window.addEventListener("pagehide", () => { try { localStorage.setItem(SAVE_KEY,
     if (S.owned.includes("d1") || S.owned.includes("d2")) S.owned.push("d2", "d4");   // 옮길 때 2칸 조각도 쓰므로
     if (n) setTimeout(() => toast(`🔧 분리기가 두께 0 경계선으로 바뀌어 설계 속 분리기 ${n}개를 옮겼어요`), 800);
   }
+  applyTerra();
   tickIncome();
   refreshMoney();
   conEnsure();

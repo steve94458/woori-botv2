@@ -2054,7 +2054,9 @@ def _로켓순위행들():
                          "v": 숫자(rec.get("v")), "ly": 숫자(rec.get("ly")), "alt": 숫자(d.get("best")),
                          "earned": 숫자(rec.get("earned")), "inc": 숫자(rec.get("inc")),
                          "flights": 숫자(d.get("flights")), "contracts": 숫자(con.get("done")),
-                         "stations": len(d.get("stations") or []) if isinstance(d.get("stations"), list) else 0})
+                         "stations": len(d.get("stations") or []) if isinstance(d.get("stations"), list) else 0,
+                         "bases": len(d.get("bases") or []) if isinstance(d.get("bases"), list) else 0,
+                         "terra": len(d.get("terra") or {}) if isinstance(d.get("terra"), dict) else 0})
         except Exception:
             continue
     _로켓순위.update(t=time.time(), rows=rows)
