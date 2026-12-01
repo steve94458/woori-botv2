@@ -1831,6 +1831,7 @@ function apStep(F, dt) {
    그 밖엔 "up"(부모로 — 부모 낮은 궤도에 최저점이 오게 탈출). 다른 천체 중력권에 들어가면 최저점을 맞추고 최저점에서 감속해 낮은 원 궤도로. */
 const AP_CORR_GOAL = 0.12;
 function apDur(s) { s = Math.max(0, s); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d >= 1 ? `${d}일 ${h}시간` : h >= 1 ? `${h}시간 ${m}분` : m >= 1 ? `${m}분 ${Math.floor(s % 60)}초` : `${Math.floor(s)}초`; }                     // 궤도 수정 목표: 목표 천체 중심에서 중력권 반지름 × 이만큼 안을 지나게
+const AP_DEBRIS_GAP = 15000;                         // 쓰레기 띠 위로 이만큼 (원 궤도 끝 최저점이 목표보다 몇 km 낮게 나옴)
 function apAltFor(F, B) { const a = apTargetAlt(B); return F.apAltFn ? F.apAltFn(B.id, a) : a; }
 function apNearCirc(B, el) { return el.e < 0.06 && el.rp > B.R + (B.atm ? B.atm.top : 0) + 1000 && el.ra < (B.parent ? B.soi * 0.4 : sysEdge(B) * 0.5); }
 function apAnc(id) { const out = []; for (let q = BODIES[id]; q; q = q.parent ? BODIES[q.parent] : null) out.push(q.id); return out; }
@@ -1964,6 +1965,12 @@ function apTravel(F, dt) {
           A.air = air; A.phase = "fixpe"; A.peSign = 0;
           if ((A.loops = (A.loops || 0) + 1) > 8) { apFail(F, `${B.name} 궤도를 못 잡았어요`); return; }
           return;
+        }
+        const band = !arrived && F.apBandFn ? F.apBandFn(B.id) : null;   // 기다릴 궤도가 오늘 쓰레기 띠에 걸치면 먼저 띠 위로 (시간 가속 중 계속 맞아 부서졌음)
+        if (band && el.rp - B.R < band[1] + 2000 && el.ra - B.R > band[0] - 2000) {
+          if ((A.raises = (A.raises || 0) + 1) > 3) { apFail(F, "우주 쓰레기 지대를 못 벗어났어요"); return; }
+          A.raiseTo = band[1] + AP_DEBRIS_GAP; A.phase = "debris-up";
+          say(`🪨 우주 쓰레기 지대를 피해 ${Math.round(A.raiseTo / 1000)} km 궤도로 올라가요`); return;
         }
         if (arrived) {
           if (A.final === "land") { apSub(F, A, { mode: "land", phase: "deorbit", air: !!B.atm && F.parts.some((q) => PARTS[q.id].chute) }); return; }
@@ -2146,6 +2153,14 @@ function apTravel(F, dt) {
       return;
     }
     case "circ": { apSub(F, A, { mode: "circ", phase: "circ" }); return; }
+    case "debris-up": {                                          // 최고점을 띠 위로 올린 뒤 그 최고점에서 원 궤도
+      const goal = B.R + A.raiseTo;
+      if (el.ra >= goal) { F.throttle = 0; apSub(F, A, { mode: "circ", phase: "circ" }); return; }
+      if (needFuel()) return;
+      F.apAng = pro;
+      F.throttle = apAim(F, P, pro, 0.12, apThrottle(F, P, Math.min(P.aUse, AP_TWR * P.g + 1, 0.3 + (goal - el.ra) / 2000)));
+      return;
+    }
   }
 }
 function nearestStar(F) {
@@ -4137,13 +4152,13 @@ function apTravelStart(dest, final) {
   closeModal();
   if (F.landed && !F.ignited) stage();
   F.ap = { mode: "travel", dest, final, phase: "plan" };
-  F.apAltFn = apAvoidDebris;
+  F.apAltFn = apAvoidDebris; F.apBandFn = debrisBand;
   F.sas = "ap"; F.apAng = F.ang; F.apWaitUntil = 0;
   toast(`🧭 자동항법: ${BODIES[dest].name} ${final === "land" ? "착륙" : "궤도"}까지 −${sw(pr)}`); sfx.click();
   updateCtrl();
 }
 const AP_PHASE = { plan: "다음 할 일 고르는 중", "win-wait": "출발 창 기다리는 중", "eject-wait": "탈출 분사 기다리는 중", "eject-burn": "탈출 분사", escape: "중력권 벗어나는 중",
-  "hoh-wait": "전이 분사 기다리는 중", "hoh-burn": "전이 분사", corr: "궤도 수정 계산", "corr-burn": "궤도 수정 분사", coast: "관성 비행", fixpe: "최저점 맞추는 중", "cap-wait": "포획 분사 기다리는 중", "cap-burn": "포획 분사",
+  "hoh-wait": "전이 분사 기다리는 중", "hoh-burn": "전이 분사", corr: "궤도 수정 계산", "corr-burn": "궤도 수정 분사", coast: "관성 비행", fixpe: "최저점 맞추는 중", "cap-wait": "포획 분사 기다리는 중", "cap-burn": "포획 분사", "debris-up": "쓰레기 지대 위로 올라가는 중",
   up: "상승 중", coast: "대기 위로 관성 비행", circ: "원 궤도 만드는 중", deorbit: "감속 중", air: "대기로 내려가는 중", fall: "떨어지는 중", brake: "착륙 분사", go: "접근 중" };
 const AP_DOCK_MAX = 50000;
 function apPrice(k) { return Math.round(AP_PROGS[k].price * Math.max(1, (F && BODIES[F.body].F) || 1)); }
@@ -4214,7 +4229,7 @@ function openAP() {
   $("apGoLand").onclick = () => apTravelStart(sel.value, "land");
 }
 /** 목표 궤도 고도가 오늘 쓰레기 띠 안이면 띠 위로 */
-function apAvoidDebris(body, alt) { const d = debrisBand(body); return d && alt > d[0] - 3000 && alt < d[1] + 3000 ? d[1] + 5000 : alt; }
+function apAvoidDebris(body, alt) { const d = debrisBand(body); return d && alt > d[0] - 3000 && alt < d[1] + AP_DEBRIS_GAP ? d[1] + AP_DEBRIS_GAP : alt; }
 function apStart(k) {
   const why = apBlock(k), pr = apPrice(k);
   if (why) { toast(why); return; }
@@ -4767,7 +4782,7 @@ function spaceEvTick(dt) {
   }
   if (!F.landed) {
     const band = debrisBand(F.body), alt = Math.hypot(F.x, F.y) - BODIES[F.body].R, inB = !!band && alt >= band[0] && alt <= band[1];
-    if (inB !== !!F.inDebris) { F.inDebris = inB; if (inB) { toast(`🪨 우주 쓰레기 지대 (${dist(band[0])}~${dist(band[1])}) — 오래 있으면 부품이 부서져요!`); sfx.warn(); } }
+    if (inB !== !!F.inDebris) { F.inDebris = inB; if (inB && performance.now() - (F.debrisToastT || 0) > 60000) { F.debrisToastT = performance.now(); toast(`🪨 우주 쓰레기 지대 (${dist(band[0])}~${dist(band[1])}) — 오래 있으면 부품이 부서져요!`); sfx.warn(); } }
     const now = performance.now();
     if (inB && now - (F.debrisT || 0) > 1500 && Math.random() < 1 - Math.exp(-dt / DEBRIS_MEAN)) { F.debrisT = now; debrisHit(); }
   } else F.inDebris = false;
