@@ -878,6 +878,18 @@ const PARTS = {
   df5: { name: "플레어 차폐 모듈", cat: "방어", w: 1, h: 1, m: 0.6, flare: 1, price: 400000, desc: "태양 플레어를 막아요 — 단 로켓은 플레어 중에도 자동항법이 안 끊기고, 이걸 단 채 정거장·궤도 우주선으로 남기면 플레어 중에도 수익이 나요" },
   df4: { name: "요격 미사일", cat: "방어", w: 1, h: 2, m: 1.5, missile: 1, price: 300000, desc: "그 천체(또는 그 천체를 도는 위성)의 남의 캐논을 노려 쏴요 — 쏠 때마다 발사비 50만 SW, 50% 확률로 캐논을 부숴요. 한 번 쏘면 그 비행에선 없어져요" },
   // ore: 화물칸 — 기지 채굴기가 캔 광석을 실어 지구(제값)나 정거장(70%)에 팔아요
+  hb7: { name: "대형 기지 핵심 모듈", cat: "기지", w: 3, h: 3, m: 14, base: "core", seats: 8, price: 1200000, desc: "큰 기지를 세워요 — 8명이 탈 수 있어요 (기지 핵심 모듈과 같은 역할)" },
+  hb8: { name: "대형 거주 구역", cat: "기지", w: 3, h: 2, m: 7, base: "hab", bn: 3, seats: 12, price: 400000, desc: "거주 모듈 3개 몫 — 기지에 12명이 더 살아요" },
+  hb9: { name: "대형 온실 돔", cat: "기지", w: 3, h: 2, m: 6, base: "farm", bn: 4, price: 900000, desc: "온실 4개 몫 — 테라포밍이 200% 빨라져요 (온실은 모두 합쳐 12개 몫까지)" },
+  hb10: { name: "대형 대기 생성기", cat: "기지", w: 3, h: 4, m: 28, base: "tf", bn: 3, price: 7000000, desc: "대기 생성기 3개 몫 — 대기 생성기가 하나 더 늘 때마다 테라포밍이 50% 빨라져요 (5개 몫까지)" },
+  hb11: { name: "대형 연료 정제소", cat: "기지", w: 3, h: 3, m: 12, base: "fuel", bn: 4, price: 1500000, desc: "연료 정제소 4개 몫 — 시간당 8 t, 200 t까지 쌓여요" },
+  hb12: { name: "대형 채굴기", cat: "기지", w: 3, h: 3, m: 12, base: "mine", bn: 4, price: 1900000, desc: "채굴기 4개 몫 — 시간당 4 t, 80 t까지 쌓여요" },
+  c8: { name: "대형 승무원 모듈", cat: "사람", w: 3, h: 3, m: 9, price: 250000, seats: 20, maxT: 1400, desc: "20명이 탈 수 있어요 (열엔 약함)" },
+  c9: { name: "승무원 거주 구역", cat: "사람", w: 4, h: 4, m: 18, price: 700000, seats: 50, maxT: 1400, desc: "50명이 탈 수 있어요 — 정거장·기지에 사람을 많이 옮길 때 (열엔 약함)" },
+  st1: { name: "정거장 거주 고리", cat: "정거장", w: 4, h: 2, m: 8, price: 500000, seats: 16, stn: 10, maxT: 1400, desc: "정거장 수익 +10 (승무원 5명 몫) · 16명이 탈 수 있어요" },
+  st2: { name: "대형 태양광 날개", cat: "정거장", w: 6, h: 1, m: 2, price: 350000, stn: 12, desc: "정거장 수익 +12 (승무원 6명 몫)" },
+  st3: { name: "정거장 실험실", cat: "정거장", w: 3, h: 2, m: 6, price: 800000, stn: 20, desc: "정거장 수익 +20 (승무원 10명 몫)" },
+  st4: { name: "대형 정거장 코어", cat: "정거장", w: 4, h: 4, m: 30, price: 3000000, dock: 1, seats: 10, stn: 40, maxT: 1600, desc: "도킹 포트가 들어 있는 정거장 몸통 — 이걸 단 채 궤도에서 끝내면 정거장이 돼요. 정거장 수익 +40 · 10명" },
   hb6: { name: "채굴기", cat: "기지", w: 2, h: 2, m: 5, base: "mine", price: 500000, desc: "기지에서 광석을 캐요 (시간당 1 t, 20 t까지 쌓임). 화물칸에 실어 지구에 내리면 팔려요 — 먼 천체 광석일수록 비싸요" },
   cg1: { name: "소형 화물칸", cat: "기지", w: 1, h: 1, m: 0.2, cargo: 2000, price: 20000, desc: "광석 2 t를 실어요" },
   cg2: { name: "화물칸", cat: "기지", w: 2, h: 2, m: 0.8, cargo: 12000, price: 120000, desc: "광석 12 t를 실어요" },
@@ -2891,7 +2903,18 @@ function drawPart(ctx, id, x, y, cs, alpha) {
       ctx.fillStyle = "#9EE7FF"; ctx.globalAlpha = 0.85;
       ctx.beginPath(); ctx.ellipse(cx, cy, w / cols * 0.28, h / rows * 0.36, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
     }
-  } else if (d.seats) {                                   // 사람 캡슐: 창문
+  } else if (d.stn) {                                     // 정거장 모듈: 흰 몸통 + 파란 패널 / 창 / 도킹 고리
+    if (id === "st2") {
+      ctx.fillStyle = "#1E3A6E"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad); ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
+      ctx.strokeStyle = "#5B8DEF"; ctx.lineWidth = Math.max(1, cs * 0.04);
+      for (let i = 1; i < d.w * 2; i++) { ctx.beginPath(); ctx.moveTo(pad + i * (w - 2 * pad) / (d.w * 2), pad); ctx.lineTo(pad + i * (w - 2 * pad) / (d.w * 2), h - pad); ctx.stroke(); }
+    } else {
+      ctx.fillStyle = "#D9DEE6"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad); ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
+      ctx.fillStyle = id === "st3" ? "#35D07F" : "#1D3B5C";
+      for (let i = 0; i < d.w; i++) for (let j = 0; j < Math.min(d.h, 2); j++) { ctx.beginPath(); ctx.arc(w * (i + 0.5) / d.w, h * (j + 0.5) / Math.min(d.h, 2) * (d.dock ? 0.6 : 1), cs * 0.16, 0, 7); ctx.fill(); }
+      if (d.dock) { ctx.strokeStyle = "#FFD23F"; ctx.lineWidth = Math.max(1.5, cs * 0.1); ctx.beginPath(); ctx.arc(w / 2, h * 0.8, cs * 0.45, 0, 7); ctx.stroke(); }
+    }
+  } else if (d.seats && !d.base) {                       // 사람 캡슐: 창문
     const g = ctx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, "#AEB6C2"); g.addColorStop(0.5, "#E9EDF2"); g.addColorStop(1, "#8A93A1");
     ctx.fillStyle = g;
     if (d.h === 1) { ctx.beginPath(); ctx.moveTo(w * 0.18, pad); ctx.lineTo(w * 0.82, pad); ctx.lineTo(w - pad, h - pad); ctx.lineTo(pad, h - pad); ctx.closePath(); ctx.fill(); ctx.stroke(); }
@@ -3139,9 +3162,9 @@ function dragCancel() {
   if (drag) { if (drag.ghost) drag.ghost.remove(); if (drag.moved && drag.part) S.design.parts.push(drag.part); }
   drag = null; hover = null; drawBuild();
 }
-const CATS = ["추진기", "연료통", "노즈콘", "구조", "사람", "낙하산", "열 방패", "날개", "바퀴", "장비", "연구", "탑재물", "기지", "방어"];
+const CATS = ["추진기", "연료통", "노즈콘", "구조", "사람", "낙하산", "열 방패", "날개", "바퀴", "장비", "연구", "탑재물", "기지", "정거장", "방어"];
 const CAT_ICON = { "기지": "🏠", "추진기": "🔥", "연료통": "🛢️", "노즈콘": "🔺", "구조": "🔩", "사람": "🧑‍🚀", "낙하산": "🪂", "열 방패": "🛡️",
-  "날개": "✈️", "바퀴": "🛞", "장비": "🔧", "연구": "🔬", "탑재물": "🛰️", "방어": "🛡️" };
+  "날개": "✈️", "바퀴": "🛞", "장비": "🔧", "연구": "🔬", "탑재물": "🛰️", "방어": "🛡️", "정거장": "🏗️" };
 const CAT_NAME = { "구조": "구조·분리기", "기지": "기지·화물", "방어": "캐논 방어" };
 const catLabel = (c) => `${CAT_ICON[c] || ""} ${CAT_NAME[c] || c}`;
 let palCat = "전체", shopCat = "전체", shopNotOwned = false;
@@ -3197,7 +3220,8 @@ function specText(id) {
   const d = PARTS[id], u = S.up;
   if (d.thr) return `${n0(d.thr * (1 + 0.05 * u.thrust))} kN · Isp ${n0(d.ispA * (1 + 0.04 * u.isp))}/${n0(d.ispV * (1 + 0.04 * u.isp))}s${d.fuel ? ` · 연료 ${(d.fuel * (1 + 0.06 * u.fuel)).toFixed(1)} t` : ""}`;
   if (d.fuel) return `연료 ${(d.fuel * (1 + 0.06 * u.fuel)).toFixed(2)} t`;
-  if (d.base) return { core: "기지 세우기", hab: "기지 +4명", farm: "테라포밍 +50%", tf: "테라포밍 장치", fuel: "연료 시간당 2 t", mine: "광석 시간당 1 t" }[d.base] + (d.seats ? ` · ${d.seats}인승` : "") + ` · ${d.m} t`;
+  if (d.base) { const n = d.bn || 1; return { core: "기지 세우기", hab: `기지 +${d.seats}명`, farm: `테라포밍 +${50 * n}%`, tf: n > 1 ? `테라포밍 장치 ×${n}` : "테라포밍 장치", fuel: `연료 시간당 ${2 * n} t`, mine: `광석 시간당 ${n} t` }[d.base] + (d.seats && d.base !== "hab" ? ` · ${d.seats}인승` : "") + ` · ${d.m} t`; }
+  if (d.stn) return `정거장 수익 +${d.stn}${d.seats ? ` · ${d.seats}인승` : ""}${d.dock ? " · 도킹" : ""} · ${d.m} t`;
   if (d.seats) return `${d.seats}인승 · ${d.m} t`;
   if (d.sci) return `${d.sci.sits.join("·")}${d.sci.crew ? " · 사람 필요" : ""}`;
   if (d.wing) return `날개 ${d.wing} m²`;
@@ -4305,7 +4329,8 @@ function tfEnvBlock(id) {
 }
 function tfDiff(id) { return 1 + (1 - habitOf(id)) * 4; }       // 1(쉬움) ~ 5(어려움)
 function tfCost(id) { return Math.round(TF_BASE_SW * tfDiff(id) / 1000) * 1000; }
-function tfDur(b) { return TF_BASE_H * 3600e3 * tfDiff(b.body) / (1 + 0.5 * (b.mods.farm || 0)); }   // ms
+const TF_FARM_MAX = 12, TF_GEN_MAX = 5;                          // 서버 로켓_테라온실최대·로켓_테라생성기최대 와 같게
+function tfDur(b) { return TF_BASE_H * 3600e3 * tfDiff(b.body) / (1 + 0.5 * Math.min(TF_FARM_MAX, b.mods.farm || 0)) / (1 + 0.5 * (Math.min(TF_GEN_MAX, Math.max(1, b.mods.tf || 0)) - 1)); }   // ms — 온실마다 +50%, 대기 생성기 2개째부터 +50%
 /** 테라포밍 진행 0~1 */
 function terraP(id) {
   if ((S.terra && S.terra[id]) || PLANETS[id]) return 1;
@@ -4334,7 +4359,7 @@ function baseFuelNow(b) {                                     // 정제소가 �
   b.fuelT = now;
   return b.fuel;
 }
-function modsOf(parts) { const m = {}; for (const p of parts) { const k = PARTS[p.id].base; if (k) m[k] = (m[k] || 0) + 1; } return m; }
+function modsOf(parts) { const m = {}; for (const p of parts) { const d = PARTS[p.id], k = d.base; if (k) m[k] = (m[k] || 0) + (d.bn || 1); } return m; }   // 대형 모듈은 bn 개 몫
 /** 기지 창을 열 수 있나 (그 천체에 착륙해 있음) */
 function baseHere() {
   if (!F || F.crashed || !F.landed || F.prelaunch) return null;
@@ -4978,7 +5003,7 @@ const stCache = new WeakMap();
 function stParts(st) { let v = stCache.get(st); if (!v) { v = st.parts.map(([id, x, y]) => ({ id, x, y })).filter((p) => PARTS[p.id]); stCache.set(st, v); } return v; }
 function stById(id) { return (S.stations || []).find((x) => x.id === id); }
 function stName(id) { const st = stById(id); return st ? st.name : "정거장"; }
-function stIncome(st) { return (3 + 2 * (st.crew || 0)) * PAY_INCOME * BODIES[st.body].F; }
+function stIncome(st) { return (3 + 2 * (st.crew || 0) + stParts(st).reduce((a, p) => a + (PARTS[p.id].stn || 0), 0)) * PAY_INCOME * BODIES[st.body].F; }   // 정거장 모듈(stn)이 더함
 function tankSum(parts) { let f = 0, c = 0; for (const p of parts) if (p.cap) { f += p.fuel; c += p.cap; } return [f, c]; }
 function seatSum(parts) { return parts.reduce((a, p) => a + (PARTS[p.id].seats || 0), 0); }
 function hasDock(parts) { return parts.some((p) => PARTS[p.id].dock); }
