@@ -2993,7 +2993,9 @@ function area() { return AREA[S.up.area]; }
 function cellPx() {
   const [w, h] = area();
   const avail = Math.min(window.innerHeight * 0.7, 900), wide = (bc.parentElement && bc.parentElement.clientWidth) || 560;
-  return Math.max(14, Math.min(44, Math.floor(avail / h), Math.floor((Math.max(200, wide - 20)) / w)));
+  const narrow = window.matchMedia("(max-width: 700px), (max-height: 520px) and (pointer: coarse)").matches, byW = Math.floor(Math.max(120, wide - (narrow ? 10 : 20)) / w);
+  if (narrow) return Math.max(6, Math.min(44, byW));         // 폰: 가로가 한 화면에 다 들어오게 (세로는 페이지를 내려 봄)
+  return Math.max(14, Math.min(44, Math.floor(avail / h), byW));
 }
 function fits(id, x, y) {
   const d = PARTS[id], [W, H] = area();
