@@ -558,7 +558,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <p>기지에 <b>채굴기</b>(기지 칸)를 붙이면 시간당 1 t씩 광석을 캐요(채굴기마다 20 t까지). 그 천체에 <b>화물칸</b>을 단 로켓으로 내려 🏠 기지 → <b>📦 광석 싣기</b> — 광석은 무거워서 로켓이 그만큼 무거워져요.
         <b>지구에 착륙하면 자동으로 제값에 팔려요</b>(t당 1,500 × 천체 배율^1.2 — 달 약 4천, 화성 약 1만3천, 프록시마 b 약 16만). 정거장에 도킹해서 팔면 70%. 계약에 '광석을 지구로 가져오기'도 나와요.</p>
       <h2>🌠 우주 사건</h2>
-      <p>모두에게 같은 시각·같은 곳에서 일어나요(🏆 기록 '🌠 우주 사건'에서 미리 봐요). <b>☀️ 태양 플레어</b> — 4시간마다 50% 확률로 15~45분, 그동안 태양계의 위성·정거장·궤도 우주선 수익이 멈추고 태양계 우주(대기 밖)에선 자동항법이 끊겨요.
+      <p>모두에게 같은 시각·같은 곳에서 일어나요(🏆 기록 '🌠 우주 사건'에서 미리 봐요). <b>☀️ 태양 플레어</b> — 4시간마다 50% 확률로 15~45분, 그동안 태양계의 위성·정거장·궤도 우주선 수익이 멈추고 태양계 우주(대기 밖)에선 자동항법이 끊겨요. ☀️ 플레어 차폐 모듈(방어)을 단 로켓·정거장·궤도 우주선은 상관없어요(위성 모듈은 멈춰요).
         <b>🪨 우주 쓰레기</b> — 날마다 천체마다(지구 60%, 나머지 30%) 낮은 궤도에 쓰레기 띠가 생겨요. 지도에 갈색 점선 띠로 보이고, 그 고도에 머물면 평균 5분(게임 시간)에 한 번 부품이 부서져요. 자동항법 궤도 진입은 띠를 피해 더 높이 올라가요.
         <b>🔧 엔진 고장</b> — 추진기를 오래 태우면 가끔(평균 1,500일 연소에 한 번) 하나가 멈춰요. 승무원이 있으면 30초 만에 고치고, 🔧 자동 수리 드론·나노 수리 모듈이 있으면 15초·2초(무인도 됨), 둘 다 없으면 그 비행 내내 고장이에요.</p>
       <h2>🏁 주간 챌린지</h2>
@@ -875,6 +875,7 @@ const PARTS = {
   df1: { name: "캐논 방어막", cat: "방어", w: 1, h: 1, m: 0.4, consum: 1, shield: 1, price: 150000, desc: "오비탈 캐논 레이저를 한 번 막고 부서져요. 한 번 쓰면 없어지는 소모품 — 여러 개 실으면 그만큼 막아요" },
   df2: { name: "스텔스 코팅", cat: "방어", w: 1, h: 1, m: 0.2, stealth: 0.4, price: 1500000, desc: "캐논을 만날 때마다 40% 확률로 들키지 않아요 (지구 발사 격추도). 여러 개 달아도 가장 좋은 것 하나만 쳐요" },
   df3: { name: "고급 스텔스 장치", cat: "방어", w: 2, h: 1, m: 0.8, stealth: 0.7, price: 6000000, desc: "캐논을 만날 때마다 70% 확률로 들키지 않아요" },
+  df5: { name: "플레어 차폐 모듈", cat: "방어", w: 1, h: 1, m: 0.6, flare: 1, price: 400000, desc: "태양 플레어를 막아요 — 단 로켓은 플레어 중에도 자동항법이 안 끊기고, 이걸 단 채 정거장·궤도 우주선으로 남기면 플레어 중에도 수익이 나요" },
   df4: { name: "요격 미사일", cat: "방어", w: 1, h: 2, m: 1.5, missile: 1, price: 300000, desc: "그 천체(또는 그 천체를 도는 위성)의 남의 캐논을 노려 쏴요 — 쏠 때마다 발사비 50만 SW, 50% 확률로 캐논을 부숴요. 한 번 쏘면 그 비행에선 없어져요" },
   // ore: 화물칸 — 기지 채굴기가 캔 광석을 실어 지구(제값)나 정거장(70%)에 팔아요
   hb6: { name: "채굴기", cat: "기지", w: 2, h: 2, m: 5, base: "mine", price: 500000, desc: "기지에서 광석을 캐요 (시간당 1 t, 20 t까지 쌓임). 화물칸에 실어 지구에 내리면 팔려요 — 먼 천체 광석일수록 비싸요" },
@@ -2780,12 +2781,12 @@ function roverValue(b) { return 8000 * BODIES[b].F * PAY_FIRST; }
 function incomeRate(o = {}) {
   let r = 0;
   const cnt = {}, noSun = o.noSun ?? (!o.raw && !!flareNow());
-  const orb = (b) => !(noSun && inSunSys(b));
+  const orb = (b, safe) => !(noSun && inSunSys(b) && !safe);     // safe = 플레어 차폐 모듈 단 것
   const add = (k, max, v) => { cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] <= max) r += v; };
   if (!o.noSats) for (const s of earningSats(Date.now())) if (orb(s.body)) r += satRate(s);
   for (const s of S.rovers) add("r" + s.body, ROVER_MAX, 10 * PAY_INCOME * BODIES[s.body].F);
-  for (const s of S.crafts || []) if (orb(s.body)) add("c" + s.body, CRAFT_MAX, 1 * PAY_INCOME * BODIES[s.body].F);
-  for (const st of S.stations || []) if (BODIES[st.body] && orb(st.body)) r += stIncome(st);
+  for (const s of S.crafts || []) if (orb(s.body, s.fs)) add("c" + s.body, CRAFT_MAX, 1 * PAY_INCOME * BODIES[s.body].F);
+  for (const st of S.stations || []) if (BODIES[st.body] && orb(st.body, flareSafe(st.parts))) r += stIncome(st);
   for (const b of S.bases || []) if (BODIES[b.body]) r += baseIncome(b);
   return r;
 }
@@ -2983,6 +2984,12 @@ function drawPart(ctx, id, x, y, cs, alpha) {
     ctx.strokeStyle = "#FFD23F"; ctx.lineWidth = Math.max(1.5, cs * 0.1);
     ctx.beginPath(); ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.26, 0, 7); ctx.stroke();
     ctx.fillStyle = "#FFD23F"; ctx.fillRect(w * 0.15, pad, w * 0.7, cs * 0.08);
+  } else if (d.flare) {                                   // 플레어 차폐: 어두운 상자 + 노란 해 + 파란 방패 고리
+    ctx.fillStyle = "#1F2633"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad); ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
+    ctx.fillStyle = "#FFB020"; ctx.beginPath(); ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.16, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#3DD6F5"; ctx.lineWidth = Math.max(1.5, cs * 0.08);
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.32, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.32, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
   } else if (d.repair) {                                  // 자동 수리: 어두운 상자 + 주황 렌치
     ctx.fillStyle = "#262C36"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad); ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
     ctx.strokeStyle = id === "rp2" ? "#3DD6F5" : "#FFB020"; ctx.lineWidth = Math.max(1.5, cs * 0.12); ctx.lineCap = "round";
@@ -3199,6 +3206,7 @@ function specText(id) {
   if (d.legs) return `착륙 ${d.legs} m/s까지`;
   if (d.gTol) return `G 내성 ×${n0(d.gTol)} (${n0(G_SAFE * d.gTol)}G까지) · ${d.m} t`;
   if (d.dock) return `도킹·정거장 · ${d.m} t`;
+  if (d.flare) return `태양 플레어 막음 · ${d.m} t`;
   if (d.repair) return `추진기 고장 ${d.repair}초 만에 수리 · ${d.m} t`;
   if (d.cannon) return `격추 · 설치비 ${n0(CANNON_COST)} SW · ${d.m} t`;
   if (d.shield) return `레이저 1번 막음 · ${d.m} t`;
@@ -4731,8 +4739,10 @@ function flareNow(t = Date.now()) { return flaresIn(t, t + 1)[0] || null; }
 function nextFlare(t = Date.now()) { for (let k = Math.floor(t / FLARE_SLOT); k < Math.floor(t / FLARE_SLOT) + 60; k++) { const f = flareOf(k); if (f && f[1] > t) return f; } return null; }
 const inSunSys = (body) => !!BODIES[body] && starOf(BODIES[body]).id === "sun";
 /** 태양 플레어가 지금 이 비행을 막나 (태양계, 대기 밖) */
+/** 플레어 차폐 모듈이 있나 — 비행 부품({id}) 또는 정거장 부품([id, x, y]) 목록 */
+const flareSafe = (parts) => (parts || []).some((p) => PARTS[Array.isArray(p) ? p[0] : p.id]?.flare);
 function flareBlocks(F) {
-  if (!F || !flareNow() || !inSunSys(F.body) || F.landed) return false;
+  if (!F || !flareNow() || !inSunSys(F.body) || F.landed || flareSafe(F.parts)) return false;
   const B = BODIES[F.body];
   return !B.atm || Math.hypot(F.x, F.y) - B.R > B.atm.top;
 }
@@ -5220,7 +5230,7 @@ function endFlight() {
   } else if (!F.crashed && stableOrbit(F)) {
     const B = BODIES[F.body], el = elements(B.GM, F.x, F.y, F.vx, F.vy);
     S.crafts = S.crafts || [];
-    S.crafts.push({ body: F.body, el: { mu: el.mu, a: el.a, e: el.e, p: el.p, w: el.w, s: el.s, nu: el.nu }, t0: F.t, n: S.flights });
+    S.crafts.push({ body: F.body, el: { mu: el.mu, a: el.a, e: el.e, p: el.p, w: el.w, s: el.s, nu: el.nu }, t0: F.t, n: S.flights, ...(flareSafe(F.parts) ? { fs: 1 } : {}) });
     while (S.crafts.length > CRAFT_KEEP) S.crafts.shift();
     const k = S.crafts.filter((c) => c.body === F.body).length;
     lines.push(`🛰️ 우주선이 ${B.name}의 위성으로 남았어요` + (k <= CRAFT_MAX ? ` (분당 +${n0(B.F * PAY_INCOME)} SW)` : ` (${B.name}엔 ${CRAFT_MAX}대까지만 수익)`));
