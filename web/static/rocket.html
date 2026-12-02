@@ -411,8 +411,6 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         <button class="btn cyan" id="tgtBtn" hidden>🎯 목표</button>
         <button class="btn cyan" id="dockBtn" hidden>🔗 정거장</button>
         <button class="btn cyan" id="baseBtn" hidden>🏠 기지</button>
-        <button class="btn danger" id="cannonBtn" hidden>🛰️💥 캐논 배치</button>
-        <button class="btn danger" id="strikeBtn" hidden>🎯 캐논 요격</button>
         <button class="btn cyan" id="cargoBtn" hidden>📦 광석</button>
         <button class="btn" id="engBtn" hidden>⚙️ 추진기</button>
         <button class="btn" id="chuteBtn" hidden>🪂 낙하산</button>
@@ -435,7 +433,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <div class="shop" id="upgrades"></div>
     </div>
     <div class="panel" style="margin-bottom:12px">
-      <h2>🛰️ 소모품 (위성 모듈 · 캐논 방어막)</h2>
+      <h2>🛰️ 소모품 (위성 모듈)</h2>
       <p class="muted" style="margin-top:-4px">한 번 쓰면 없어져요 — 위성을 배치할 때마다 새로 사야 해요. 로켓에 실으면 발사 때 쓰이고, 배치 안 하고 지구에 무사히 내려오면 돌려받아요. 배치한 위성은 수명 동안 분당 수익을 내고 사라져요.</p>
       <div class="shop" id="consums"></div>
     </div>
@@ -469,10 +467,6 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
     <div class="panel" style="margin-bottom:12px">
       <h2>궤도·지표의 내 것들 <span class="muted" id="incomeText"></span></h2>
       <div class="list" id="assets"></div>
-    </div>
-    <div class="panel" style="margin-bottom:12px">
-      <h2>🛰️💥 오비탈 캐논</h2>
-      <div id="cannons"></div>
     </div>
     <div class="panel" style="margin-bottom:12px">
       <h2>👑 행성 소유</h2>
@@ -555,13 +549,6 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <h2>👑 행성 소유</h2>
       <p>행성은 모두가 같이 써요. 대기가 있고 생물이 살 만한 행성을 <b>가장 먼저 테라포밍한 사람</b>이 그 행성의 주인이 돼요(디스코드 로그인 필요). 주인이 생긴 행성은 다른 사람 화면에서도 테라포밍된 모습이 되고, 같은 행성을 테라포밍하던 다른 사람은 멈추고 비용의 절반을 돌려받아요.
         남의 행성에 <b>착륙</b>하면 착륙료(비행마다 한 번), 그 궤도에 <b>위성</b>을 띄우거나 <b>기지</b>를 세우면 사용료를 주인에게 내요(기본 착륙 2,000·위성 1,000·기지 20,000 × 행성 배율). 주인은 🏆 기록 '👑 행성 소유'에서 이용료를 0~3배로 바꿀 수 있고, 받은 돈은 다음에 저장될 때 SW에 들어와요. 내 행성에선 공짜예요. 지도에 행성 이름 옆 👑 주인이 나와요.</p>
-      <h2>🛰️💥 오비탈 캐논</h2>
-      <p>상점 '탑재물'의 <b>오비탈 캐논</b>을 싣고 행성·위성의 안정된 궤도에서 <b>🛰️💥 캐논 배치</b>를 누르면 설치비 250만 SW를 내고 띄워요(로그인 필요, 1인 3개, 천체마다 1개). 허락하지 않은 사람의 비행체가 그 천체 중력권에 들어오면 <b>모두 격추</b>해요(레이저 → 폭발, 승무원도 잃음).
-        <b>지구</b>에 띄운 캐논은 다른 사람이 로켓을 발사할 때 <b>20% 확률</b>로 격추해요. 대신 살아남은 로켓이 우주(70 km)에 닿으면 <b>10% 확률로 캐논과 부딪혀</b> 우주선도 캐논도 폭발해요(캐논은 사라짐). 이 두 확률은 서버가 굴려요.
-        허락할 사람은 🏆 기록 '🛰️💥 오비탈 캐논'의 <b>허락 목록</b>에서 골라요(나는 늘 안전). 지도에서 캐논이 있는 천체엔 🛰️💥⚠️가 붙고, 예상 궤도가 그 중력권에 들어가면 빨간 경고가 나와요. 격추하거나 캐논이 부서지면 주인에게 알림이 가요.</p>
-      <h2>🛡️ 캐논 대응</h2>
-      <p>상점 '캐논 방어' 칸 부품으로 남의 오비탈 캐논을 버텨요. <b>캐논 방어막</b>(소모품, 15만)은 레이저를 한 번 막고 부서져요(여러 개면 그만큼). <b>스텔스 코팅</b>(40%)·<b>고급 스텔스 장치</b>(70%)는 캐논을 만날 때마다(중력권에 들어갈 때·지구 발사 때) 그 확률로 들키지 않아요 — 가장 좋은 것 하나만 쳐요.
-        <b>요격 미사일</b>을 싣고 캐논이 있는 천체 중력권(또는 그 천체를 도는 위성이 있는 행성의 중력권)에 오면 <b>🎯 캐논 요격</b>이 나와요. 한 발에 발사비 50만 SW(서버가 받음), <b>50% 확률로 캐논을 부숴요</b> — 주인은 설치비 250만을 잃고 알림을 받아요. 캐논이 있는 위성을 노린다면 그 행성 중력권에서 미리 쏘고 들어가세요.</p>
       <h2>📦 광석·화물</h2>
       <p>기지에 <b>채굴기</b>(기지 칸)를 붙이면 시간당 1 t씩 광석을 캐요(채굴기마다 20 t까지). 그 천체에 <b>화물칸</b>을 단 로켓으로 내려 🏠 기지 → <b>📦 광석 싣기</b> — 광석은 무거워서 로켓이 그만큼 무거워져요.
         <b>지구에 착륙하면 자동으로 제값에 팔려요</b>(t당 1,500 × 천체 배율^1.2 — 달 약 4천, 화성 약 1만3천, 프록시마 b 약 16만). 정거장에 도킹해서 팔면 70%. 계약에 '광석을 지구로 가져오기'도 나와요.</p>
@@ -877,14 +864,7 @@ const PARTS = {
   hb3: { name: "온실 모듈", cat: "기지", w: 2, h: 1, m: 2, base: "farm", price: 200000, desc: "기지에서 식물을 길러요 — 하나마다 테라포밍이 50% 빨라져요" },
   hb4: { name: "대기 생성기", cat: "기지", w: 2, h: 3, m: 10, base: "tf", price: 2000000, desc: "기지에 있으면 테라포밍을 할 수 있어요 (대기가 있고 생물이 살 만한 천체만)" },
   hb5: { name: "연료 정제소", cat: "기지", w: 2, h: 2, m: 5, base: "fuel", price: 400000, desc: "기지에서 땅을 캐 연료를 만들어요 (시간당 2 t, 50 t까지 쌓임) — 내려온 로켓이 채워 가요" },
-  // cannon: 오비탈 캐논 — 안정 궤도에서 배치(설치비는 서버가 받음). 허용 안 된 사람의 비행체가 그 중력권에 오면 격추, 지구는 발사 때 20%
-  oc1: { name: "오비탈 캐논", cat: "탑재물", w: 2, h: 2, m: 8, cannon: 1, price: 500000, desc: "행성·위성 궤도에 띄우면(설치비 250만 SW) 허락 안 한 사람의 비행체가 그 중력권에 들어올 때 모두 격추해요. 지구 캐논은 발사하는 로켓을 20% 확률로 격추하지만, 살아남은 우주선과 10% 확률로 부딪혀 폭발해요 (1인 3개, 천체마다 1개)" },
-  // 캐논 대응 (2026-12-01): shield 방어막(소모품, 한 발 막고 사라짐) · stealth 스텔스(만날 때마다 이 확률로 캐논이 못 봄, 가장 큰 것만) · missile 요격 미사일(쏠 때마다 서버가 50만 SW, 50% 로 캐논 파괴)
-  df1: { name: "캐논 방어막", cat: "방어", w: 1, h: 1, m: 0.4, consum: 1, shield: 1, price: 150000, desc: "오비탈 캐논 레이저를 한 번 막고 부서져요. 한 번 쓰면 없어지는 소모품 — 여러 개 실으면 그만큼 막아요" },
-  df2: { name: "스텔스 코팅", cat: "방어", w: 1, h: 1, m: 0.2, stealth: 0.4, price: 1500000, desc: "캐논을 만날 때마다 40% 확률로 들키지 않아요 (지구 발사 격추도). 여러 개 달아도 가장 좋은 것 하나만 쳐요" },
-  df3: { name: "고급 스텔스 장치", cat: "방어", w: 2, h: 1, m: 0.8, stealth: 0.7, price: 6000000, desc: "캐논을 만날 때마다 70% 확률로 들키지 않아요" },
   df5: { name: "플레어 차폐 모듈", cat: "방어", w: 1, h: 1, m: 0.6, flare: 1, price: 400000, desc: "태양 플레어를 막아요 — 단 로켓은 플레어 중에도 자동항법이 안 끊기고, 이걸 단 채 정거장·궤도 우주선으로 남기면 플레어 중에도 수익이 나요" },
-  df4: { name: "요격 미사일", cat: "방어", w: 1, h: 2, m: 1.5, missile: 1, price: 300000, desc: "그 천체(또는 그 천체를 도는 위성)의 남의 캐논을 노려 쏴요 — 쏠 때마다 발사비 50만 SW, 50% 확률로 캐논을 부숴요. 한 번 쏘면 그 비행에선 없어져요" },
   // ore: 화물칸 — 기지 채굴기가 캔 광석을 실어 지구(제값)나 정거장(70%)에 팔아요
   hb7: { name: "대형 기지 핵심 모듈", cat: "기지", w: 3, h: 3, m: 14, base: "core", seats: 8, price: 1200000, desc: "큰 기지를 세워요 — 8명이 탈 수 있어요 (기지 핵심 모듈과 같은 역할)" },
   hb8: { name: "대형 거주 구역", cat: "기지", w: 3, h: 2, m: 7, base: "hab", bn: 3, seats: 12, price: 400000, desc: "거주 모듈 3개 몫 — 기지에 12명이 더 살아요" },
@@ -961,7 +941,7 @@ const MAXT = { "기지": 1200, "노즈콘": 2000, "연료통": 1300, "추진기"
   "낙하산": 1000, "연구": 1200, "사람": 2200, "날개": 1500, "바퀴": 1100 };
 for (const d of Object.values(PARTS)) d.maxT = d.maxT || MAXT[d.cat] || 1300;
 const STARTER = ["n1", "t1", "e1"];
-const REMOVED_PARTS = { e12: 2000000 };   // 없앤 부품 → 산 사람에게 돌려줄 SW (2026-11-30 특이점 추진기)
+const REMOVED_PARTS = { e12: 2000000, oc1: 500000, df1: 150000, df2: 1500000, df3: 6000000, df4: 300000 };   // 없앤 부품 → 산 사람에게 돌려줄 SW (2026-11-30 특이점 추진기, 2026-12-02 오비탈 캐논·캐논 대응 — 소모품은 남은 개수만큼)
 const CREW_KG = 100;                 // 사람 한 명 (장비 포함)
 // 2026-11-30 가로도 넓힘 (예전 2→7칸)
 const AREA = [[2, 4], [4, 6], [6, 8], [8, 10], [10, 12], [13, 15], [16, 18], [20, 22], [24, 26], [30, 30]];   // 2026-12-01 가로를 더 넓힘 (세로는 그대로)
@@ -2461,7 +2441,6 @@ async function pushSave() {
     if (j && j.credits && j.credits.length) {   // 내 행성에서 남이 낸 이용료
       if (!j.clamped) S.sw += j.credits.reduce((a, c) => a + c.amount, 0);
       for (const c of j.credits) { const w = c.why.replace(/(^|\s)([a-z][a-z0-9_]*)(?=\s)/, (m, a, id) => a + (BODIES[id] ? BODIES[id].name : id)); toast(c.amount ? `💰 ${w} +${sw(c.amount)}` : w); }
-      if (j.credits.some((c) => !c.amount)) loadCannons();
       refreshMoney();
       try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 막힘 */ }
       if (Object.keys(PLANETS).length) loadPlanets();
@@ -2978,29 +2957,10 @@ function drawPart(ctx, id, x, y, cs, alpha) {
     g.addColorStop(0, "#F2E3FF"); g.addColorStop(0.35, id === "x2" ? "#B36BFF" : "#8F7BFF"); g.addColorStop(1, "rgba(80,40,160,0)");
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.4, 0, 7); ctx.fill();
     ctx.strokeStyle = "#C9A6FF"; ctx.lineWidth = Math.max(1, cs * 0.06); ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.3, 0, 7); ctx.stroke();
-  } else if (d.shield) {                                  // 방어막: 파란 육각 방패
-    ctx.fillStyle = "#1E3350"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad); ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
-    ctx.fillStyle = "#5AC8FF"; ctx.beginPath();
-    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; ctx[i ? "lineTo" : "moveTo"](w / 2 + Math.cos(a) * w * 0.32, h / 2 + Math.sin(a) * h * 0.32); }
-    ctx.closePath(); ctx.fill(); ctx.fillStyle = "#E6F6FF"; ctx.beginPath(); ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.1, 0, 7); ctx.fill();
-  } else if (d.stealth) {                                 // 스텔스: 검은 각진 판
-    ctx.fillStyle = "#14161B"; ctx.beginPath(); ctx.moveTo(pad, h - pad); ctx.lineTo(w * 0.3, pad); ctx.lineTo(w * 0.7, pad); ctx.lineTo(w - pad, h - pad); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = d.stealth > 0.5 ? "#B48CFF" : "#6B7585"; ctx.lineWidth = Math.max(1, cs * 0.05);
-    ctx.beginPath(); ctx.moveTo(w * 0.3, h * 0.6); ctx.lineTo(w * 0.7, h * 0.6); ctx.stroke();
-  } else if (d.missile) {                                 // 요격 미사일: 흰 몸통 + 빨간 머리
-    ctx.fillStyle = "#3A404A"; ctx.fillRect(pad, h * 0.75, w - 2 * pad, h * 0.25 - pad);
-    ctx.fillStyle = "#E9ECF1"; ctx.fillRect(w * 0.32, h * 0.18, w * 0.36, h * 0.6); ctx.strokeRect(w * 0.32, h * 0.18, w * 0.36, h * 0.6);
-    ctx.fillStyle = "#FF4D6A"; ctx.beginPath(); ctx.moveTo(w * 0.32, h * 0.18); ctx.lineTo(w / 2, pad); ctx.lineTo(w * 0.68, h * 0.18); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#FF4D6A"; ctx.fillRect(w * 0.2, h * 0.62, w * 0.12, h * 0.14); ctx.fillRect(w * 0.68, h * 0.62, w * 0.12, h * 0.14);
   } else if (d.cargo) {                                   // 화물칸: 갈색 상자 + 띠
     ctx.fillStyle = "#7A5A3A"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad); ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
     ctx.strokeStyle = "#C9A06A"; ctx.lineWidth = Math.max(1, cs * 0.06);
     ctx.beginPath(); ctx.moveTo(pad, pad); ctx.lineTo(w - pad, h - pad); ctx.moveTo(w - pad, pad); ctx.lineTo(pad, h - pad); ctx.stroke();
-  } else if (d.cannon) {                                  // 오비탈 캐논: 검은 몸통 + 포신
-    ctx.fillStyle = "#2A2F38"; ctx.fillRect(pad, h * 0.3, w - 2 * pad, h * 0.7 - pad); ctx.strokeRect(pad, h * 0.3, w - 2 * pad, h * 0.7 - pad);
-    ctx.fillStyle = "#59606C"; ctx.fillRect(w * 0.42, pad, w * 0.16, h * 0.45);
-    ctx.fillStyle = "#FF4D6A"; ctx.beginPath(); ctx.arc(w / 2, h * 0.62, Math.min(w, h) * 0.14, 0, 7); ctx.fill();
-    ctx.fillStyle = "#2E5FA8"; ctx.fillRect(pad, h * 0.45, w * 0.18, h * 0.3); ctx.fillRect(w * 0.82 - pad, h * 0.45, w * 0.18, h * 0.3);
   } else if (d.base) {                                    // 기지 모듈: 흰 돔·창
     ctx.fillStyle = "#D9DEE6"; ctx.fillRect(pad, h * 0.35, w - 2 * pad, h * 0.65 - pad); ctx.strokeRect(pad, h * 0.35, w - 2 * pad, h * 0.65 - pad);
     ctx.beginPath(); ctx.ellipse(w / 2, h * 0.36, w / 2 - pad, h * 0.3, 0, Math.PI, 0); ctx.fill(); ctx.stroke();
@@ -3174,7 +3134,7 @@ function dragCancel() {
 const CATS = ["추진기", "연료통", "노즈콘", "구조", "사람", "낙하산", "열 방패", "날개", "바퀴", "장비", "연구", "탑재물", "기지", "정거장", "방어"];
 const CAT_ICON = { "기지": "🏠", "추진기": "🔥", "연료통": "🛢️", "노즈콘": "🔺", "구조": "🔩", "사람": "🧑‍🚀", "낙하산": "🪂", "열 방패": "🛡️",
   "날개": "✈️", "바퀴": "🛞", "장비": "🔧", "연구": "🔬", "탑재물": "🛰️", "방어": "🛡️", "정거장": "🏗️" };
-const CAT_NAME = { "구조": "구조·분리기", "기지": "기지·화물", "방어": "캐논 방어" };
+const CAT_NAME = { "구조": "구조·분리기", "기지": "기지·화물", "방어": "방어" };
 const catLabel = (c) => `${CAT_ICON[c] || ""} ${CAT_NAME[c] || c}`;
 let palCat = "전체", shopCat = "전체", shopNotOwned = false;
 /** 카테고리 고르는 단추 줄 — counts: {카테고리: 개수}, 개수 0인 카테고리는 안 보임 */
@@ -3241,10 +3201,6 @@ function specText(id) {
   if (d.dock) return `도킹·정거장 · ${d.m} t`;
   if (d.flare) return `태양 플레어 막음 · ${d.m} t`;
   if (d.repair) return `추진기 고장 ${d.repair}초 만에 수리 · ${d.m} t`;
-  if (d.cannon) return `격추 · 설치비 ${n0(CANNON_COST)} SW · ${d.m} t`;
-  if (d.shield) return `레이저 1번 막음 · ${d.m} t`;
-  if (d.stealth) return `캐논 회피 ${Math.round(d.stealth * 100)}% · ${d.m} t`;
-  if (d.missile) return `캐논 요격 50% · 발사비 ${n0(STRIKE_COST)} SW · ${d.m} t`;
   if (d.cargo) return `광석 ${n0(d.cargo / 1000)} t · ${d.m} t`;
   if (d.jump) return `도약 ${lyText(d.jump)} · ${d.m} t`;
   if (d.cryo) return `동면 ${d.cryo}명 · ${d.m} t`;
@@ -3737,7 +3693,7 @@ function renderRecord() {
   });
   rows.push(...Object.entries(by).map(([k, v]) => `<div><span>${esc(k)}</span><b>${v}개</b></div>`));
   $("assets").innerHTML = rows.join("") || `<p class="muted">아직 없어요. 궤도에서 비행을 끝내거나, 통신 위성·탐사 로버를 보내 보세요.</p>`;
-  renderStations(); renderBases(); renderPlanets(); renderCannons(); renderChallenge(); renderEvents();
+  renderStations(); renderBases(); renderPlanets(); renderChallenge(); renderEvents();
   $("incomeText").textContent = `· 분당 ${sw(incomeRate())} (천체마다 위성 ${SAT_MAX}·로버 ${ROVER_MAX}·우주선 ${CRAFT_MAX}개까지) · 비행 ${S.flights}번 · 최고 고도 ${dist(S.best || 0)}`;
 }
 /* ---------- 환전 (SW → 봇 돈) ---------- */
@@ -3906,8 +3862,6 @@ function startFlight() {
   showTab("flight");
   setWarp(0);
   updateCtrl();
-  const hc = hostileAt("earth");
-  if (hc) toast(`⚠️ 지구 궤도에 ${hc.owner}님의 오비탈 캐논 — 발사하면 20% 확률로 격추돼요`);
 }
 function stage() {
   if (!F || F.crashed) return;
@@ -3917,7 +3871,6 @@ function stage() {
     achieve("launch");
     toast("🔥 점화!"); sfx.ignite();
     if (F.ch) F.ch.t0 = F.t;
-    if (F.body === "earth") cannonLaunch();
   } else if (stageSeparate(F)) { toast("💥 분리!"); sfx.stage(); }
   updateCtrl();
 }
@@ -4021,10 +3974,6 @@ function updateCtrl() {
   $("tgtBtn").hidden = !stHere.length && !F.tgt;
   $("tgtBtn").textContent = F.tgt ? `🎯 ${stName(F.tgt.id)}` : `🎯 목표 (${stHere.length})`;
   $("dockBtn").hidden = !F.docked;
-  $("cannonBtn").hidden = !F.parts.some((p) => PARTS[p.id].cannon);
-  const nMis = F.parts.filter((p) => PARTS[p.id].missile).length;
-  $("strikeBtn").hidden = !nMis || !strikeTargets().length;
-  $("strikeBtn").textContent = `🎯 캐논 요격 (${nMis})`;
   const ore = oreOn(F.parts);
   $("cargoBtn").hidden = !ore.kg || !(F.docked && !F.crashed);
   $("cargoBtn").textContent = `📦 광석 ${(ore.kg / 1000).toFixed(1)} t 팔기`;
@@ -4159,7 +4108,6 @@ function starJump(sid) {
   sfx.stage();
   toast(`🌌 ${lyText(d)} 도약 — ${T.sys} 도착! (${P.name} 높은 궤도)`);
   achieve("soi_" + sid); if (P.id !== "earth") achieve("soi_" + P.id);
-  cannonSOI();
   updateCtrl();
 }
 /* ---------- 자동항법 화면 (2026-12-01) — 켤 때마다 SW 를 낸다 (끄거나 실패해도 안 돌려줌) ---------- */
@@ -4556,162 +4504,6 @@ function renderPlanets() {
     try { await apiJSON("api/rocket/planet/fees", { body: id, ...out }); toast("👑 이용료를 바꿨어요"); loadPlanets(); } catch (e) { toast(e.message); }
   });
 }
-/* ---------- 오비탈 캐논 (2026-12-01) — 서버 rocket_cannons ---------- */
-let CANNONS = [];
-const CANNON_COST = 2500000, CANNON_MAX = 3;
-async function loadCannons() {
-  try { const j = await apiJSON("api/rocket/cannons"); CANNONS = (j.cannons || []).filter((c) => BODIES[c.body]); } catch (e) { return; }
-  if (!$("tab-record").hidden) renderCannons();
-}
-function hostileAt(body) { return CANNONS.find((c) => c.body === body && !c.safe); }
-async function deployCannon() {
-  if (!F || F.crashed) return;
-  const p = F.parts.find((q) => PARTS[q.id].cannon), B = BODIES[F.body];
-  if (!p) return;
-  if (!loggedIn) { toast("오비탈 캐논은 디스코드 로그인해야 띄울 수 있어요"); return; }
-  if (B.star || B.void) { toast("행성·위성 궤도에서만 띄워요"); return; }
-  if (!stableOrbit(F)) { toast("대기·땅에 닿지 않는 안정된 궤도에서만 띄울 수 있어요"); return; }
-  if (CANNONS.some((c) => c.mine && c.body === F.body)) { toast(`${B.name}엔 이미 내 캐논이 있어요`); return; }
-  if (CANNONS.filter((c) => c.mine).length >= CANNON_MAX) { toast(`오비탈 캐논은 ${CANNON_MAX}개까지예요`); return; }
-  if (S.sw < CANNON_COST) { toast(`설치비 ${sw(CANNON_COST)}이 필요해요`); return; }
-  if (!feeOK(F.body, "sat")) return;
-  if (!confirm(`${B.name} 궤도에 오비탈 캐논을 띄울까요? 설치비 ${sw(CANNON_COST)}.\n허락하지 않은 사람의 비행체가 ${B.name} 중력권에 들어오면 격추해요${F.body === "earth" ? " (지구는 발사하는 로켓을 20% 확률로 — 대신 살아남은 우주선과 10% 확률로 부딪혀 캐논이 부서져요)" : ""}. 허락할 사람은 🏆 기록에서 골라요.`)) return;
-  const f = F, body = F.body;
-  if (!(await pushSave())) { await new Promise((r) => setTimeout(r, 1600)); await pushSave(); }
-  swBusy = true;
-  try {
-    const j = await apiJSON("api/rocket/cannon/deploy", { body });
-    S.sw -= j.cost; refreshMoney();
-    if (F === f && F.parts.includes(p)) removePayload(F, p);
-    toast(`🛰️💥 ${BODIES[body].name} 궤도에 오비탈 캐논 배치! −${sw(j.cost)}`); sfx.stage();
-  } catch (e) { toast(e.message); }
-  swBusy = false;
-  payPlanet(body, "sat");
-  save(); loadCannons(); updateCtrl();
-}
-/** 격추 — 0.8초 뒤 폭발 (레이저가 먼저 보임) */
-function cannonFire(f, txt) {
-  if (F !== f || F.crashed) return;
-  F.cannonFx = performance.now(); sfx.warn();
-  setTimeout(() => { if (F === f && !F.crashed) { F.crashed = txt; checkFlightEvents([]); } }, 800);
-}
-/** 발사 순간 (stage 의 첫 점화) — 지구 캐논 20% (서버가 굴림) */
-async function cannonLaunch() {
-  const f = F;
-  const hostile = CANNONS.filter((c) => c.body === "earth" && !c.safe);
-  const st = stealthOf(f.parts), sh = !!shieldPart(f);
-  if (!loggedIn) {
-    if (!hostile.length) return;
-    if (Math.random() < st) { toast("🥷 스텔스 — 지구 오비탈 캐논이 발사를 못 봤다"); return; }
-    if (Math.random() < 0.2) { if (!useShield(f, hostile[0].owner)) cannonFire(f, `🛰️💥 ${hostile[0].owner}님의 지구 오비탈 캐논에 발사 중 격추됐다`); }
-    return;
-  }
-  try {
-    const j = await apiJSON("api/rocket/launch", { stealth: st, shield: sh });
-    if (j.hidden) toast("🥷 스텔스 — 지구 오비탈 캐논이 발사를 못 봤다");
-    if (j.blocked) useShield(f, j.blocked.owner);
-    else if (j.shot) cannonFire(f, `🛰️💥 ${j.shot.owner}님의 지구 오비탈 캐논에 발사 중 격추됐다`);
-    if (!j.shot && F === f) f.passToken = j.token;
-  } catch (e) { /* 서버 안 되면 그냥 날아감 */ }
-}
-/* ---- 캐논 대응 (2026-12-01): 스텔스(만날 때마다 확률로 안 들킴) · 방어막(소모품, 한 발 막음) · 요격 미사일(서버가 발사비를 받고 50% 로 캐논 파괴) ---- */
-const STRIKE_COST = 500000, STRIKE_P = 0.5, STEALTH_MAX = 0.7;
-function stealthOf(parts) { return Math.min(STEALTH_MAX, parts.reduce((a, p) => Math.max(a, PARTS[p.id].stealth || 0), 0)); }
-function shieldPart(f) { return f.parts.find((p) => PARTS[p.id].shield); }
-/** 방어막 하나로 막음 → true (방어막은 부서져 떨어짐) */
-function useShield(f, owner) {
-  const p = shieldPart(f);
-  if (!p || F !== f || f.crashed) return false;
-  removePayload(f, p);
-  f.cannonFx = performance.now(); f.shieldFx = performance.now();
-  const left = f.parts.filter((q) => PARTS[q.id].shield).length;
-  toast(`🛡️ 방어막이 ${owner}님의 캐논 레이저를 막고 부서졌다!${left ? ` (방어막 ${left}개 남음)` : " (방어막 없음)"}`); sfx.stage();
-  updateCtrl();
-  return true;
-}
-/** 지금 노릴 수 있는 남의 캐논 — 지금 중력권 천체, 또는 그 천체를 도는 위성의 것 */
-function strikeTargets() {
-  if (!F || F.crashed || F.prelaunch) return [];
-  return CANNONS.filter((c) => !c.safe && BODIES[c.body] && (c.body === F.body || BODIES[c.body].parent === F.body));
-}
-function openStrike() {
-  const ts = strikeTargets(), n = F.parts.filter((p) => PARTS[p.id].missile).length;
-  if (!ts.length || !n) return;
-  if (!loggedIn) { toast("요격 미사일은 디스코드 로그인해야 쏠 수 있어요"); return; }
-  showModal(`<h2>🎯 캐논 요격</h2><p class="muted" style="margin-top:-4px">미사일 ${n}발 · 한 발마다 발사비 ${sw(STRIKE_COST)} · ${Math.round(STRIKE_P * 100)}% 확률로 캐논을 부숴요 (빗나가도 발사비는 안 돌아와요)</p>
-    <div class="list">${ts.map((c) => `<div><span>🛰️💥 <b>${esc(BODIES[c.body].name)}</b> <span class="muted">· ${esc(c.owner)}님 · 격추 ${n0(c.kills)}번</span></span><button class="btn small danger" data-stk="${c.id}"${S.sw < STRIKE_COST ? " disabled" : ""}>🚀 발사</button></div>`).join("")}</div>
-    <button class="btn" style="width:100%;margin-top:12px" onclick="closeModal()">닫기</button>`);
-  document.querySelectorAll("[data-stk]").forEach((b) => b.onclick = () => strikeCannon(+b.dataset.stk));
-}
-async function strikeCannon(id) {
-  const f = F, c = CANNONS.find((x) => x.id === id), p = f && f.parts.find((q) => PARTS[q.id].missile);
-  if (!c || !p || swBusy) return;
-  closeModal();
-  if (!(await pushSave())) { await new Promise((r) => setTimeout(r, 1600)); await pushSave(); }
-  swBusy = true;
-  try {
-    const j = await apiJSON("api/rocket/cannon/strike", { id });
-    S.sw -= j.cost; refreshMoney();
-    if (F === f && f.parts.includes(p)) removePayload(f, p);
-    if (F === f) f.strikeFx = { t: performance.now(), hit: j.hit };
-    if (j.hit) { toast(`🎯💥 명중! ${j.owner}님의 ${BODIES[c.body].name} 오비탈 캐논을 부쉈다 (−${sw(j.cost)})`); sfx.stage(); }
-    else { toast(`🎯 빗나갔다… ${j.owner}님의 캐논이 미사일을 피했다 (−${sw(j.cost)})`); sfx.warn(); }
-  } catch (e) { toast(e.message); }
-  swBusy = false;
-  save(); loadCannons(); updateCtrl();
-}
-/** 발사에서 살아남아 우주에 닿음 — 10% 로 지구 캐논과 충돌 (서버가 굴림, 너무 빠르면 기다렸다 다시) */
-async function cannonPass(f) {
-  if (F !== f || F.crashed || !f.passToken) return;
-  try {
-    const j = await apiJSON("api/rocket/cannon/pass", { token: f.passToken });
-    if (j.wait) { setTimeout(() => cannonPass(f), j.wait * 1000); return; }
-    f.passToken = null;
-    if (j.collide && F === f && !F.crashed) {
-      toast(`💥 ${j.collide.owner}님의 지구 오비탈 캐논과 부딪혔다! 캐논도 부서졌다`);
-      F.crashed = `💥 ${j.collide.owner}님의 지구 오비탈 캐논과 부딪혀 둘 다 폭발했다`; checkFlightEvents([]);
-      loadCannons();
-    }
-  } catch (e) { f.passToken = null; }
-}
-/** 중력권에 들어옴 — 지구 밖 캐논은 허락 안 된 비행체를 모두 격추 */
-function cannonSOI() {
-  if (!F || F.crashed || F.body === "earth") return;
-  const c = hostileAt(F.body);
-  if (!c) return;
-  if (Math.random() < stealthOf(F.parts)) { toast(`🥷 스텔스 — ${c.owner}님의 ${BODIES[F.body].name} 오비탈 캐논이 못 봤다`); return; }
-  toast(`🚨 ${c.owner}님의 ${BODIES[F.body].name} 오비탈 캐논이 조준했다!`);
-  const blocked = useShield(F, c.owner);
-  if (!blocked) cannonFire(F, `🛰️💥 ${c.owner}님의 ${BODIES[F.body].name} 오비탈 캐논에 격추됐다`);
-  if (loggedIn) apiJSON("api/rocket/cannon/hit", { id: c.id, body: c.body, blocked }).catch(() => {});
-}
-async function openAllow(id) {
-  const c = CANNONS.find((x) => x.id === id);
-  if (!c) return;
-  let players = [];
-  try { players = (await apiJSON("api/rocket/players")).players; } catch (e) { toast(e.message); return; }
-  const allow = new Set(c.allow || []);
-  showModal(`<h2>🛰️💥 ${esc(BODIES[c.body].name)} 캐논 — 허락할 사람</h2><p class="muted" style="margin-top:-4px">체크한 사람의 비행체는 쏘지 않아요. 나는 늘 안전해요.</p>
-    <div class="list" style="max-height:340px;overflow:auto">${players.map((p) => `<div><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" data-pl="${esc(p.id)}"${allow.has(p.id) ? " checked" : ""}> ${esc(p.name)}</label></div>`).join("")}</div>
-    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" id="alSave" style="flex:1">저장</button><button class="btn" style="flex:1" onclick="closeModal()">닫기</button></div>`);
-  $("alSave").onclick = async () => {
-    const users = [...document.querySelectorAll("[data-pl]")].filter((x) => x.checked).map((x) => x.dataset.pl);
-    try { await apiJSON("api/rocket/cannon/allow", { id, users }); toast("🛰️💥 허락 목록을 저장했어요"); closeModal(); loadCannons(); } catch (e) { toast(e.message); }
-  };
-}
-function renderCannons() {
-  const box = $("cannons");
-  if (!box) return;
-  box.innerHTML = CANNONS.length ? CANNONS.map((c) => `<div class="share"><span>🛰️💥 <b>${esc(BODIES[c.body].name)}</b> <span class="muted">· ${c.mine ? "<b style='color:var(--gold)'>내 캐논</b>" : esc(c.owner) + "님"} · 격추 ${n0(c.kills)}번</span>
-      ${c.mine ? "" : c.safe ? ` <span style="color:var(--ok)">✅ 나는 허락됨</span>` : ` <span style="color:var(--bad)">⚠️ ${c.body === "earth" ? "발사 때 20% 격추" : "들어가면 격추"}</span>`}</span>
-      ${c.mine ? `<button class="btn small" data-ca="${c.id}">허락 목록</button><button class="btn small" data-cx="${c.id}">철거</button>` : ""}</div>`).join("")
-    : `<p class="muted">아직 떠 있는 오비탈 캐논이 없어요. 상점 '탑재물'의 <b>오비탈 캐논</b>을 싣고 궤도에서 🛰️💥 캐논 배치를 누르세요.</p>`;
-  box.querySelectorAll("[data-ca]").forEach((b) => b.onclick = () => openAllow(+b.dataset.ca));
-  box.querySelectorAll("[data-cx]").forEach((b) => b.onclick = async () => {
-    if (!confirm("이 캐논을 철거할까요? 설치비는 돌려받지 못해요.")) return;
-    try { await apiJSON("api/rocket/cannon/remove", { id: +b.dataset.cx }); loadCannons(); } catch (e) { toast(e.message); }
-  });
-}
 /* ---------- 광석·화물 (2026-12-01) ----------
    기지 채굴기(hb6)가 시간당 ORE_RATE 씩 캐서 ORE_CAP 까지 쌓고, 화물칸(cargo)에 실어 지구에 내리면 제값, 정거장에 도킹해 팔면 ORE_STATION 배.
    광석은 무게라 실으면 무거워짐 (partMass 에 p.ore). 값은 캔 천체 F 가 클수록 비쌈 (oreValue, t 당). */
@@ -4811,7 +4603,7 @@ function debrisHit() {
   if (!cand.length) { F.crashed = "🪨 우주 쓰레기에 부딪혀 부서졌다"; checkFlightEvents([]); return; }
   const p = cand[Math.floor(Math.random() * cand.length)];
   setParts(F, F.parts.filter((q) => q !== p), true);
-  F.cannonFx = 0; F.debrisFx = performance.now();
+  F.debrisFx = performance.now();
   toast(`🪨 우주 쓰레기가 ${PARTS[p.id].name}을(를) 부쉈다! 쓰레기 지대를 벗어나요`); sfx.pop();
   updateCtrl();
 }
@@ -5332,7 +5124,6 @@ function checkFlightEvents(evs) {
     if (e === "enter" || e === "exit") {
       toast(`🌐 ${B.name} 중력권`); sfx.zone();
       if (F.ap) setWarp(0);                                     // 자동항법이 새 중력권에서 바로 다음 할 일을 정하게
-      cannonSOI();
       if (F.body === "sun") achieve("soi_sun"); else if (F.body !== "earth") achieve("soi_" + F.body);
       if (e === "enter") {
         conHit("flyby", F.body);
@@ -5394,7 +5185,7 @@ function checkFlightEvents(evs) {
     if (alt > 1000) achieve("alt1k");
     if (alt > 10000) achieve("alt10k");
     if (alt > 30000) achieve("alt30k");
-    if (alt > 70000) { achieve("space"); F.wasSpace = true; if (F.passToken && !F.passAsked) { F.passAsked = true; cannonPass(F); } }
+    if (alt > 70000) { achieve("space"); F.wasSpace = true; }
   } else if (F.body !== "earth") { F.wasSpace = true; F.maxAlt = Math.max(F.maxAlt, 100000); }
   if (B.blackhole && !F.crashed && r < 3 * B.R) achieve("bh_close");
   if (!F.crashed) {
@@ -5595,32 +5386,6 @@ function drawClose(W, H) {
     drawRocketAt(fx, F.parts, AX, AY, rot, cs, { active: F.thrustNow > 0 ? F.activeSet : null, thr: F.throttle, p: Math.min(1, atmRho(B, alt) / 1.225),
       engNo: $("engPanel").hidden ? null : new Map(engList(F).map((p, i) => [p, i + 1])) });
   }
-  // 오비탈 캐논 레이저
-  if (F.cannonFx && performance.now() - F.cannonFx < 1100) {
-    const k = (performance.now() - F.cannonFx) / 1100, sx = W * 0.92, sy = 0;
-    fx.save(); fx.globalCompositeOperation = "lighter";
-    for (const [lw, col] of [[14, "rgba(255,40,80,.25)"], [6, "rgba(255,80,110,.6)"], [2, "rgba(255,230,235,.95)"]]) {
-      fx.strokeStyle = col; fx.lineWidth = lw * (1 - k * 0.5); fx.beginPath(); fx.moveTo(sx, sy); fx.lineTo(AX, AY); fx.stroke();
-    }
-    const g = fx.createRadialGradient(AX, AY, 0, AX, AY, 40); g.addColorStop(0, "rgba(255,200,210,.9)"); g.addColorStop(1, "rgba(255,40,80,0)");
-    fx.fillStyle = g; fx.beginPath(); fx.arc(AX, AY, 40, 0, 7); fx.fill();
-    fx.restore();
-  }
-  // 방어막 (레이저를 막음) — 파란 구
-  if (F.shieldFx && performance.now() - F.shieldFx < 1400) {
-    const k = (performance.now() - F.shieldFx) / 1400, r = 50 + k * 30;
-    fx.save(); fx.globalCompositeOperation = "lighter";
-    const g = fx.createRadialGradient(AX, AY, r * 0.5, AX, AY, r); g.addColorStop(0, "rgba(90,200,255,0)"); g.addColorStop(0.85, `rgba(90,200,255,${0.55 * (1 - k)})`); g.addColorStop(1, "rgba(90,200,255,0)");
-    fx.fillStyle = g; fx.beginPath(); fx.arc(AX, AY, r, 0, 7); fx.fill();
-    fx.restore();
-  }
-  // 요격 미사일 — 로켓에서 화면 오른쪽 위로 날아가는 연기 줄 (명중이면 끝에 불꽃)
-  if (F.strikeFx && performance.now() - F.strikeFx.t < 1800) {
-    const k = (performance.now() - F.strikeFx.t) / 1800, ex = AX + (W * 0.95 - AX) * Math.min(1, k * 1.6), ey = AY + (H * 0.05 - AY) * Math.min(1, k * 1.6);
-    fx.save(); fx.strokeStyle = `rgba(230,230,240,${0.8 * (1 - k)})`; fx.lineWidth = 3; fx.beginPath(); fx.moveTo(AX, AY); fx.lineTo(ex, ey); fx.stroke();
-    if (F.strikeFx.hit && k > 0.6) { fx.globalCompositeOperation = "lighter"; const g = fx.createRadialGradient(ex, ey, 0, ex, ey, 60); g.addColorStop(0, `rgba(255,220,150,${1 - k})`); g.addColorStop(1, "rgba(255,80,0,0)"); fx.fillStyle = g; fx.beginPath(); fx.arc(ex, ey, 60, 0, 7); fx.fill(); }
-    fx.restore();
-  }
   // 폭발
   if (F.boomFx) {
     const el = (performance.now() - F.boomFx.t0) / 1000;
@@ -5740,7 +5505,7 @@ function drawMap(W, H) {
     }
     if (b.ring) { const [sx, sy] = toS(p[0], p[1]); fx.strokeStyle = "rgba(229,207,143,.7)"; fx.beginPath(); fx.ellipse(sx, sy, Math.max(6, b.R * 2.2 * ppm), Math.max(2, b.R * 0.6 * ppm), 0.3, 0, 7); fx.stroke(); }
     const pp = b.parent && b !== focus ? absPos(BODIES[b.parent], t) : null;
-    if (!pp || b.parent === focus.id || Math.hypot(p[0] - pp[0], p[1] - pp[1]) * ppm > 24) label(p[0], p[1], b.name + (PLANETS[b.id] ? ` 👑${PLANETS[b.id].mine ? "나" : PLANETS[b.id].owner}` : "") + (CANNONS.some((c) => c.body === b.id) ? (hostileAt(b.id) ? " 🛰️💥⚠️" : " 🛰️💥") : ""), hostileAt(b.id) ? "#FF8DA0" : PLANETS[b.id] ? "#FFD23F" : undefined);
+    if (!pp || b.parent === focus.id || Math.hypot(p[0] - pp[0], p[1] - pp[1]) * ppm > 24) label(p[0], p[1], b.name + (PLANETS[b.id] ? ` 👑${PLANETS[b.id].mine ? "나" : PLANETS[b.id].owner}` : ""), PLANETS[b.id] ? "#FFD23F" : undefined);
   }
   if (focus !== cur && !show.includes(cur)) { circle(rpos[0], rpos[1], cur.R, cur.color); label(rpos[0], rpos[1], cur.name); }
   for (const bs of S.bases || []) {                          // 행성 기지
@@ -5819,8 +5584,7 @@ function drawMap(W, H) {
         fx.globalAlpha = 0.45; fx.fillStyle = b.color; fx.beginPath(); fx.arc(bp[0], bp[1], Math.max(3, b.R * ppm), 0, 7); fx.fill();
         fx.strokeStyle = "rgba(61,214,245,.5)"; fx.setLineDash([4, 4]); fx.beginPath(); fx.arc(bp[0], bp[1], b.soi * ppm, 0, 7); fx.stroke(); fx.setLineDash([]);
         fx.globalAlpha = 1;
-        const hc = k.body !== "earth" && hostileAt(k.body);
-        tag(pt, hc ? "#FF4D6A" : "#35D07F", `${b.name} 중력권 진입 · ${dur(when)}${hc ? ` · ⚠️ ${hc.owner}님 오비탈 캐논 (격추!)` : ""}`, true);
+        tag(pt, "#35D07F", `${b.name} 중력권 진입 · ${dur(when)}`, true);
       }
     }
     if (P.end) {
@@ -6161,8 +5925,6 @@ $("tgtBtn").onclick = cycleTarget;
 $("apBtn").onclick = () => { sfx.click(); openAP(); };
 $("dockBtn").onclick = openDock;
 $("baseBtn").onclick = () => { sfx.click(); openBase(); };
-$("cannonBtn").onclick = deployCannon;
-$("strikeBtn").onclick = () => { sfx.click(); openStrike(); };
 $("cargoBtn").onclick = () => { sfx.click(); sellOre("station"); };
 $("launchBtn").onclick = startFlight;
 window.addEventListener("resize", () => { if (!$("tab-build").hidden) drawBuild(); });
@@ -6173,9 +5935,12 @@ window.addEventListener("pagehide", () => { try { localStorage.setItem(SAVE_KEY,
   sndButton();
   await loadSave();
   let refund = 0;
-  for (const [k, v] of Object.entries(REMOVED_PARTS)) if ((S.owned || []).includes(k)) { refund += v; S.owned = S.owned.filter((q) => q !== k); }
+  for (const [k, v] of Object.entries(REMOVED_PARTS)) {
+    if ((S.owned || []).includes(k)) { refund += v; S.owned = S.owned.filter((q) => q !== k); }
+    if (S.stock && S.stock[k]) { refund += v * Math.max(0, S.stock[k]); delete S.stock[k]; }
+  }
   for (const d of [S.design, ...Object.values(S.designs || {})]) if (d && d.parts) d.parts = d.parts.filter((p) => !REMOVED_PARTS[p.id]);
-  if (refund) { S.sw += refund; save(true); setTimeout(() => toast(`↩️ 없어진 부품(특이점 추진기) 값 ${sw(refund)}을 돌려받았어요`), 900); }
+  if (refund) { S.sw += refund; save(true); setTimeout(() => toast(`↩️ 없어진 부품 값 ${sw(refund)}을 돌려받았어요`), 900); }
   S.owned = [...new Set([...STARTER, ...(S.owned || [])])].filter((k) => PARTS[k]);
   S.up = Object.assign({ area: 0, isp: 0, fuel: 0, thrust: 0, turn: 0 }, S.up);
   S.crafts = S.crafts || [];
@@ -6200,7 +5965,6 @@ window.addEventListener("pagehide", () => { try { localStorage.setItem(SAVE_KEY,
   refreshMoney();
   conEnsure();
   loadPlanets(); setInterval(loadPlanets, 60000);
-  loadCannons(); setInterval(loadCannons, 30000);
   loadChallenge(); setInterval(loadChallenge, 120000);
   $("chReload").onclick = () => { sfx.click(); loadChallenge(); };
   showTab("build");
