@@ -2295,6 +2295,30 @@ def 채굴기전량판매(user_id):
 골드_환율 = 10_000   # RPG.py 와 같게 (1골드 = 1만원)
 
 
+# 로켓 SW → 원 환전 곡선 (웹 server.py 가 이 값을 그대로 씀): 받는 원 = 처음 × K × ln((K + 누적 + x) / (K + 누적)), 누적은 반감초마다 절반
+로켓_환전처음 = 1000             # 원/SW (누적 0일 때)
+로켓_환전K = 1_000_000           # 누적이 이만큼이면 비율이 절반
+로켓_환전반감초 = 7 * 86400       # 누적이 절반으로 줄어드는 시간
+
+
+def 로켓환전액(누적, x):
+    return int(로켓_환전처음 * 로켓_환전K * math.log((로켓_환전K + 누적 + x) / (로켓_환전K + 누적))) if x > 0 else 0
+
+
+def 로켓환전예상(user_id, x):
+    """x SW 를 지금 전부 바꾸면 받을 원 (그 사람 환전 누적 반영, 읽기만)"""
+    import sqlite3 as _sq
+    누적 = 0.0
+    try:
+        cursor.execute("SELECT ex_sum, ex_t FROM rocket_wallet WHERE user_id = ?", (str(user_id),))
+        r = cursor.fetchone()
+        if r:
+            누적 = (r[0] or 0) * 0.5 ** (max(0, time.time() - (r[1] or time.time())) / 로켓_환전반감초)
+    except _sq.OperationalError:
+        pass
+    return 로켓환전액(누적, x)
+
+
 def 로켓SW(user_id):
     """로켓 게임 SW — (저장된 SW, 다음 저장 때 들어올 몫 rocket_credits 합). 저장이 없으면 None. 봇 돈(총자산)엔 안 넣는다"""
     import sqlite3 as _sq

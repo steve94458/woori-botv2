@@ -1643,11 +1643,12 @@ async def 돈(ctx, 대상: discord.Member = None):
         embed.add_field(name="💸 대출", value=f"-{_원(a['대출'])}", inline=True)
     sw = tools.로켓SW(사람.id)
     if sw:
-        embed.add_field(name="🚀 로켓 SW", value=f"{int(sw[0]):,} SW" + (f" (+{int(sw[1]):,} 받을 몫)" if sw[1] >= 1 else ""), inline=True)
+        embed.add_field(name="🚀 로켓 SW", value=f"{int(sw[0]):,} SW" + (f" (+{int(sw[1]):,} 받을 몫)" if sw[1] >= 1 else "")
+                        + f"\n환전하면 약 {_큰돈(tools.로켓환전예상(사람.id, sw[0] + sw[1]))}", inline=True)
     쓴돈, 물건 = 허세요약(사람.id)
     if 쓴돈:
         embed.add_field(name="💸 허세", value=f"{_큰돈(쓴돈)} 날림 " + " ".join(f"{e}×{c:,}" for e, _, c in 물건[:5]), inline=False)
-    embed.set_footer(text="주식은 지금 팔면 받는 돈, 채굴기는 되팔 때 값, 1 sat = 1원 기준" + (" · SW 는 로켓 게임 돈이라 순자산엔 안 들어가요(환전해야 원)" if sw else ""))
+    embed.set_footer(text="주식은 지금 팔면 받는 돈, 채굴기는 되팔 때 값, 1 sat = 1원 기준" + (" · SW 는 순자산엔 안 들어가요 (환전 예상은 지금 한 번에 다 바꿀 때 — 많이 바꿀수록 비율이 떨어져요)" if sw else ""))
     await ctx.reply(embed=embed)
     print(f"[{datetime.now()} {ctx.author}가 !돈 명령어 사용] {사람} {a['합계']:,}")
  
@@ -1691,6 +1692,9 @@ async def 순위(ctx):
             세부.append(f"골드 {a['골드']:,}")
         if a["대출"]:
             세부.append(f"대출 -{a['대출']:,}")
+        sw = tools.로켓SW(uid)
+        if sw and sw[0] + sw[1] >= 1:
+            세부.append(f"🚀 {int(sw[0] + sw[1]):,} SW (환전 약 {_큰돈(tools.로켓환전예상(uid, sw[0] + sw[1]))})")
         embed.add_field(
             name=f"{메달.get(i, f'{i + 1}위')} {이름} — {_원(a['합계'])}",
             value=" · ".join(세부),
