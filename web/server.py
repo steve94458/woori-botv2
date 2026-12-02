@@ -998,6 +998,7 @@ def RPG내정보(request: Request):
             "pets": _펫정보(uid),
             "stand": _스탠드정보(uid),
             "goldRate": RPG.골드_환율,
+            "goldSellRate": RPG.골드_판매환율,
             "cash": RPG._현금(uid),
             "newAchievements": 새업적,
             "admin": RPG.관리자인가(uid),

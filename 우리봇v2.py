@@ -1638,7 +1638,7 @@ async def 돈(ctx, 대상: discord.Member = None):
     if a.get("레버리지"):
         embed.add_field(name="🎢 레버리지", value=_원(a["레버리지"]), inline=True)
     if a.get("골드"):
-        embed.add_field(name="🪙 골드", value=f"{a['골드'] // 10_000:,}골드 ({_원(a['골드'])})", inline=True)
+        embed.add_field(name="🪙 골드", value=f"{a['골드'] // tools.골드_환율:,}골드 (팔면 {_원(a['골드'])})", inline=True)
     if a["대출"]:
         embed.add_field(name="💸 대출", value=f"-{_원(a['대출'])}", inline=True)
     sw = tools.로켓SW(사람.id)

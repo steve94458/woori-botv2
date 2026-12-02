@@ -255,7 +255,7 @@ async function load() {
   $("#create-box").hidden = true; $("#game").hidden = false; $("#wallet").hidden = false;
   $("#cash").textContent = `${n(me.cash)}원`;
   $("#gold").textContent = n(me.character.gold);
-  $("#rate").textContent = `1골드 = ${n(me.goldRate)}원`;
+  $("#rate").textContent = `1골드 = 살 때 ${n(me.goldRate)}원 · 팔 때 ${n(me.goldSellRate ?? me.goldRate)}원`;
   renderChar(); renderAccs(); renderPets(); renderDungeon(S.result || me.battle);
   $("#hyper").hidden = !me.hyper;
   if (me.hyper) $("#hyper").textContent = `🔥 하이퍼버닝 ${me.hyper.rate}배 · ${new Date(me.hyper.until).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}까지`;
