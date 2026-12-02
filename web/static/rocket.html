@@ -416,7 +416,6 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         <button class="btn" id="chuteBtn" hidden>🪂 낙하산</button>
         <button class="btn cyan" id="satBtn" hidden>🛰️ 위성 배치</button>
         <button class="btn cyan" id="roverBtn" hidden>🚙 로버 배치</button>
-        <button class="btn cyan" id="jumpBtn" hidden>🌌 항성 도약</button>
         <button class="btn cyan" id="sciBtn" hidden>🔬 연구</button>
         <button class="btn danger" id="boomBtn">💣 자폭</button>
         <button class="btn" id="endBtn">🏁 끝내기</button>
@@ -527,21 +526,22 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         <b>위성 모듈</b>(큐브샛·통신 위성·관측 위성)은 상점에서 개수로 사는 소모품이에요. 안정된 궤도에서 배치하면 보상과 함께 <b>수명</b>(1·4·12시간) 동안 분당 수익을 내다 사라져요(천체마다 수익 큰 것 5개까지, 남은 수명은 🏆 기록에서). <b>탐사 로버</b>는 지구 밖 단단한 땅에 착륙해 배치하면 보상과 분당 수익(천체마다 2개까지)이 생겨요.
         자리를 비워도 8시간까지 쌓여요. 가스 행성(목성·토성·천왕성·해왕성)은 착륙할 수 없어요.</p>
       <h2>🌌 다른 항성계</h2>
-      <p><b>항성 도약 장치</b>(장비)를 싣고 행성 중력권 밖 — 태양을 도는 궤도 — 으로 나가면 🌌 항성 도약 버튼으로 다른 항성계로 갈 수 있어요. 소형(6광년)은 프록시마 센타우리계(4.2광년, 행성 3개)까지, 큰 장치(60광년)는 트라피스트-1계(40.7광년, 행성 4개)까지 가요.
-        도착하면 그 항성계의 행성 하나(프록시마 b·트라피스트-1 e)를 도는 높은 궤도에 나타나요. 장치는 한 번 쓰면 다 타니까 <b>돌아오려면 하나 더</b> 실어야 해요(돌아오면 지구의 높은 궤도에 나타남 — 거기서 내려오면 돼요). 그곳 행성은 보상 배율이 ×45~75로 아주 커요.</p>
+      <p>프록시마 센타우리계(4.2광년, 행성 3개)·트라피스트-1계(40.7광년, 행성 4개)·은하 중심 블랙홀(2.6만 광년)·대마젤란 은하(17만 광년)·안드로메다 은하(251만 광년)에 행성이 있어요. 보상 배율은 ×45~220이에요.
+        <b>🤖 자동항법 → 🧭 천체 이동</b>에서 다른 항성계 행성을 고르면 알아서 가요 — 행성·항성계를 벗어나 목표 별 쪽으로 가속하고, 성간 공간에서 길을 맞추고, 도착 전에 감속해 별 궤도에 잡힌 뒤 그 행성까지 내려가요(게임 시간은 수만~수십억 년, 실제로는 몇 분).
+        <b>Δv가 넉넉해야 해요</b> — 순항 속도는 남은 Δv로 정하고(가속·감속·도착 뒤 쓸 몫을 빼고), 블랙홀계는 포획에 수십 km/s가 들어요. 모자라면 시작할 때 알려 줘요. (2026-12-02 항성 도약 장치는 없어지고 값은 돌려줬어요.)</p>
       <h2>⚡ 광속 추진기</h2>
       <p><b>반물질 추진기</b>(광속의 몇 %)·<b>광자 추진기</b>·<b>광속 엔진</b>은 연료를 거의 안 쓰고 광속 가까이까지 밀어요. 대신 대기 안에선 거의 못 밀어서 우주에 올라간 뒤 켜야 해요.
         빛보다 빨라질 순 없어요 — 빨라질수록 같은 추력에도 덜 빨라지고(상대성 이론), Δv 도 광속에 가까워질 뿐 넘지 않아요. 속도가 초속 1,000 km를 넘으면 계기판에 광속의 몇 %인지 나와요.
         오래 가속하니 행성 중력권 밖에서 ×1만으로 감아 보세요. 광속의 1%·10%·50%·99%에 목표 보상이 있어요.</p>
       <h2>🌠 날아서 다른 항성계로</h2>
       <p>항성계 경계(태양계는 태양에서 약 1.2조 km) 밖으로 나가면 <b>성간 공간</b>이에요. 항성계 지도 가장자리의 보라색 화살표가 다른 항성계 방향이니, 그쪽으로 탈출 궤도를 잡고 나가세요.
-        성간 공간에선 중력이 없어 곧게 날아가고, 엔진을 끄면 ×1억~×1,000억까지 감을 수 있어요(엔진 켜면 ×1만). 지도에 항성계들과 진행 방향 선, 도착 예상 시간이 나와요.
+        성간 공간에선 중력이 없어 곧게 날아가고, 엔진을 끄면 ×1억~×10경까지 감을 수 있어요(엔진 켜면 ×1만). 지도에 항성계들과 진행 방향 선, 도착 예상 시간이 나와요.
         다른 항성계 경계에 닿으면 그 항성계로 들어가요 — 광속 가까이로 들어가면 순식간에 지나쳐 버리니 미리 감속하세요.
         <b>사람은 성간 공간에서 60년</b>(빠를수록 승무원 시계가 느리게 가요 — 광속 90%면 절반쯤)이 지나면 동면 모듈에 못 든 만큼 늙어 죽어요. 프록시마(4.2광년)는 광속 근처면 몇 년, 느리면 수만 년이에요.</p>
       <h2>🕳️ 은하 중심 블랙홀 · 다른 은하</h2>
-      <p><b>은하 도약 장치</b>(3만 광년)로 우리 은하 중심의 블랙홀 <b>궁수자리 A*</b>(2.6만 광년)에, <b>은하간 도약 장치</b>(300만 광년)로 <b>대마젤란 은하</b>(17만 광년)·<b>안드로메다 은하</b>(251만 광년)에 갈 수 있어요. 보상 배율은 ×110~220이에요.
+      <p>우리 은하 중심의 블랙홀 <b>궁수자리 A*</b>(2.6만 광년), <b>대마젤란 은하</b>(17만 광년)·<b>안드로메다 은하</b>(251만 광년)도 🧭 천체 이동으로 가요. 보상 배율은 ×110~220이에요.
         블랙홀 근처 행성은 블랙홀을 초속 80~130 km로 돌아요. 블랙홀 반지름(사건의 지평선) 안으로 들어가면 돌아올 수 없어요 — 반지름 3배 안까지 다가갔다 살아 나오면 업적이 있어요.
-        <b>100광년 넘는 도약은 승무원이 동면해야 버텨요.</b> '사람' 칸의 <b>동면 모듈</b>(2명)·<b>대형 동면 모듈</b>(6명)을 실어 두면 그만큼 살고, 자리가 모자라면 남는 승무원은 도약 중에 죽어요(도약 전에 경고). 동면 모듈은 자리가 아니라서 승무원 자리는 캡슐에 따로 있어야 해요.</p>
+        <b>먼 길은 승무원이 동면해야 버텨요.</b> 성간 공간에서 승무원 시계로 60년이 지나면 '사람' 칸의 <b>동면 모듈</b>(2명)·<b>대형 동면 모듈</b>(6명)에 못 든 승무원은 늙어 죽어요(자동항법이 시작 전에 경고). 동면 모듈은 자리가 아니라서 승무원 자리는 캡슐에 따로 있어야 해요.</p>
       <h2>🏠 행성 기지 · 🌱 테라포밍</h2>
       <p>상점 '기지' 칸의 <b>기지 핵심 모듈</b>을 싣고 지구 밖 단단한 땅에 착륙한 뒤 <b>🏠 기지 건설</b>을 누르면 기체가 기지가 돼요(천체마다 하나, 8곳까지). 승무원은 기지에 남고, 모듈·승무원이 많을수록 분당 수익이 커요.
         <b>거주 모듈</b>은 4명 더, <b>연료 정제소</b>는 시간당 연료 2 t(50 t까지)를 만들어서 그 천체에 내려온 로켓이 🏠 기지 창에서 연료를 채워 갈 수 있어요. 다른 로켓으로 내려와 <b>합치기</b>하면 기지가 커지고, 승무원을 내리고 태울 수도 있어요.
@@ -619,7 +619,7 @@ const BODIES = {
              atm: { rho: 1.0, H: 30000, top: 200000, sky: "#8CCFD6", cs: 650, T: 76 } },
   neptune: { name: "해왕성", R: 2.3e6,  g: 11.2, a: 4.08e11, ang0: 2.2, parent: "sun",   color: "#4F72E0", solid: false, F: 36,
              atm: { rho: 1.0, H: 30000, top: 200000, sky: "#4E6FD0", cs: 650, T: 72 } },
-  // ---- 다른 항성계 (2026-11-30, 항성 도약 장치로만 감) ----
+  // ---- 다른 항성계 (2026-11-30, 2026-12-02 부터 도약 장치 없이 자동항법·직접 비행으로 감) ----
   prox:    { name: "프록시마 센타우리", R: 4.0e7, GM: 1.43e17, parent: null, color: "#FF6A3D", star: true, sys: "프록시마 센타우리계", galaxy: "우리 은하", ly: [3.1, 2.8], span: 2.6e10, arriveNear: "prox_b", F: 30 },
   prox_d:  { name: "프록시마 d", R: 2.5e5, g: 3.0,  a: 3.9e8,  ang0: 0.8, parent: "prox", color: "#A08C7A", solid: true, F: 45 },
   prox_b:  { name: "프록시마 b", R: 6.5e5, g: 10.9, a: 6.6e8,  ang0: 2.4, parent: "prox", color: "#B5654A", solid: true, F: 50,
@@ -634,7 +634,7 @@ const BODIES = {
   trap_f:  { name: "트라피스트-1 f", R: 6.2e5, g: 6.2, a: 5.24e8, ang0: 3.6, parent: "trap", color: "#CFE3EE", solid: true, F: 70,
              atm: { rho: 0.6, H: 8000, top: 80000, sky: "#B8D2E0", cs: 300, T: 220 }, ground: "#DDE9F0" },
   trap_g:  { name: "트라피스트-1 g", R: 6.8e5, g: 7.0, a: 6.38e8, ang0: 5.2, parent: "trap", color: "#8FA6C9", solid: true, F: 75 },
-  // ---- 은하 중심 블랙홀·다른 은하 (2026-11-30, 은하 도약 장치로만 감. 100광년 넘는 도약은 동면 모듈 없으면 승무원이 죽음) ----
+  // ---- 은하 중심 블랙홀·다른 은하 (2026-11-30, 지금은 날아서 감. 100광년 넘는 도약은 동면 모듈 없으면 승무원이 죽음) ----
   // 블랙홀은 게임용으로 가볍게(태양 약 850배) — 실제 질량이면 궤도 속도가 빛의 몇 %라 아무것도 못 함. R = 사건의 지평선
   sgra:    { name: "궁수자리 A*", R: 2e8, GM: 1.0e21, parent: null, color: "#06030A", star: true, blackhole: true, sys: "은하 중심 블랙홀", galaxy: "우리 은하",
              ly: [-26000, 0], span: 1.8e11, arriveNear: "sgra_b", F: 100 },
@@ -681,7 +681,6 @@ const STARS = Object.values(BODIES).filter((b) => b.star);
 const CREW_VOID_YEARS = 60;          // 성간 공간에서 이만큼(승무원 시계, 시간 지연 반영) 지나면 동면 못 한 승무원은 늙어 죽음
 /** 그 천체가 속한 항성 */
 function starOf(b) { while (b.parent) b = BODIES[b.parent]; return b; }
-const CRYO_LY = 100;                 // 이보다 먼 도약은 동면 모듈이 없으면 승무원이 죽는다
 function lyText(d) { return d < 1e4 ? `${d < 100 ? d.toFixed(1) : Math.round(d).toLocaleString()}광년` : `${+(d / 1e4).toFixed(d < 1e5 ? 1 : 0)}만 광년`; }
 /** 두 항성 사이 거리 (광년) */
 function lyDist(a, b) { return Math.hypot(a.ly[0] - b.ly[0], a.ly[1] - b.ly[1]); }
@@ -848,12 +847,8 @@ const PARTS = {
   c5: { name: "2인 캡슐", cat: "사람", w: 1, h: 2, m: 1.5, price: 12000, seats: 2, ctrl: 0.25, desc: "2명이 탈 수 있는 길쭉한 캡슐" },
   r7: { name: "자기장 측정기", cat: "연구", w: 1, h: 1, m: 0.06, price: 10000, sci: { base: 700, sits: ["가까운 우주", "먼 우주"] }, desc: "우주에서 천체의 자기장을 재요" },
   r8: { name: "대기 분석기", cat: "연구", w: 1, h: 1, m: 0.1, price: 12000, sci: { base: 800, sits: ["대기"], atm: 1 }, desc: "대기 속을 날며 공기 성분을 분석해요" },
-  x1: { name: "소형 항성 도약 장치", cat: "장비", w: 2, h: 2, m: 3, jump: 6, price: 250000, desc: "행성 중력권 밖(항성 궤도)에서 6광년 안의 다른 항성계로 한 번 도약해요. 한 번 쓰면 다 타요 — 돌아오려면 하나 더" },
-  x2: { name: "항성 도약 장치", cat: "장비", w: 2, h: 2, m: 5, jump: 60, price: 800000, desc: "60광년 안의 항성계로 한 번 도약해요. 한 번 쓰면 다 타요" },
-  x3: { name: "은하 도약 장치", cat: "장비", w: 2, h: 3, m: 8, jump: 30000, price: 2000000, desc: "3만 광년 안으로 한 번 도약 — 은하 중심 블랙홀까지. 100광년 넘는 도약은 동면 모듈이 없으면 승무원이 못 버텨요" },
-  x4: { name: "은하간 도약 장치", cat: "장비", w: 3, h: 3, m: 12, jump: 3000000, price: 6000000, desc: "300만 광년 안으로 한 번 도약 — 대마젤란·안드로메다 은하까지" },
-  c6: { name: "동면 모듈", cat: "사람", w: 1, h: 2, m: 1.0, cryo: 2, price: 120000, desc: "100광년 넘는 긴 도약 동안 승무원 2명을 동면시켜 살려요 (자리는 캡슐에 따로 있어야 해요)" },
-  c7: { name: "대형 동면 모듈", cat: "사람", w: 2, h: 2, m: 2.6, cryo: 6, price: 350000, desc: "긴 도약 동안 승무원 6명을 동면시켜요" },
+  c6: { name: "동면 모듈", cat: "사람", w: 1, h: 2, m: 1.0, cryo: 2, price: 120000, desc: "긴 성간 비행 동안 승무원 2명을 동면시켜 살려요 — 성간 공간에서 60년이 지나도 안 늙어요 (자리는 캡슐에 따로 있어야 해요)" },
+  c7: { name: "대형 동면 모듈", cat: "사람", w: 2, h: 2, m: 2.6, cryo: 6, price: 350000, desc: "긴 성간 비행 동안 승무원 6명을 동면시켜요" },
   // gTol: 승무원이 받는 G 를 이 배수만큼 덜 느낌 (가장 큰 것 하나만) — 2026-12-01 G 한계
   g1: { name: "G 내성 좌석", cat: "사람", w: 1, h: 1, m: 0.3, gTol: 2, price: 25000, desc: "승무원이 받는 G를 절반으로 — 30G까지 괜찮아요 (여러 개 달아도 하나만 쳐요)" },
   g2: { name: "관성 감쇠기", cat: "장비", w: 2, h: 2, m: 4, gTol: 30, price: 2500000, desc: "승무원이 느끼는 G를 30분의 1로 — 450G까지 괜찮아요" },
@@ -941,7 +936,7 @@ const MAXT = { "기지": 1200, "노즈콘": 2000, "연료통": 1300, "추진기"
   "낙하산": 1000, "연구": 1200, "사람": 2200, "날개": 1500, "바퀴": 1100 };
 for (const d of Object.values(PARTS)) d.maxT = d.maxT || MAXT[d.cat] || 1300;
 const STARTER = ["n1", "t1", "e1"];
-const REMOVED_PARTS = { e12: 2000000, oc1: 500000, df1: 150000, df2: 1500000, df3: 6000000, df4: 300000 };   // 없앤 부품 → 산 사람에게 돌려줄 SW (2026-11-30 특이점 추진기, 2026-12-02 오비탈 캐논·캐논 대응 — 소모품은 남은 개수만큼)
+const REMOVED_PARTS = { e12: 2000000, x1: 250000, x2: 800000, x3: 2000000, x4: 6000000, oc1: 500000, df1: 150000, df2: 1500000, df3: 6000000, df4: 300000 };   // 없앤 부품 → 산 사람에게 돌려줄 SW (2026-11-30 특이점 추진기, 2026-12-02 오비탈 캐논·캐논 대응 — 소모품은 남은 개수만큼, 같은 날 항성 도약 장치 x1~x4)
 const CREW_KG = 100;                 // 사람 한 명 (장비 포함)
 // 2026-11-30 가로도 넓힘 (예전 2→7칸)
 const AREA = [[2, 4], [4, 6], [6, 8], [8, 10], [10, 12], [13, 15], [16, 18], [20, 22], [24, 26], [30, 30]];   // 2026-12-01 가로를 더 넓힘 (세로는 그대로)
@@ -1550,7 +1545,7 @@ function physStep(F, dt) {
   if (F.crashed) return "crash";
   F.vx += ax * dt; F.vy += ay * dt;
   if (sp > 1e7) capC(F);
-  F.x += F.vx * dt; F.y += F.vy * dt;
+  if (B.void) voidMove(F, F.vx * dt, F.vy * dt); else { F.x += F.vx * dt; F.y += F.vy * dt; }
   r = Math.hypot(F.x, F.y);
   const up = Math.atan2(F.y, F.x), hd = halfDown(F, up);
   if (r <= B.R + hd) {
@@ -1603,13 +1598,13 @@ function checkSOI(F) {
   if (B.void) {                                                 // 성간 공간 → 가까운 항성계 경계 안으로
     for (const S of STARS) {
       const [sx, sy] = starM(S);
-      if (Math.hypot(F.x - sx, F.y - sy) < sysEdge(S)) { F.x -= sx; F.y -= sy; F.body = S.id; return "void-in"; }
+      if (Math.hypot(F.x - sx, F.y - sy) < sysEdge(S)) { F.x = (F.x - sx) + (F.xLo || 0); F.y = (F.y - sy) + (F.yLo || 0); F.xLo = F.yLo = 0; F.body = S.id; return "void-in"; }
     }
     return null;
   }
   if (B.star && r > sysEdge(B)) {                               // 항성계 밖 → 성간 공간
     const [sx, sy] = starM(B);
-    F.x += sx; F.y += sy; F.body = "void"; F.voidFrom = B.id;
+    F.x += sx; F.y += sy; F.xLo = F.yLo = 0; F.body = "void"; F.voidFrom = B.id;
     return "void-out";
   }
   if (B.parent && r > B.soi) {
@@ -1642,7 +1637,7 @@ function fastOK(F) {
   return Math.hypot(F.x, F.y) - B.R > (B.atm ? B.atm.top : 0) + 1000;
 }
 /** 지금 쓸 수 있는 가장 빠른 배속 */
-const RAILS_MAX_WARP = 1e7, VOID_MAX_WARP = 1e11;   // 성간 공간에선 엔진 끄고 ×1,000억까지 (직선 이동)
+const RAILS_MAX_WARP = 1e7, VOID_MAX_WARP = 1e17;   // 성간 공간에선 엔진 끄고 ×10경까지 (직선 이동 — 2026-12-02 1,000억에서 올림, 은하 사이 자동항법)
 function maxWarp(F) {
   const B = BODIES[F.body];
   return canRails(F) ? (B.void ? VOID_MAX_WARP : RAILS_MAX_WARP) : !fastOK(F) ? (F.ap ? AP_ATM_WARP : PHYS_MAX_WARP) : B.star || B.void ? DEEP_MAX_WARP : THRUST_MAX_WARP;
@@ -1808,7 +1803,7 @@ function apStep(F, dt) {
       const vh = Math.abs(F.x * F.vy - F.y * F.vx) / P.r;
       F.apAng = sp > 4 && vh > 1 ? retro : up;
       const cosT = Math.max(0.2, Math.cos(wrapPi(F.ang - up)));
-      const ff = vsT < -1.25 ? aNet * 0.55 : 0;                    // 목표 속도 곡선(√h)을 따라 줄어드는 만큼 미리 더 밂
+      const ff = vsT < -1.25 ? aNet * 0.55 * Math.max(0, Math.min(1, vr / vsT)) : 0;   // 목표 속도 곡선(√h)을 따라 줄어드는 만큼 미리 더 밂 — 곡선보다 느리면 그만큼 덜 (추력비 큰 빈 기체가 땅 위에서 통통 튀며 연료를 다 씀)
       const aW = (P.g + ff + 2.5 * (vsT - vr)) / cosT;
       F.throttle = (vr > vsT + 0.5 && vr > -1) ? 0 : apAim(F, P, F.apAng, 0.5, apThrottle(F, P, Math.max(0, aW)));   // 많이 기운 채 밀면 옆으로 날아감
       return;
@@ -1835,11 +1830,65 @@ function apStep(F, dt) {
    길: 목적지가 지금 천체의 자식이면 "down"(호만 전이 → 궤도 수정 → 관성 비행), 형제(같은 부모)면 "side"(행성 정렬 창을 기다려 쌍곡선 탈출),
    그 밖엔 "up"(부모로 — 부모 낮은 궤도에 최저점이 오게 탈출). 다른 천체 중력권에 들어가면 최저점을 맞추고 최저점에서 감속해 낮은 원 궤도로. */
 const AP_CORR_GOAL = 0.12;
-function apDur(s) { s = Math.max(0, s); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d >= 1 ? `${d}일 ${h}시간` : h >= 1 ? `${h}시간 ${m}분` : m >= 1 ? `${m}분 ${Math.floor(s % 60)}초` : `${Math.floor(s)}초`; }                     // 궤도 수정 목표: 목표 천체 중심에서 중력권 반지름 × 이만큼 안을 지나게
+function apYears(y) { return y >= 1e8 ? `${+(y / 1e8).toFixed(y < 1e9 ? 1 : 0)}억 년` : y >= 1e4 ? `${+(y / 1e4).toFixed(y < 1e5 ? 1 : 0)}만 년` : `${Math.round(y).toLocaleString()}년`; }
+function spdTextAp(v) { return v >= 0.01 * C_LIGHT ? `광속 ${+(v / C_LIGHT * 100).toFixed(1)}%` : `${+(v / 1000).toFixed(1)} km/s`; }
+function apDur(s) { s = Math.max(0, s); if (s >= 2 * 365.25 * 86400) return apYears(s / (365.25 * 86400)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d >= 1 ? `${d}일 ${h}시간` : h >= 1 ? `${h}시간 ${m}분` : m >= 1 ? `${m}분 ${Math.floor(s % 60)}초` : `${Math.floor(s)}초`; }                     // 궤도 수정 목표: 목표 천체 중심에서 중력권 반지름 × 이만큼 안을 지나게
 const AP_DEBRIS_GAP = 15000;                         // 쓰레기 띠 위로 이만큼 (원 궤도 끝 최저점이 목표보다 몇 km 낮게 나옴)
 function apAltFor(F, B) { const a = apTargetAlt(B); return F.apAltFn ? F.apAltFn(B.id, a) : a; }
 function apNearCirc(B, el) { return el.e < 0.06 && el.rp > B.R + (B.atm ? B.atm.top : 0) + 1000 && el.ra < (B.parent ? B.soi * 0.4 : sysEdge(B) * 0.5); }
 function apAnc(id) { const out = []; for (let q = BODIES[id]; q; q = q.parent ? BODIES[q.parent] : null) out.push(q.id); return out; }
+/* ---- 다른 항성계로 (2026-12-02, 도약 장치 대신) ----
+   항성계 탈출(prograde) → 성간 공간에서 목표 별 쪽으로 순항 속도까지 가속 → 남은 거리가 줄 때마다 옆 오차 수정 →
+   도착 전에 감속(경계에서 v_arr) → 목표 행성 궤도 안쪽(0.7a)을 최저점으로 지나며 별 궤도에 포획 → 같은 항성계 이동으로.
+   성간 공간은 중력 0 이라 직선 — 겨냥은 정확히 계산된다. 동면 자리 밖 승무원은 승무원 시계 60년이 지나면 죽는다(voidAge). */
+const AP_IS_PESC = 1500, AP_IS_SESC = 3000, AP_IS_VARR_MIN = 5000, AP_IS_RESERVE = 25000, AP_IS_VMAX = 0.5 * C_LIGHT;
+function apDvLeft(F) { return relDv(analyze(F.parts).reduce((a, x) => a + x.rap, 0)); }
+/** 목적지 dest(다른 항성계)로 가는 순항 계획 — { T, rp, b, varr, vc, need, dv, ly, years(게임), crewYears } */
+function apInterPlan(F, dest, fromM) {
+  const D = BODIES[dest], T = starOf(D), mu = T.GM, Re = sysEdge(T);
+  const top = BODIES[apAnc(dest).find((id) => BODIES[id].parent === T.id) || dest];
+  const rp = Math.max(0.7 * (top.a || Re * 0.1), 3 * T.R);
+  const bG = 0.5 * Re, vG = rp * Math.sqrt(Math.max(0, 2 * mu * (1 / rp - 1 / Re)) / Math.max(1, bG * bG - rp * rp));
+  const varr = Math.max(AP_IS_VARR_MIN, vG);
+  const vpe = Math.sqrt(varr * varr - 2 * mu / Re + 2 * mu / rp), b = rp * vpe / varr;
+  const capDv = vpe - Math.sqrt(mu / rp), dv = apDvLeft(F), vNow0 = BODIES[F.body].void ? Math.hypot(F.vx, F.vy) : 0, need = (capDv + AP_IS_RESERVE) + (2 * varr + 1000 + vNow0) / 0.9;
+  const vNow = BODIES[F.body].void ? Math.hypot(F.vx, F.vy) : 0;            // 성간 공간이면 지금 속도는 방향이 틀려 버린다고 봄 (항성 궤도에선 출발 분사에 포함)
+  const vc = Math.min(AP_IS_VMAX, ((dv - capDv - AP_IS_RESERVE) * 0.9 - vNow + varr) / 2);
+  const here = fromM || (BODIES[F.body].void ? [F.x, F.y] : starM(starOf(BODIES[F.body])));
+  const [tx, ty] = starM(T), dist = Math.hypot(tx - here[0], ty - here[1]);
+  const v = Math.max(vc, 1), years = dist / v / (365.25 * 86400), g = Math.sqrt(1 - Math.min(0.9999999, v / C_LIGHT) ** 2);
+  return { T: T.id, rp, b, varr, vc, need, dv, ly: dist / LY, years, crewYears: years * g };
+}
+/** 쌍곡선이 멀리 나갈 때의 속도 벡터 (묶인 궤도면 null) */
+function apAsym(mu, x, y, vx, vy) {
+  const r = Math.hypot(x, y), v2 = vx * vx + vy * vy, E = v2 / 2 - mu / r;
+  if (!(E > 0)) return null;
+  const rv = x * vx + y * vy, ex = ((v2 - mu / r) * x - rv * vx) / mu, ey = ((v2 - mu / r) * y - rv * vy) / mu, e = Math.hypot(ex, ey);
+  if (!(e > 1)) return null;
+  const h = x * vy - y * vx, th = Math.atan2(ey, ex) + (h >= 0 ? 1 : -1) * Math.acos(-1 / e), vi = Math.sqrt(2 * E);
+  return [vi * Math.cos(th), vi * Math.sin(th)];
+}
+/** 점근 속도가 (tx, ty) 가 되는 지금 속도 — 뉴턴. 못 찾으면 null */
+function apAsymSolve(mu, x, y, tx, ty) {
+  const r = Math.hypot(x, y), vt = Math.hypot(tx, ty), k = Math.sqrt(vt * vt + 2 * mu / r) / vt;
+  let v = [tx * k, ty * k];
+  for (let it = 0; it < 60; it++) {
+    const a = apAsym(mu, x, y, v[0], v[1]);
+    if (!a) { v = [v[0] * 1.2, v[1] * 1.2]; continue; }
+    const fx = a[0] - tx, fy = a[1] - ty;
+    if (Math.hypot(fx, fy) < 1e-7 * vt) return v;
+    const h = 1e-6 * Math.hypot(v[0], v[1]), ax = apAsym(mu, x, y, v[0] + h, v[1]), ay = apAsym(mu, x, y, v[0], v[1] + h);
+    if (!ax || !ay) { v = [v[0] * 1.05, v[1] * 1.05]; continue; }
+    const j11 = (ax[0] - a[0]) / h, j21 = (ax[1] - a[1]) / h, j12 = (ay[0] - a[0]) / h, j22 = (ay[1] - a[1]) / h, det = j11 * j22 - j12 * j21;
+    if (!det) return null;
+    let sx = -(j22 * fx - j12 * fy) / det, sy = -(-j21 * fx + j11 * fy) / det;
+    const L = Math.hypot(sx, sy), cap = 0.3 * Math.hypot(v[0], v[1]);
+    if (L > cap) { sx *= cap / L; sy *= cap / L; }
+    v = [v[0] + sx, v[1] + sy];
+  }
+  const a = apAsym(mu, x, y, v[0], v[1]);
+  return a && Math.hypot(a[0] - tx, a[1] - ty) < 1e-3 * vt ? v : null;
+}
 /** cur → dest 다음 한 걸음 { kind: down|side|up, hop } (다른 항성계면 null) */
 function apRouteNext(cur, dest) {
   const da = apAnc(dest), i = da.indexOf(cur);
@@ -1893,6 +1942,12 @@ function apMiss(F, H, dvx, dvy, Tmax) {
   const dAt = (t) => { const q = at(t); return q ? Math.hypot(q[0], q[1]) : Infinity; };
   for (let k = 0; k < 40; k++) { const a = lo + (hi - lo) * 0.382, b = lo + (hi - lo) * 0.618; if (dAt(a) < dAt(b)) hi = b; else lo = a; }
   const tca = (lo + hi) / 2, q = at(tca), d = Math.hypot(q[0], q[1]);
+  if (tEnter === Infinity && d < H.soi) {                       // 표본 사이에 중력권을 스치고 지나감 (작은 중력권·빠른 속도 — 블랙홀계) → 최근접점 앞에서 진입 시각을 다시 찾음
+    let a0 = Math.max(0, tca - Tmax / N * 2), b0 = tca;
+    if (dAt(a0) < H.soi) a0 = 0;
+    for (let k = 0; k < 50; k++) { const md = (a0 + b0) / 2; if (dAt(md) < H.soi) b0 = md; else a0 = md; }
+    tEnter = b0;
+  }
   return { m: d * (q[0] * q[3] - q[1] * q[2] >= 0 ? 1 : -1), d, tca, tEnter };
 }
 /** 궤도 수정 Δv (가장 작은 크기로 부호 있는 최소 거리를 0 쪽으로 — 뉴턴, 되돌아가기) */
@@ -1951,8 +2006,14 @@ function apTravel(F, dt) {
         apSub(F, A, { mode: "orbit", phase: "up" }); return;
       }
       const arrived = F.body === A.dest;
-      const nx = arrived ? null : apRouteNext(F.body, A.dest);
-      if (!arrived && !nx) { apFail(F, "다른 항성계예요 — 항성 도약으로 먼저 가세요"); return; }
+      const Tst = starOf(D), inter = !arrived && (B.void || starOf(B) !== Tst);
+      if (inter) A.inter = true;
+      if (B.void) { A.phase = "is-cruise"; return; }                        // 성간 공간 — 목표 별로 순항
+      if (inter && B.star) { A.dvLeft = null; A.isDepFrom = null; A.phase = "is-sesc"; return; }   // 이 항성계를 벗어남 (점근선을 목표 별로)
+      if (A.inter && B === Tst && !apNearCirc(B, el)) { A.tWin = 0; A.phase = "cap-wait"; say(`⭐ ${B.sys} 도착 — 별 궤도에 포획해요`); return; }
+      let nx = arrived ? null : apRouteNext(F.body, A.dest);
+      if (inter && !BODIES[B.parent].star) nx = { kind: "up", hop: B.parent };   // 위성 → 행성 먼저
+      if (!arrived && !nx && !inter) { apFail(F, "갈 길을 못 찾았어요"); return; }
       if (nx && nx.kind === "down" && A.xfer === nx.hop) { A.phase = "corr"; A.corrN = 0; return; }
       {                                                          // 올라가는 중(대기 안·땅 근처, 궤도 못 돎) → 먼저 궤도 진입 — 옆으로만 살살 밀다 떨어졌음
         const top = B.atm ? B.atm.top : 0, altNow = P.r - B.R, En = (F.vx * F.vx + F.vy * F.vy) / 2 - B.GM / P.r;   // 똑바로 올라가면 e 가 딱 1이라 에너지로 봄
@@ -1961,6 +2022,7 @@ function apTravel(F, dt) {
           apSub(F, A, { mode: "orbit", phase: "up" }); return;
         }
       }
+      if (inter && BODIES[B.parent].star) { A.phase = "is-pesc"; say(`🧭 ${Tst.sys}(으)로 — 먼저 ${B.name} 중력권을 벗어나요`); return; }
       if (arrived || B.parent) {
         // 지금 천체에 붙잡혀 있어야 다음 걸음 (또는 끝)
         const okOrbit = arrived && A.final === "orbit" && !B.solid && el.e < 1 && el.rp > B.R + (B.atm ? B.atm.top : 0) + 1000 && el.ra < B.soi * 0.3;
@@ -2111,6 +2173,67 @@ function apTravel(F, dt) {
       return;
     }
     case "corr-burn": { if (burnVec()) A.phase = "corr"; return; }
+    case "is-sesc": {                                            // 항성 궤도 → 점근선이 목표 별을 향하게 한 번에 (경계 밖에서 돌리면 다시 이 항성계를 스쳐 휘었음)
+      if (!A.dvLeft || A.isDepFrom !== B.id) {
+        const T = starOf(D), pl = apInterPlan(F, A.dest);
+        if (!(pl.vc > pl.varr + 500)) { apFail(F, `Δv가 모자라요 — 약 ${Math.ceil(pl.need / 1000) + 2} km/s 넘게 남아 있어야 해요 (지금 ${Math.floor(pl.dv / 1000)} km/s)`); return; }
+        const [sx, sy] = starM(B), [tx, ty] = starM(T), d = Math.hypot(tx - sx, ty - sy);
+        const vNeed = apAsymSolve(B.GM, F.x, F.y, pl.vc * (tx - sx) / d, pl.vc * (ty - sy) / d);
+        if (!vNeed) { apFail(F, "출발 길을 못 찾았어요"); return; }
+        A.dvLeft = [vNeed[0] - F.vx, vNeed[1] - F.vy]; A.isDepFrom = B.id; A.isPlan = pl; A.isBrake = false;
+        say(`🚀 ${T.sys}까지 ${lyText(pl.ly)} — ${spdTextAp(pl.vc)}로 출발 분사 (순항 게임 시간 ${apDur(pl.years * 365.25 * 86400)})`);
+      }
+      if (burnVec()) { A.dvLeft = null; A.phase = "is-out"; say(`🌠 ${B.sys} 경계로 관성 비행`); }
+      return;
+    }
+    case "is-pesc": {                                            // 행성 탈출 — 진행 방향으로 v∞ 까지
+      if (needFuel()) return;
+      const goal = AP_IS_PESC;
+      const vInf = el.e >= 1 ? Math.sqrt(Math.max(0, Math.hypot(F.vx, F.vy) ** 2 - 2 * B.GM / P.r)) : 0;
+      F.apAng = pro;
+      if (el.e >= 1 && vInf >= goal) { F.throttle = 0; A.phase = "escape"; return; }
+      F.throttle = apAim(F, P, pro, 0.12, apThrottle(F, P, apBurnA(P, goal + Math.sqrt(2 * B.GM / P.r))));
+      return;
+    }
+    case "is-out": {                                             // 항성계 경계까지 (넘으면 성간 공간 → plan)
+      F.apAng = pro; F.throttle = 0;
+      const t = apTimeToR(el, sysEdge(B) * 1.0001);
+      if (isFinite(t)) F.apWaitUntil = F.t + t + 1; else { A.dvLeft = null; A.isDepFrom = null; A.phase = "is-sesc"; }
+      return;
+    }
+    case "is-cruise": {
+      const T = BODIES[starOf(D).id];
+      if (!A.isPlan || A.isPlan.T !== T.id) {                         // 성간 공간에서 켰을 때만 (항성계에서 나왔으면 출발 계획 그대로)
+        const pl = apInterPlan(F, A.dest);
+        if (!(pl.vc > pl.varr + 500)) { apFail(F, `Δv가 모자라요 — 약 ${Math.ceil(pl.need / 1000) + 2} km/s 넘게 남아 있어야 해요 (지금 ${Math.floor(pl.dv / 1000)} km/s)`); return; }
+        A.isPlan = pl; A.isBrake = false;
+        say(`🚀 ${T.sys}까지 ${lyText(pl.ly)} — ${spdTextAp(pl.vc)}로 순항 (게임 시간 ${apDur(pl.years * 365.25 * 86400)})`);
+      }
+      const pl = A.isPlan, [tx, ty] = starM(T), Re = sysEdge(T);
+      const v = Math.hypot(F.vx, F.vy), dT = Math.hypot(tx - F.x, ty - F.y);
+      let ux = v > 1 ? F.vx / v : (tx - F.x) / dT, uy = v > 1 ? F.vy / v : (ty - F.y) / dT;
+      const ax = tx + pl.b * uy, ay = ty - pl.b * ux;                      // 목표 별 옆을 b 만큼 비켜 (반시계로 돌게)
+      const qx = ax - F.x, qy = ay - F.y, L = Math.hypot(qx, qy), qhx = qx / L, qhy = qy / L;
+      const Lr = Math.max(0, dT - Re), aB = Math.max(0.02, 0.3 * P.aUse);   // 감속은 넉넉히 일찍 (엔진 과열로 추력이 줄어 경계까지 못 줄였음)
+      const dBrake = Math.max(0, v * v - pl.varr * pl.varr) / (2 * aB);
+      if (!A.isBrake && v > pl.varr * 1.02 && Lr < dBrake * 1.5 + v * 120) { A.isBrake = true; say(`🔥 ${T.sys} 앞에서 감속`); }
+      const vT = A.isBrake ? pl.varr : pl.vc, dx = vT * qhx - F.vx, dy = vT * qhy - F.vy;
+      const along = dx * qhx + dy * qhy, lx = dx - along * qhx, ly = dy - along * qhy, lat = Math.hypot(lx, ly);
+      const tGo = Lr / Math.max(v, 1), latTol = Math.max(2, 0.3 * 0.05 * pl.b / Math.max(tGo, 1)), alongTol = 0.03 * vT;   // 2 m/s 밑은 다음 수정 때 (휠 없는 기체는 살짝 켜며 돌아서 그보다 정밀하게 못 함)
+      if (Math.abs(along) > alongTol || lat > latTol) {
+        if (needFuel()) return;
+        const dm = Math.hypot(dx, dy);
+        F.apAng = Math.atan2(dy, dx);
+        F.throttle = apAim(F, P, F.apAng, dm < 50 ? 0.05 : 0.12, apThrottle(F, P, Math.min(P.aUse, dm / Math.max(dt, 1e-3))));   // 휠 없는 기체는 살짝 켜며 돎
+        return;
+      }
+      F.throttle = 0;
+      F.apAng = A.isBrake ? Math.atan2(F.vy, F.vx) : Math.atan2(-F.vy, -F.vx);   // 다음 분사 쪽을 미리 봄 (순항 중엔 감속 쪽)
+      const tBrake = A.isBrake ? Infinity : (Lr - dBrake * 1.5 - v * 120) / Math.max(v, 1);
+      const tNext = tGo < 120 || A.isBrake ? tGo + 10 : Math.min(0.9 * tGo, tBrake);   // 남은 거리가 10분의 1이 될 때마다 다시 맞춤 (앞 수정의 작은 오차를 싸게 고침)
+      F.apWaitUntil = F.t + Math.max(1, tNext);
+      return;
+    }
     case "coast": {
       F.apAng = pro; F.throttle = 0;
       if (F.t >= A.tMid) { A.mid = true; A.tMid = Infinity; A.corrN = 0; A.phase = "corr"; return; }
@@ -2198,11 +2321,18 @@ function voidCoast(F, dt, evs) {
     if (d < e) { const te = Math.max(0, tc - Math.sqrt(e * e - d * d) / v); if (te <= th) { th = te; hit = S; } }
   }
   if (hit) th = Math.min(dt, th + Math.min(1e-3 * sysEdge(hit) / v, 1e6));   // 경계를 살짝 넘어 안쪽에서 멈춤
-  F.x += F.vx * th; F.y += F.vy * th; F.t += th;
+  voidMove(F, F.vx * th, F.vy * th); tAdd(F, th);
   voidAge(F, th, evs);
   const s = checkSOI(F);
   if (s) evs.push(s);
   return evs;
+}
+/** 게임 시각 더하기 — 은하 사이를 날면 F.t 가 수억 년(1e16 초, 숫자 간격 2초)이라 0.02초 걸음이 반올림으로 사라져 시간이 멈췄음. 잘린 몫을 F.tLo 에 모음 */
+function tAdd(F, dt) { const y = dt + (F.tLo || 0), t = F.t + y; F.tLo = y - (t - F.t); F.t = t; }
+/** 성간 공간 이동 — 은하 좌표가 커서(2.6만 광년 = 2.5e20 m, 숫자 간격 5만 m) 작은 걸음이 반올림으로 사라지니 잘린 몫을 F.xLo 에 모아 둠 (카한 합) */
+function voidMove(F, dx, dy) {
+  const yx = dx + (F.xLo || 0), tx = F.x + yx; F.xLo = yx - (tx - F.x); F.x = tx;
+  const yy = dy + (F.yLo || 0), ty = F.y + yy; F.yLo = yy - (ty - F.y); F.y = ty;
 }
 /** 성간 공간에서 흐른 승무원 시간 (시간 지연: γ배 느림). 다 되면 동면 못 한 승무원이 죽음 */
 function voidAge(F, dt, evs) {
@@ -2225,7 +2355,7 @@ function advance(F, dt, warp) {
   const evs = [];
   const flush = () => { if (F.evq && F.evq.length) { evs.push(...F.evq); F.evq = []; } };
   if (F.crashed) return evs;
-  if (F.landed && warp > PHYS_MAX_WARP && canRails(F)) { F.t += dt; coolRails(F, dt); F.gNow = 0; return evs; }
+  if (F.landed && warp > PHYS_MAX_WARP && canRails(F)) { tAdd(F, dt); coolRails(F, dt); F.gNow = 0; return evs; }
   if (warp <= PHYS_MAX_WARP || !canRails(F)) {
     const fast = warp > PHYS_MAX_WARP && !(F.ap && !fastOK(F));   // 엔진 켜고 빨리 감기 — 걸음을 키우고, 대기·땅 가까이 오면 멈춤 (자동항법의 대기 ×50 은 걸음 그대로)
     const n = Math.min(fast ? 2000 : 800, Math.ceil(dt / (warp > THRUST_MAX_WARP ? DEEP_STEP : fast ? FAST_STEP : 0.02)));
@@ -2233,7 +2363,7 @@ function advance(F, dt, warp) {
     for (let i = 0; i < n; i++) {
       if (F.ap) apStep(F, h);
       const ev = physStep(F, h);
-      F.t += h;
+      tAdd(F, h);
       if (F.body === "void") voidAge(F, h, evs);
       if (ev) evs.push(ev);
       flush();
@@ -2267,7 +2397,7 @@ function advance(F, dt, warp) {
       const n = Math.ceil(h / 1);
       for (let i = 0; i < n; i++) physStep(F, h / n);
       flush();
-      F.t += h; left -= h; el = elements(B.GM, F.x, F.y, F.vx, F.vy); acc = 0;
+      tAdd(F, h); left -= h; el = elements(B.GM, F.x, F.y, F.vx, F.vy); acc = 0;
       const s0 = checkSOI(F);
       if (s0) { evs.push(s0); if (F.body === "void") break; el = elements(BODIES[F.body].GM, F.x, F.y, F.vx, F.vy); }
       if (F.crashed || !canRails(F)) { evs.push("rails-off"); break; }
@@ -2275,7 +2405,7 @@ function advance(F, dt, warp) {
     }
     acc += h;
     [F.x, F.y, F.vx, F.vy] = st;
-    F.t += h; left -= h;
+    tAdd(F, h); left -= h;
     const tgt = F.sas !== "hold" ? sasTarget(F) : null;
     if (tgt !== null) F.ang = tgt;
     F.w = 0;
@@ -2618,7 +2748,7 @@ mile("orbit_sgra", "블랙홀 궤도", 300000);
 mile("bh_close", "사건의 지평선 가까이 (반지름 3배 안)", 400000);
 mile("soi_lmc", "대마젤란 은하 도착", 1000000);
 mile("soi_and", "안드로메다 은하 도착", 2000000);
-mile("cryo_jump", "승무원과 함께 은하 도약", 300000);
+mile("cryo_jump", "승무원과 함께 다른 은하 도착", 300000);
 mile("void_out", "항성계 밖 성간 공간으로", 300000);
 mile("fly_star", "도약 없이 날아서 다른 항성계 도착", 2500000);
 mile("light_1", "광속의 1%", 200000);
@@ -2957,12 +3087,6 @@ function drawPart(ctx, id, x, y, cs, alpha) {
   } else if (d.chute) {
     ctx.fillStyle = "#4A5160"; ctx.fillRect(w * 0.2, h * 0.45, w * 0.6, h * 0.5);
     ctx.fillStyle = "#FF8F3A"; ctx.beginPath(); ctx.arc(w / 2, h * 0.5, w * 0.3, Math.PI, 0); ctx.fill();
-  } else if (d.jump) {                                    // 항성 도약 장치: 보라 고리
-    ctx.fillStyle = "#1E1830"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad); ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
-    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * 0.4);
-    g.addColorStop(0, "#F2E3FF"); g.addColorStop(0.35, id === "x2" ? "#B36BFF" : "#8F7BFF"); g.addColorStop(1, "rgba(80,40,160,0)");
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.4, 0, 7); ctx.fill();
-    ctx.strokeStyle = "#C9A6FF"; ctx.lineWidth = Math.max(1, cs * 0.06); ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.3, 0, 7); ctx.stroke();
   } else if (d.cargo) {                                   // 화물칸: 갈색 상자 + 띠
     ctx.fillStyle = "#7A5A3A"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad); ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
     ctx.strokeStyle = "#C9A06A"; ctx.lineWidth = Math.max(1, cs * 0.06);
@@ -3208,7 +3332,6 @@ function specText(id) {
   if (d.flare) return `태양 플레어 막음 · ${d.m} t`;
   if (d.repair) return `추진기 고장 ${d.repair}초 만에 수리 · ${d.m} t`;
   if (d.cargo) return `광석 ${n0(d.cargo / 1000)} t · ${d.m} t`;
-  if (d.jump) return `도약 ${lyText(d.jump)} · ${d.m} t`;
   if (d.cryo) return `동면 ${d.cryo}명 · ${d.m} t`;
   if (d.ctrl && !d.fin) return `회전 힘 +${d.ctrl}`;
   if (d.sharp) return `공기저항 더 작음 · ${d.m} t`;
@@ -3825,11 +3948,12 @@ async function openBuy() {
    ============================================================ */
 const fc = $("flightCanvas"), fx = fc.getContext("2d");
 let pred = null;
+let warpFree = 0;   // 자동항법이 정한 단계 사이 배속 (0이면 WARPS[warpI]) — 10배씩 끊기면 기다림이 느렸음
 let F = null, warpI = 0, mapMode = false, mapFocus = "cur", zoom = 1, mapZoom = 1;
 // 지도 이동: mapPan = 화면 가운데가 초점 천체에서 떨어진 거리(m), mapBase = 손댄 뒤엔 기준 크기를 고정(안 그러면 궤도가 바뀔 때 화면이 밀림)
 let mapPan = [0, 0], mapBase = null, mapView = null;
 function mapReset() { mapZoom = 1; mapPan = [0, 0]; mapBase = null; }
-const WARPS = [1, 2, 4, 10, 50, 100, 300, 1000, 3000, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11];   // 1e8 부터는 성간 공간 전용
+const WARPS = [1, 2, 4, 10, 50, 100, 300, 1000, 3000, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17];   // 1e8 부터는 성간 공간 전용
 const keys = {};
 const stars = Array.from({ length: 220 }, () => [Math.random(), Math.random(), Math.random() * 1.4 + 0.3]);
 let debris = [];
@@ -3845,8 +3969,18 @@ function setWarp(i) {
       : cap === RAILS_MAX_WARP ? "×1억부터는 항성계 밖 성간 공간에서만 돼요" : F.rolling ? "멈춘 뒤에 빨리 감을 수 있어요" : "대기권·낮은 고도에선 ×10까지예요");
     i = warpCapIdx(F);
   }
-  warpI = i;
-  $("warpText").textContent = "×" + (WARPS[i] >= 1e8 ? (WARPS[i] / 1e8).toLocaleString() + "억" : WARPS[i] >= 1e4 ? (WARPS[i] / 1e4) + "만" : WARPS[i].toLocaleString());
+  warpI = i; warpFree = 0;
+  $("warpText").textContent = warpFmt(WARPS[i]);
+}
+function warpFmt(w) { const r = (x) => +x.toPrecision(2); return "×" + (w >= 1e16 ? r(w / 1e16) + "경" : w >= 1e12 ? r(w / 1e12).toLocaleString() + "조" : w >= 1e8 ? r(w / 1e8).toLocaleString() + "억" : w >= 1e4 ? r(w / 1e4) + "만" : Math.round(w).toLocaleString()); }
+/** 자동항법 배속 — 기다릴 땐 단계 사이 값 그대로 (화면 한 장 최대 0.05초라 남은 시간의 50%를 안 넘음) */
+function apSetWarp(want) {
+  want = Math.min(want, maxWarp(F));
+  let i = 0;
+  while (i + 1 < WARPS.length && WARPS[i + 1] <= want) i++;
+  if (want <= PHYS_MAX_WARP || WARPS[i] === want) { if (i !== warpI || warpFree) setWarp(i); return; }
+  warpI = i; warpFree = want;
+  $("warpText").textContent = warpFmt(want);
 }
 function startFlight() {
   const f = newFlight(S.design, S.up, S.time);
@@ -3967,9 +4101,6 @@ function updateCtrl() {
   $("roverBtn").hidden = !rov;
   $("satBtn").textContent = `🛰️ 위성 배치 (${sats})`;
   $("roverBtn").textContent = `🚙 로버 배치 (${rov})`;
-  const nJump = F.parts.filter((p) => PARTS[p.id].jump && !p.spent).length;
-  $("jumpBtn").hidden = !nJump;
-  $("jumpBtn").textContent = `🌌 항성 도약 (${nJump})`;
   const hasSci = F.parts.some((p) => PARTS[p.id].sci), nSci = hasSci ? sciAvailable().length : 0;
   $("sciBtn").hidden = !hasSci;
   $("sciBtn").disabled = !nSci;
@@ -4050,72 +4181,6 @@ function deploySat() {
   conHit("sat", body);
   sfx.stage(); renderRecord(); updateCtrl();
 }
-/* ---------- 항성 도약 ---------- */
-/** 지금 도약할 수 없는 까닭 (되면 null) */
-function jumpBlock() {
-  if (!F || F.crashed) return "비행 중이 아니에요";
-  if (F.landed) return "땅에 있어요 — 우주에서만 도약할 수 있어요";
-  if (BODIES[F.body].void) return "성간 공간에선 도약 장치를 못 써요 — 항성계 안으로 들어가서 써요";
-  if (!BODIES[F.body].star) return `행성 중력권 밖으로 나가야 해요 (지금 ${BODIES[F.body].name} 중력권) — ${starOf(BODIES[F.body]).name}을(를) 도는 궤도에서 도약해요`;
-  return null;
-}
-/** 긴 도약을 하면 죽는 승무원 수 (살아 있는 승무원 − 동면 자리) */
-function cryoLoss() {
-  const alive = F.crew - F.crewLost, cap = F.parts.reduce((a, p) => a + (PARTS[p.id].cryo || 0), 0);
-  return Math.max(0, alive - cap);
-}
-function openJump() {
-  if (!F) return;
-  const here = starOf(BODIES[F.body]), drives = F.parts.filter((p) => PARTS[p.id].jump && !p.spent), why = jumpBlock();
-  const best = drives.reduce((a, p) => Math.max(a, PARTS[p.id].jump), 0), lose = cryoLoss();
-  const rows = Object.values(BODIES).filter((b) => b.star && b !== here).sort((a, b) => lyDist(here, a) - lyDist(here, b)).map((b) => {
-    const d = lyDist(here, b), ok = !why && d <= best, die = d > CRYO_LY ? lose : 0;
-    return `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)">
-      <div><b>${esc(b.sys)}</b> <span class="muted" style="font-size:12px">${esc(b.galaxy)}</span><div class="muted" style="font-size:12px">${lyText(d)} · ${b.blackhole ? "블랙홀 · " : ""}행성 ${b.children.length}개 · 보상 배율 ×${b.children.length ? Math.max(...b.children.map((c) => c.F)) : b.F}까지${S.miles["soi_" + b.id] ? " · 가 봤음" : ""}</div>
-      ${die ? `<div style="font-size:12px;color:var(--bad)">⚠️ 동면 못 하는 승무원 ${die}명은 죽어요</div>` : ""}</div>
-      <button class="btn ${ok ? "primary" : ""}" data-jump="${b.id}" ${ok ? "" : "disabled"}>${d <= best ? "도약" : `${lyText(d)} 장치 필요`}</button></div>`;
-  }).join("");
-  showModal(`<h2 style="margin-top:0">🌌 항성 도약 <span class="muted" style="font-size:13px">지금 ${esc(here.sys)}</span></h2>
-    <p class="muted" style="margin-top:-4px">남은 도약 장치 ${drives.length}개 (최대 ${lyText(best)}). 도착하면 그 항성계 행성(태양계는 지구)의 높은 궤도에 나타나요. 도약 장치는 한 번 쓰면 다 타요.</p>
-    ${why ? `<p style="color:var(--bad)">${esc(why)}</p>` : ""}${rows}
-    <div style="text-align:right;margin-top:10px"><button class="btn" id="jumpClose">닫기</button></div>`);
-  $("jumpClose").onclick = closeModal;
-  document.querySelectorAll("#modalBody [data-jump]").forEach((b) => b.onclick = () => {
-    const T = BODIES[b.dataset.jump], die = lyDist(here, T) > CRYO_LY ? cryoLoss() : 0;
-    if (die && !confirm(`동면 모듈 자리가 모자라 승무원 ${die}명이 도약 중에 죽어요 (1명당 부조금 ${sw(CREW_FUNERAL)}). 그래도 도약할까요?`)) return;
-    closeModal(); starJump(b.dataset.jump);
-  });
-}
-function starJump(sid) {
-  const T = BODIES[sid], why = jumpBlock();
-  if (why || !T || !T.star) { if (why) toast(why); return; }
-  const here = starOf(BODIES[F.body]), d = lyDist(here, T);
-  const drive = F.parts.filter((p) => PARTS[p.id].jump >= d && !p.spent).sort((a, b) => PARTS[a.id].jump - PARTS[b.id].jump)[0];
-  if (!drive) { toast("도약 장치의 거리가 모자라요"); return; }
-  drive.spent = true;
-  if (d > CRYO_LY && F.crew - F.crewLost > 0) {          // 긴 도약: 동면 못 한 승무원은 죽음
-    const dead = cryoLoss();
-    if (dead) {
-      F.crewLost += dead;
-      let left = dead;
-      for (const p of F.parts) { const k = Math.min(p.crew || 0, left); if (k) { p.crew -= k; left -= k; } if (!left) break; }
-      F._geo = null;
-      toast(`🕯️ 동면하지 못한 승무원 ${dead}명이 긴 도약을 버티지 못했다…`);
-    }
-    if (F.crew - F.crewLost > 0) achieve("cryo_jump");
-  }
-  // 도착: 그 항성계 대표 행성의 높은 원 궤도(중력권 절반) — 행성과 같은 궤도에 두면 다시 만나기가 너무 어려움
-  const P = BODIES[T.arriveNear], R = 0.5 * P.soi, th = Math.random() * 2 * Math.PI, v = Math.sqrt(P.GM / R);
-  const rot = th + Math.PI / 2 - Math.atan2(F.vy, F.vx);   // 진행 방향 기준 자세는 그대로
-  F.body = P.id; F.x = R * Math.cos(th); F.y = R * Math.sin(th); F.vx = -v * Math.sin(th); F.vy = v * Math.cos(th);
-  F.ang += rot; if (F.sasAng != null) F.sasAng += rot;
-  F.jumps = (F.jumps || 0) + 1;
-  setWarp(0); mapReset(); pred = null;
-  sfx.stage();
-  toast(`🌌 ${lyText(d)} 도약 — ${T.sys} 도착! (${P.name} 높은 궤도)`);
-  achieve("soi_" + sid); if (P.id !== "earth") achieve("soi_" + P.id);
-  updateCtrl();
-}
 /* ---------- 자동항법 화면 (2026-12-01) — 켤 때마다 SW 를 낸다 (끄거나 실패해도 안 돌려줌) ---------- */
 const AP_PROGS = {
   orbit: { name: "궤도 진입", icon: "🚀", price: 2000, desc: "발사대(또는 착륙한 땅)에서 중력 선회로 올라가 대기 위 원 궤도까지 — 연료가 떨어진 단은 알아서 분리" },
@@ -4126,22 +4191,35 @@ const AP_PROGS = {
 };
 const AP_TRAVEL = "travel";
 /** 이동 목적지 후보 — 지금 항성계의 행성·위성 (지금 천체 빼고) */
-function apDests() { const st = starOf(BODIES[F.body]); return Object.values(BODIES).filter((b) => b.parent && !b.void && starOf(b) === st && b.id !== F.body); }
+function apDests() {                                            // 지금 항성계 먼저, 그다음 가까운 항성계 순
+  const here = BODIES[F.body].void ? null : starOf(BODIES[F.body]), pos = here ? here.ly : [F.x / LY, F.y / LY];
+  const d = (b) => { const S = starOf(b); return S === here ? -1 : Math.hypot(S.ly[0] - pos[0], S.ly[1] - pos[1]); };
+  return Object.values(BODIES).filter((b) => b.parent && !b.void && b.id !== F.body).sort((a, b) => d(a) - d(b));
+}
 function apTravelPrice(dest) { return Math.round(AP_PROGS.travel.price * Math.max(1, (F && BODIES[F.body].F) || 1, (BODIES[dest] && BODIES[dest].F) || 1)); }
 function apTravelBlock(dest, final) {
   if (!F || F.crashed) return "비행 중이 아니에요";
   const B = BODIES[F.body], D = BODIES[dest];
-  if (B.void) return "성간 공간에선 못 써요 — 항성계 안으로 먼저 들어가요";
-  if (!D || starOf(D) !== starOf(B)) return "같은 항성계 안에서만 가요 — 다른 항성계는 🌌 도약으로";
+  if (!D) return "목적지를 골라요";
+  if (B.void || starOf(D) !== starOf(B)) { const pl = apInterPlan(F, dest); if (!(pl.vc > pl.varr + 500)) return `Δv가 모자라요 — 다른 항성계까지 약 ${Math.ceil(pl.need / 1000) + 2} km/s 필요 (지금 ${Math.floor(pl.dv / 1000)} km/s)`; }
   if (flareBlocks(F)) return `☀️ 태양 플레어로 통신이 끊겼어요 — ${dur((flareNow()[1] - Date.now()) / 1000)} 뒤 끝나요`;
   if (!F.parts.some((p) => PARTS[p.id].thr)) return "추진기가 없어요";
   if (final === "land" && !D.solid) return `${D.name}엔 내릴 땅이 없어요`;
   if (F.docked) return "도킹을 풀고 써요";
   return null;
 }
+/** 성간 비행에서 늙어 죽을 승무원 수 (승무원 시계 60년 넘으면 동면 자리 밖) */
+function apCrewDie(pl) {
+  const alive = F.crew - (F.crewLost || 0), cryo = F.parts.reduce((a, p) => a + (PARTS[p.id].cryo || 0), 0);
+  return pl.crewYears + (F.tau || 0) / (365.25 * 86400) > CREW_VOID_YEARS && !F.agedOut ? Math.max(0, alive - cryo) : 0;
+}
 function apTravelStart(dest, final) {
   const why = apTravelBlock(dest, final), pr = apTravelPrice(dest);
   if (why) { toast(why); return; }
+  if (BODIES[F.body].void || starOf(BODIES[dest]) !== starOf(BODIES[F.body])) {
+    const die = apCrewDie(apInterPlan(F, dest));
+    if (die && !confirm(`승무원 시계로 ${CREW_VOID_YEARS}년이 넘는 비행이라 동면 모듈에 못 든 승무원 ${die}명이 늙어 죽어요 (1명당 부조금 ${sw(CREW_FUNERAL)}). 그래도 갈까요?`)) return;
+  }
   if (S.sw < pr) { toast(`SW가 모자라요 (${sw(pr)} 필요)`); return; }
   S.sw -= pr; refreshMoney(); save();
   closeModal();
@@ -4153,7 +4231,7 @@ function apTravelStart(dest, final) {
   updateCtrl();
 }
 const AP_PHASE = { plan: "다음 할 일 고르는 중", "win-wait": "출발 창 기다리는 중", "eject-wait": "탈출 분사 기다리는 중", "eject-burn": "탈출 분사", escape: "중력권 벗어나는 중",
-  "hoh-wait": "전이 분사 기다리는 중", "hoh-burn": "전이 분사", corr: "궤도 수정 계산", "corr-burn": "궤도 수정 분사", coast: "관성 비행", fixpe: "최저점 맞추는 중", "cap-wait": "포획 분사 기다리는 중", "cap-burn": "포획 분사", "debris-up": "쓰레기 지대 위로 올라가는 중",
+  "hoh-wait": "전이 분사 기다리는 중", "hoh-burn": "전이 분사", corr: "궤도 수정 계산", "corr-burn": "궤도 수정 분사", coast: "관성 비행", fixpe: "최저점 맞추는 중", "cap-wait": "포획 분사 기다리는 중", "cap-burn": "포획 분사", "debris-up": "쓰레기 지대 위로 올라가는 중", "is-pesc": "행성 중력권 탈출 분사", "is-sesc": "다른 항성계로 출발 분사", "is-out": "항성계 경계로 관성 비행", "is-cruise": "성간 순항",
   up: "상승 중", coast: "대기 위로 관성 비행", circ: "원 궤도 만드는 중", deorbit: "감속 중", air: "대기로 내려가는 중", fall: "떨어지는 중", brake: "착륙 분사", go: "접근 중" };
 const AP_DOCK_MAX = 50000;
 function apPrice(k) { return Math.round(AP_PROGS[k].price * Math.max(1, (F && BODIES[F.body].F) || 1)); }
@@ -4204,7 +4282,7 @@ function openAP() {
   }
   showModal(`<h2>🤖 자동항법</h2><p class="muted" style="margin-top:-4px">켤 때마다 SW를 내요 (천체 배율만큼 비싸짐 · 지금 ${esc(BODIES[F.body].name)} ×${n0(Math.max(1, BODIES[F.body].F || 1))}). 손으로 조종하면 꺼지고, 끄거나 실패해도 돌려받지 못해요. 기다리는 동안엔 시간 가속을 알아서 올려요.</p>
     <div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px"><b>🧭 천체 이동</b> <span class="muted">— 고른 곳까지 출발 창 기다리기·전이·궤도 수정·포획·착륙을 알아서</span>
-      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center"><select id="apDest" style="flex:1;min-width:140px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 8px">${apDests().map((b) => `<option value="${b.id}">${esc(b.name)}${b.parent !== starOf(b).id ? ` (${esc(BODIES[b.parent].name)} 위성)` : ""}${b.solid ? "" : " · 가스"}</option>`).join("")}</select>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center"><select id="apDest" style="flex:1;min-width:140px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 8px">${apDests().map((b) => `<option value="${b.id}">${esc(b.name)}${b.parent !== starOf(b).id ? ` (${esc(BODIES[b.parent].name)} 위성)` : ""}${b.solid ? "" : " · 가스"}${BODIES[F.body].void || starOf(b) !== starOf(BODIES[F.body]) ? ` · 🌌 ${esc(starOf(b).sys)}` : ""}</option>`).join("")}</select>
         <button class="btn small primary" id="apGoOrbit">🛰️ 궤도</button><button class="btn small primary" id="apGoLand">🛬 착륙</button></div>
       <div class="muted" id="apGoInfo" style="margin-top:6px"></div></div>
     <div class="list">${Object.entries(AP_PROGS).filter(([k]) => k !== AP_TRAVEL).map(([k, a]) => { const why = apBlock(k), pr = apPrice(k);
@@ -4217,7 +4295,9 @@ function openAP() {
   const refresh = () => {
     const d = sel.value, pr = apTravelPrice(d), wo = apTravelBlock(d, "orbit"), wl = apTravelBlock(d, "land");
     $("apGoOrbit").disabled = !!wo || S.sw < pr; $("apGoLand").disabled = !!wl || S.sw < pr;
-    $("apGoInfo").textContent = `${sw(pr)} (지금 천체·목적지 중 큰 배율)` + (wo ? ` · ${wo}` : wl ? ` · 착륙: ${wl}` : "") + " · 행성 사이는 출발 창을 몇 달(게임 시간) 기다릴 수 있어요";
+    const far = BODIES[F.body].void || starOf(BODIES[d]) !== starOf(BODIES[F.body]), pl = far ? apInterPlan(F, d) : null;
+    $("apGoInfo").textContent = `${sw(pr)} (지금 천체·목적지 중 큰 배율)` + (wo ? ` · ${wo}` : wl ? ` · 착륙: ${wl}` : "")
+      + (pl && !wo ? ` · 🌌 ${lyText(pl.ly)} — ${spdTextAp(pl.vc)}로 순항, 게임 시간 ${apDur(pl.years * 365.25 * 86400)}${apCrewDie(pl) ? ` · ⚠️ 동면 못 한 승무원 ${apCrewDie(pl)}명은 늙어 죽어요` : ""}` : " · 행성 사이는 출발 창을 몇 달(게임 시간) 기다릴 수 있어요");
   };
   sel.onchange = refresh; refresh();
   $("apGoOrbit").onclick = () => apTravelStart(sel.value, "orbit");
@@ -4251,15 +4331,19 @@ function apWarp() {
   const wait = (F.apWaitUntil || 0) - F.t, cap = maxWarp(F);
   if (F.ap.mode === "orbit" || F.ap.mode === "circ") {          // 일하는 동안에도 빨리 — 대기 안 ×50, 대기 밖 분사 ×100, 엔진 끈 채 기다림은 ×10 이상
     const work = canRails(F) ? PHYS_MAX_WARP : !fastOK(F) ? AP_ATM_WARP : AP_BURN_WARP;   // 레일(엔진 끔·발사대)이면 ×10 — 넘으면 자동항법이 안 돎
-    const want = Math.min(cap, wait > 6 ? Math.max(wait, work) : work);   // 한 화면이 최대 0.05초라 한 번에 남은 시간의 5% 넘게 안 감
-    let i = 0;
-    while (i + 1 < WARPS.length && WARPS[i + 1] <= want) i++;
-    if (i !== warpI) setWarp(i);
+    apSetWarp(Math.min(cap, wait > 6 ? Math.max(wait * 10, work) : work));   // 기다림: 화면 한 장(최대 0.05초)에 남은 시간 50%까지
     return;
   }
-  if (wait > 6) {
+  if ((F.ap.parent || F.ap).mode === "travel" && (BODIES[F.body].void || BODIES[F.body].star)) {   // 성간 공간·항성 궤도 — 레일은 해석해라 남은 시간만큼, 성간 분사는 ×1만 (광속 절반에서 감속하는 데 게임 시간 며칠)
+    const work = canRails(F) ? PHYS_MAX_WARP : BODIES[F.body].void ? DEEP_MAX_WARP : AP_BURN_WARP;
+    apSetWarp(Math.min(cap, wait > 6 ? Math.max(wait * 10, work) : work));
+    return;
+  }
+  if (wait > 6) apSetWarp(Math.min(wait * 10, cap));   // 남은 시간만큼 (예전 1/3 단계는 너무 느렸음)
+  else if (warpFree) setWarp(Math.min(warpI, WARPS.indexOf(10)));   // 기다림 끝 — 단계 사이 배속을 풀고 일함 (레일이면 자동항법이 안 돎)
+  else if (!canRails(F) && fastOK(F) && !(F.ap.mode === "land" && F.ap.phase !== "deorbit")) {   // 대기 밖 분사(전이·포획·탈출·감속 시작)는 ×100 — 착륙 막바지만 ×10
     let i = 0;
-    while (i + 1 < WARPS.length && WARPS[i + 1] <= Math.min(wait / 3, cap)) i++;
+    while (i + 1 < WARPS.length && WARPS[i + 1] <= Math.min(AP_BURN_WARP, cap)) i++;
     if (i !== warpI) setWarp(i);
   } else if (WARPS[warpI] > (F.ap.mode === "land" ? 10 : PHYS_MAX_WARP) && wait <= 6) setWarp(Math.min(warpI, WARPS.indexOf(10)));
   else if ((F.ap.parent || F.ap).mode === "travel" && WARPS[warpI] < 10 && wait <= 6 && !F.landed) setWarp(WARPS.indexOf(10));   // 이동 중 분사는 ×10
@@ -5146,6 +5230,7 @@ function checkFlightEvents(evs) {
       toast(`⭐ ${S.sys}에 들어왔다!` + (Math.hypot(F.vx, F.vy) > 1e6 ? " — 너무 빠르면 그냥 지나쳐요, 감속하세요" : "")); sfx.zone();
       achieve("soi_" + F.body);
       if (F.voidFrom && F.voidFrom !== F.body) achieve("fly_star");
+      if (BODIES[F.voidFrom] && BODIES[F.voidFrom].galaxy !== S.galaxy && F.crew - (F.crewLost || 0) > 0) achieve("cryo_jump");
       if (WARPS[warpI] > 1000) setWarp(WARPS.indexOf(1000));
       mapReset(); pred = null; updateCtrl();
     }
@@ -5768,9 +5853,9 @@ function loop(now) {
       if (sec < F.destructBeep) { F.destructBeep = sec; if (sec > 0) sfx.beep(); }
       if (F.destruct <= 0) { $("destruct").hidden = true; F.crashed = "💣 자폭 프로토콜 실행 — 기체를 스스로 파괴했다"; checkFlightEvents([]); }
     }
-    let warp = WARPS[warpI];
+    let warp = warpFree || WARPS[warpI];
     if (warp > maxWarp(F)) {                // 궤도 따라 감던 중 엔진을 켜면 ×1로, 그 밖엔 되는 만큼만
-      setWarp(warp > DEEP_MAX_WARP && F.ignited && F.throttle > 0 ? 0 : warpCapIdx(F)); warp = WARPS[warpI];
+      setWarp(warp > DEEP_MAX_WARP && F.ignited && F.throttle > 0 ? 0 : warpCapIdx(F)); warp = WARPS[warpI];   // setWarp 가 warpFree 도 지움
     }
     if (!F.crashed) {
       const evs = advance(F, real * warp, warp);
@@ -5818,7 +5903,6 @@ $("stageBtn").onclick = stage;
 $("chuteBtn").onclick = openChute;
 $("satBtn").onclick = deploySat;
 $("roverBtn").onclick = deployRover;
-$("jumpBtn").onclick = openJump;
 $("sciBtn").onclick = runScience;
 $("boomBtn").onclick = toggleDestruct;
 $("dCancel").onclick = toggleDestruct;
