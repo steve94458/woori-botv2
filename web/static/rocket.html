@@ -1653,6 +1653,9 @@ function maxWarp(F) {
    기다리는 동안엔 F.apWaitUntil(게임 시각)을 적어 두면 화면 쪽이 시간 가속을 알아서 올리고 내린다.
    끝나면 F.ap = null + evq "apdone:글", 못 하면 "apfail:글". 모드: orbit(발사 → 원 궤도) · circ(다음 최고점에서 원 궤도) · land(착륙) · dock(정거장 접근). */
 const AP_TWR_LOW = 2.0, AP_TWR = 4;                // 대기 안(20 km 밑)·밖에서 자동항법이 쓰는 최대 추력비
+/** 탈출·포획 분사 가속 한도 — 보통은 추력비 4, 중력 약한 작은 천체에서 큰 Δv(블랙홀계 25 km/s 등)면 AP_BURN_SEC 초 안에 끝낼 만큼 (중력권이 작아 오래 밀면 엉뚱한 데로 감) */
+const AP_BURN_SEC = 150;
+function apBurnA(P, dv) { return Math.min(P.aUse, Math.max(AP_TWR * P.g + 1, dv / AP_BURN_SEC)); }
 function apMsg(F, kind, txt) { (F.evq = F.evq || []).push(kind + ":" + txt); }
 function apEnd(F, txt) {
   const par = F.ap && F.ap.parent;                              // 이동(travel) 중 하위 모드가 끝남 → 이동으로 돌아가 다음 걸음
@@ -2082,7 +2085,7 @@ function apTravel(F, dt) {
       F.apAng = pro;
       const vInfNow = Math.sqrt(Math.max(0, Math.hypot(F.vx, F.vy) ** 2 - 2 * B.GM / P.r));
       if (el.e >= 1 && vInfNow >= A.vinf) { F.throttle = 0; A.phase = "escape"; return; }
-      F.throttle = apAim(F, P, pro, 0.12, apThrottle(F, P, Math.min(P.aUse, AP_TWR * P.g + 1, 0.3 + (A.vinf - vInfNow) * 0.5 + (el.e < 1 ? 50 : 0))));
+      F.throttle = apAim(F, P, pro, 0.12, apThrottle(F, P, Math.min(apBurnA(P, A.vinf), 0.3 + (A.vinf - vInfNow) * 0.5 + (el.e < 1 ? 50 : 0))));
       return;
     }
     case "escape": {                                            // 중력권을 벗어날 때까지 (넘어가면 lastBody 가 바뀌어 plan)
@@ -2138,7 +2141,7 @@ function apTravel(F, dt) {
       const tp = apTimeToPe(el);
       F.apAng = pro + Math.PI; F.throttle = 0;
       if (tp > burnT / 2 + 1 && !(el.e < 1 && tp > el.period - 2)) { F.apWaitUntil = F.t + tp - burnT / 2; return; }
-      A.phase = "cap-burn";
+      A.phase = "cap-burn"; A.capDv = null;
       say(`🔥 ${B.name} 포획 분사`);
       return;
     }
@@ -2149,9 +2152,12 @@ function apTravel(F, dt) {
       }
       const vc = Math.sqrt(B.GM / P.r), v = Math.hypot(F.vx, F.vy);
       F.apAng = pro + Math.PI;
+      { const rpMin = B.R + (B.atm ? B.atm.top : 0) + 5000, vr = (F.x * F.vx + F.y * F.vy) / P.r;   // 긴 포획 분사로 최저점이 땅·대기로 내려가면 위로 들며 감속
+        if (el.rp < rpMin && vr < 0) { const k = Math.min(1.5, 0.2 + (rpMin - el.rp) / 20000); F.apAng = Math.atan2(-F.vy / v + k * F.y / P.r, -F.vx / v + k * F.x / P.r); } }
       if (F.body === A.dest && A.final === "orbit" && !B.solid && el.e < 0.9 && el.ra < B.soi * 0.25) { F.throttle = 0; A.phase = "plan"; return; }   // 목적지에 '궤도'만이면 붙잡히면 됨 (가스 행성 연료 아낌)
       if (v <= vc + 0.5 || (el.e < 0.02 && el.e >= 0)) { F.throttle = 0; A.phase = el.e < 0.06 ? "plan" : "circ"; return; }
-      F.throttle = apAim(F, P, F.apAng, 0.12, apThrottle(F, P, Math.min(P.aUse, AP_TWR * P.g + 1, (v - vc) * 0.5 + 0.3)));
+      if (A.capDv == null) A.capDv = v - vc;
+      F.throttle = apAim(F, P, F.apAng, 0.12, apThrottle(F, P, Math.min(apBurnA(P, A.capDv), (v - vc) * 0.5 + 0.3)));
       return;
     }
     case "circ": { apSub(F, A, { mode: "circ", phase: "circ" }); return; }
