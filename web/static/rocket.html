@@ -1677,7 +1677,7 @@ function apThrottle(F, P, aWant) {
 }
 /** 연료가 떨어졌으면 분리 (분리기 있으면) — 분리했으면 true */
 /** 방향이 lim(rad) 넘게 틀어졌으면 기다림(0) — 단, 엔진 끄면 거의 못 도는 기체(휠 약함)는 살짝(0.1 m/s²) 켜서 짐벌로 돈다 */
-const AP_SLOW_TURN = 0.01, AP_NUDGE = 0.1;
+const AP_SLOW_TURN = 0.04, AP_NUDGE = 0.1;   // 2026-12-02 0.01 → 0.04: 초당 1°로 도는 우리 방주가 포획 분사 방향으로 제때 못 돌아 대기로 꽂혔음
 function apAim(F, P, want, lim, thr) {
   if (Math.abs(wrapPi(F.ang - want)) <= lim) return thr;
   if (!(thr > 0) || !(P.T > 0) || turnBase(F) >= AP_SLOW_TURN) return 0;
@@ -1720,7 +1720,18 @@ function apCirc(F, dt, P) {
   if (vt >= vtT - 0.3 || (el.e < 0.004 && el.rp > B.R + (B.atm ? B.atm.top : 0))) { F.throttle = 0; return true; }
   return false;
 }
-function apStep(F, dt) {
+/** 짙은 공기 속에선 진행 방향(또는 역방향)에서 옆으로 크게 못 틀게 — 옆 공기 압력 q·sin(받음각)을 한계의 40% 밑으로 (프라임 b 마하 8에서 67° 눕혀 부서졌음) */
+function apAirClamp(F) {
+  const B = BODIES[F.body];
+  if (!B.atm || !(F.q > 0) || F.landed) return;
+  const lim = Math.asin(Math.min(1, 0.4 * STRESS_MAX / F.q));
+  if (lim >= Math.PI / 2 - 1e-6) return;
+  const pro = Math.atan2(F.vy, F.vx), fwd = Math.abs(wrapPi(F.ang - pro)) <= Math.PI / 2;   // 지금 앞(진행 방향)을 보는지 뒤를 보는지 — 뒤집으려면 옆면이 공기를 받으니 공기가 옅어질 때까지 그대로
+  const base = fwd ? pro : pro + Math.PI, d = wrapPi(F.apAng - base);
+  F.apAng = Math.abs(d) <= Math.PI / 2 ? base + Math.max(-lim, Math.min(lim, d)) : base;
+}
+function apStep(F, dt) { apStep0(F, dt); if (F.ap) apAirClamp(F); }
+function apStep0(F, dt) {
   if (F.ap.mode === "travel") { apTravel(F, dt); return; }
   const A = F.ap, P = apPower(F), B = P.B, alt = P.r - B.R, up = Math.atan2(F.y, F.x);
   const sp = Math.hypot(F.vx, F.vy), pro = Math.atan2(F.vy, F.vx), retro = pro + Math.PI;
@@ -1755,7 +1766,10 @@ function apStep(F, dt) {
     if (apCirc(F, dt, P)) apEnd(F, `${B.name} 궤도 진입 완료`);
     return;
   }
-  if (A.mode === "circ") { if (apCirc(F, dt, P)) apEnd(F, "원 궤도 완료"); return; }
+  if (A.mode === "circ") {
+    if (B.atm && alt < B.atm.top) { if (A.parent) { F.ap = A.parent; A.parent.phase = "plan"; F.throttle = 0; } else apFail(F, "대기 안에선 원 궤도를 못 만들어요 — 궤도 진입을 써요"); return; }
+    if (apCirc(F, dt, P)) apEnd(F, "원 궤도 완료"); return;
+  }
   if (A.mode === "land") {
     const hd = halfDown(F, up), h = alt - hd;
     if (F.landed) { apEnd(F, `${B.name} 착륙 완료`); return; }
@@ -1788,7 +1802,8 @@ function apStep(F, dt) {
       if (A.phase === "air") { F.apWaitUntil = h > 20000 ? F.t + (h - 15000) / Math.max(20, -vr) * 0.5 : 0; return; }
     }
     if (A.phase === "fall") {
-      F.apAng = sp > 3 ? retro : up; F.throttle = apNudge(F, P);
+      const vhF = Math.abs(F.x * F.vy - F.y * F.vx) / P.r;           // 거의 수직이면 늘 위(떨어질 때의 역방향) — 올라가는 중에 역방향(아래)을 보고 있다가 꼭대기에서 180° 뒤집느라 대기에 옆으로 들어가 부서졌음
+      F.apAng = sp > 3 && vhF > Math.max(3, 0.5 * sp) ? retro : up; F.throttle = apNudge(F, P);
       const aNet = P.aUse * 0.85 - P.g;
       if (P.T <= 0 && !apStage(F)) { apFail(F, "착륙할 연료가 없어요"); return; }
       if (aNet <= 0.2) { apFail(F, `추력이 약해서 ${B.name}에 착륙할 수 없어요`); return; }
@@ -2023,6 +2038,9 @@ function apTravel(F, dt) {
         }
       }
       if (inter && BODIES[B.parent].star) { A.phase = "is-pesc"; say(`🧭 ${Tst.sys}(으)로 — 먼저 ${B.name} 중력권을 벗어나요`); return; }
+      if (arrived && A.final === "land" && B.atm && el.rp < B.R + B.atm.top && el.e < 1 && P.r - B.R < B.atm.top * 3) {   // (멀리서 쌍곡선으로 꽂히는 건 fixpe 로 최저점부터 올림)   // 착륙할 곳인데 이미 대기를 파고드는 길 → 궤도를 고치지 말고(옆으로 밀다 부서짐)
+        apSub(F, A, { mode: "land", phase: "deorbit", air: F.parts.some((q) => PARTS[q.id].chute) }); return;   // 대기 안이면 apAirClamp 가 노즈콘을 앞세워 공기로 먼저 감속시킴
+      }
       if (arrived || B.parent) {
         // 지금 천체에 붙잡혀 있어야 다음 걸음 (또는 끝)
         const okOrbit = arrived && A.final === "orbit" && !B.solid && el.e < 1 && el.rp > B.R + (B.atm ? B.atm.top : 0) + 1000 && el.ra < B.soi * 0.3;
@@ -2278,7 +2296,7 @@ function apTravel(F, dt) {
       { const rpMin = B.R + (B.atm ? B.atm.top : 0) + 5000, vr = (F.x * F.vx + F.y * F.vy) / P.r;   // 긴 포획 분사로 최저점이 땅·대기로 내려가면 위로 들며 감속
         if (el.rp < rpMin && vr < 0) { const k = Math.min(1.5, 0.2 + (rpMin - el.rp) / 20000); F.apAng = Math.atan2(-F.vy / v + k * F.y / P.r, -F.vx / v + k * F.x / P.r); } }
       if (F.body === A.dest && A.final === "orbit" && !B.solid && el.e < 0.9 && el.ra < B.soi * 0.25) { F.throttle = 0; A.phase = "plan"; return; }   // 목적지에 '궤도'만이면 붙잡히면 됨 (가스 행성 연료 아낌)
-      if (v <= vc + 0.5 || (el.e < 0.02 && el.e >= 0)) { F.throttle = 0; A.phase = el.e < 0.06 ? "plan" : "circ"; return; }
+      if (v <= vc + 0.5 || (el.e < 0.02 && el.e >= 0)) { F.throttle = 0; A.phase = el.e < 0.06 || (B.atm && el.rp < B.R + B.atm.top + 1000) ? "plan" : "circ"; return; }   // 대기를 파고드는 궤도면 원 궤도 말고 plan (대기 안에서 눕혀 밀다 부서졌음)
       if (A.capDv == null) A.capDv = v - vc;
       F.throttle = apAim(F, P, F.apAng, 0.12, apThrottle(F, P, Math.min(apBurnA(P, A.capDv), (v - vc) * 0.5 + 0.3)));
       return;
