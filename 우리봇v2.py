@@ -1641,10 +1641,13 @@ async def 돈(ctx, 대상: discord.Member = None):
         embed.add_field(name="🪙 골드", value=f"{a['골드'] // 10_000:,}골드 ({_원(a['골드'])})", inline=True)
     if a["대출"]:
         embed.add_field(name="💸 대출", value=f"-{_원(a['대출'])}", inline=True)
+    sw = tools.로켓SW(사람.id)
+    if sw:
+        embed.add_field(name="🚀 로켓 SW", value=f"{int(sw[0]):,} SW" + (f" (+{int(sw[1]):,} 받을 몫)" if sw[1] >= 1 else ""), inline=True)
     쓴돈, 물건 = 허세요약(사람.id)
     if 쓴돈:
         embed.add_field(name="💸 허세", value=f"{_큰돈(쓴돈)} 날림 " + " ".join(f"{e}×{c:,}" for e, _, c in 물건[:5]), inline=False)
-    embed.set_footer(text="주식은 지금 팔면 받는 돈, 채굴기는 되팔 때 값, 1 sat = 1원 기준")
+    embed.set_footer(text="주식은 지금 팔면 받는 돈, 채굴기는 되팔 때 값, 1 sat = 1원 기준" + (" · SW 는 로켓 게임 돈이라 순자산엔 안 들어가요(환전해야 원)" if sw else ""))
     await ctx.reply(embed=embed)
     print(f"[{datetime.now()} {ctx.author}가 !돈 명령어 사용] {사람} {a['합계']:,}")
  

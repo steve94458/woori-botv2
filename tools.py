@@ -2295,6 +2295,28 @@ def 채굴기전량판매(user_id):
 골드_환율 = 10_000   # RPG.py 와 같게 (1골드 = 1만원)
 
 
+def 로켓SW(user_id):
+    """로켓 게임 SW — (저장된 SW, 다음 저장 때 들어올 몫 rocket_credits 합). 저장이 없으면 None. 봇 돈(총자산)엔 안 넣는다"""
+    import sqlite3 as _sq
+    try:
+        cursor.execute("SELECT data FROM rocket_saves WHERE user_id = ?", (str(user_id),))
+        r = cursor.fetchone()
+    except _sq.OperationalError:                     # 웹을 한 번도 안 켜서 표가 없음
+        return None
+    if not r:
+        return None
+    try:
+        sw = float(json.loads(r[0]).get("sw", 0) or 0)
+    except (ValueError, TypeError, AttributeError):
+        return None
+    try:
+        cursor.execute("SELECT COALESCE(SUM(amount), 0) FROM rocket_credits WHERE user_id = ?", (str(user_id),))
+        더 = float(cursor.fetchone()[0] or 0)
+    except _sq.OperationalError:
+        더 = 0.0
+    return sw, 더
+
+
 def 총자산(user_id):
     """
     지금 전부 정리하면 남는 돈.
