@@ -2553,6 +2553,9 @@ class 전투:
         if 이름 == "적들":              # 새 싸움(층·비밀공간·레이드…) — 스탠드 '층턴' 조건이 센다
             self.__dict__["층번호"] = self.__dict__.get("층번호", 0) + 1
             self.__dict__["층턴"] = 0
+            p = self.__dict__.get("펫")
+            if p and p.get("스탠드쿨"):       # 스탠드 능력 쿨도 새 싸움마다 처음부터 (무기 쿨처럼, 2026-12-03)
+                p["스탠드쿨"] = {}
         object.__setattr__(self, 이름, 값)
 
     def __init__(self, user_id, 시작층):
