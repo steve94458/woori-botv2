@@ -1730,6 +1730,26 @@ function apAirClamp(F) {
   const base = fwd ? pro : pro + Math.PI, d = wrapPi(F.apAng - base);
   F.apAng = Math.abs(d) <= Math.PI / 2 ? base + Math.max(-lim, Math.min(lim, d)) : base;
 }
+/** 짙은 공기 속에서 앞을 본 채 뒤로 밀어야 할 때(감속) — 못 뒤집으니 허용 각도 안에서 위로 밀어 공기 밖으로 올라간다. 처리했으면 true
+    (2026-12-03 트라피스트-1 f: 공기로 거의 안 느려지는 무거운 방주가 앞을 본 채 추력 0으로 7 km 까지 떨어져 부서졌음) */
+function apClimbOut(F, P, want, force) {
+  const B = BODIES[F.body];
+  if (!B.atm || F.landed) return false;
+  const lim = F.q > 0 ? Math.asin(Math.min(1, 0.4 * STRESS_MAX / F.q)) : Math.PI / 2;
+  if (!force && lim >= Math.PI / 2 - 1e-6) return false;
+  const pro = Math.atan2(F.vy, F.vx), sp = Math.hypot(F.vx, F.vy);
+  if (Math.abs(wrapPi(F.ang - pro)) > Math.PI / 2 || (!force && Math.abs(wrapPi(want - pro)) <= lim)) return false;   // 이미 뒤를 봄 / 원하는 쪽이 허용 안
+  const up = Math.atan2(F.y, F.x), off = wrapPi(up - pro);
+  if (Math.abs(off) > Math.PI - 0.5) return false;                       // 거의 수직으로 내리꽂힘 — 올라갈 수 없음
+  const el = elements(B.GM, F.x, F.y, F.vx, F.vy), vr = (F.x * F.vx + F.y * F.vy) / P.r;
+  const tilt = Math.min(lim * 0.8, Math.abs(off), 1);
+  F.apAng = pro + Math.sign(off) * tilt;
+  if (vr > 0 && (el.e >= 1 || el.ra > B.R + B.atm.top + 5000)) { F.throttle = 0; return true; }   // 대기 밖까지 올라가는 중 — 관성으로
+  const gEff = Math.max(0, P.g - sp * sp / P.r);
+  const a = Math.min(P.aUse, Math.max(AP_TWR * P.g, (gEff + 0.5 * P.g) / Math.max(0.02, Math.sin(tilt))));
+  F.throttle = apAim(F, P, F.apAng, 0.15, apThrottle(F, P, a));
+  return true;
+}
 function apStep(F, dt) { apStep0(F, dt); if (F.ap) apAirClamp(F); }
 function apStep0(F, dt) {
   if (F.ap.mode === "travel") { apTravel(F, dt); return; }
@@ -1744,6 +1764,7 @@ function apStep0(F, dt) {
     if (A.phase === "up") {
       F.ignited = true;
       if (P.T <= 0) { if (!apStage(F)) { apFail(F, "궤도에 오르기 전에 연료가 떨어졌어요"); } return; }
+      if (B.atm && alt < top && vr < 0 && sp > 300 && apClimbOut(F, P, up, true)) return;   // 빠르게 떨어지는 중이면 먼저 공기 밖으로
       const t0 = B.atm ? 1200 : 150, t1 = B.atm ? top * 0.85 : Math.max(2000, tgt * 0.5);
       const frac = Math.pow(Math.max(0, Math.min(1, (alt - t0) / (t1 - t0))), 0.55);
       let want = up + frac * Math.PI / 2 * 0.97;
@@ -1757,6 +1778,7 @@ function apStep0(F, dt) {
       return;
     }
     if (A.phase === "coast") {
+      if (B.atm && alt < top && vr < 0 && el.rp < B.R + top && apClimbOut(F, P, up, true)) return;   // 최고점은 높아도 지나왔고 내려가는 중 — 먼저 대기 밖으로
       F.apAng = pro; F.throttle = 0;
       if (alt < top && apAlt < tgt * 0.99 && P.T > 0) F.throttle = apThrottle(F, P, 0.5 * P.g);   // 공기에 깎인 최고점 보충
       if (alt >= top || !B.atm) { A.phase = "circ"; A.burn = false; }
@@ -1788,8 +1810,12 @@ function apStep0(F, dt) {
       if (vh < 3) { A.phase = "fall"; F.throttle = 0; return; }
       if (P.T <= 0 && !apStage(F)) { apFail(F, "감속할 연료가 없어요"); return; }
       const hv = Math.atan2(F.vy - vr * F.y / P.r, F.vx - vr * F.x / P.r) + Math.PI;   // 수평 속도 반대쪽
+      const aN = P.aUse * 0.85 - P.g;
+      if (B.atm && alt < B.atm.top && vr < 0 && aN > 0.2 && h <= sp * sp / (2 * aN) * 1.3 + 500 + sp * 2) { A.phase = "brake"; return; }   // 땅이 가까움 — 수평만 줄일 시간 없음, 역방향으로 다 줄임
+      if (apClimbOut(F, P, hv)) return;
       F.apAng = hv;
-      F.throttle = apAim(F, P, hv, 0.2, apThrottle(F, P, Math.min(AP_TWR * P.g, vh * 0.5 + 1)));
+      const tImp = vr < 0 ? h / -vr : Infinity;                  // 대기 안에서 내려가는 중이면 부딪히기 전에 수평 속도를 다 죽일 만큼
+      F.throttle = apAim(F, P, hv, 0.2, apThrottle(F, P, Math.min(P.aUse, Math.max(Math.min(AP_TWR * P.g, vh * 0.5 + 1), vh / Math.max(5, 0.4 * tImp)))));
       return;
     }
     if (A.phase === "air") {                                    // 역방향(열 방패 앞) 유지, 안전하면 낙하산, 마지막은 엔진
@@ -1816,11 +1842,18 @@ function apStep0(F, dt) {
       const aNet = Math.max(0.3, P.aUse * 0.8 - P.g);
       const vsT = -Math.max(1.2, Math.min(Math.sqrt(2 * aNet * 0.55 * Math.max(0, h - 3)), 600));
       const vh = Math.abs(F.x * F.vy - F.y * F.vx) / P.r;
+      { const aNb = Math.max(0.2, P.aUse * 0.85 - P.g); if (B.atm && vh > 30 && (vr > 0 || h > sp * sp / (2 * aNb) * 2 + 1000 + sp * 3)) { A.phase = "deorbit"; return; } }   // 공기 밖으로 올라왔으면 다시 수평 속도부터
       F.apAng = sp > 4 && vh > 1 ? retro : up;
+      if (apClimbOut(F, P, F.apAng)) return;
       const cosT = Math.max(0.2, Math.cos(wrapPi(F.ang - up)));
       const ff = vsT < -1.25 ? aNet * 0.55 * Math.max(0, Math.min(1, vr / vsT)) : 0;   // 목표 속도 곡선(√h)을 따라 줄어드는 만큼 미리 더 밂 — 곡선보다 느리면 그만큼 덜 (추력비 큰 빈 기체가 땅 위에서 통통 튀며 연료를 다 씀)
-      const aW = (P.g + ff + 2.5 * (vsT - vr)) / cosT;
-      F.throttle = (vr > vsT + 0.5 && vr > -1) ? 0 : apAim(F, P, F.apAng, 0.5, apThrottle(F, P, Math.max(0, aW)));   // 많이 기운 채 밀면 옆으로 날아감
+      let aW = (P.g + ff + 2.5 * (vsT - vr)) / cosT;
+      if (B.atm && vh > 30 && F.apAng === retro) {              // 대기 안에서 수평 속도가 큰 채 땅이 가까움 — 역방향으로 다 멈출 때 내려가는 거리(경로 + 중력 처짐)가 고도의 70% 안이 되게
+        const sinG = Math.max(0, -vr) / Math.max(1, sp), gE = Math.max(0, P.g - vh * vh / P.r), A2 = 0.5 * gE * sp * sp, B2 = 0.5 * sp * sp * sinG, C2 = 0.7 * Math.max(50, h);
+        const u = A2 > 1e-9 ? (-B2 + Math.sqrt(B2 * B2 + 4 * A2 * C2)) / (2 * A2) : C2 / Math.max(1e-9, B2);
+        aW = Math.max(aW, u > 0 ? 1 / u : P.aUse);
+      }
+      F.throttle = (aW <= 0 || (vr > vsT + 0.5 && vr > -1 && !(B.atm && vh > 30))) ? 0 : apAim(F, P, F.apAng, 0.5, apThrottle(F, P, Math.max(0, aW)));   // 많이 기운 채 밀면 옆으로 날아감
       return;
     }
     return;
@@ -2006,7 +2039,8 @@ function apTravel(F, dt) {
     if (L < 0.1) { F.throttle = 0; return true; }
     if (needFuel()) return false;
     F.apAng = Math.atan2(A.dvLeft[1], A.dvLeft[0]);
-    const thr = apAim(F, P, F.apAng, 0.12, apThrottle(F, P, Math.min(P.aUse, L * 1.5 + 0.05)));
+    let thr = apAim(F, P, F.apAng, 0.12, apThrottle(F, P, Math.min(P.aUse, L * 1.5 + 0.05)));
+    if (Math.abs(wrapPi(F.ang - F.apAng)) > 0.12 && thr * P.aMax * 60 > L * 0.3) thr = 0;   // 도는 동안 살짝 켜는 추력이 남은 양보다 크면 끄고 휠로만 돎 (2026-12-03: 방주가 72 m/s 수정을 쫓아 돌며 3만 m/s 를 다 씀)
     F.throttle = thr;
     const a = thr * P.aMax * dt;
     A.dvLeft[0] -= a * Math.cos(F.ang); A.dvLeft[1] -= a * Math.sin(F.ang);
@@ -2272,8 +2306,14 @@ function apTravel(F, dt) {
       A.peSign = A.peSign || sgnNow;
       const want = Math.atan2(F.y, F.x) + s * Math.PI / 2 * (err < 0 ? 1 : -1);
       F.apAng = want;
-      const perpV = Math.abs(el.h) / P.r, need = Math.max(0.2, perpV * Math.min(1, Math.abs(err) / Math.max(P.r - B.R, 1)) * 0.5);
-      F.throttle = apAim(F, P, want, 0.12, apThrottle(F, P, Math.min(P.aUse, AP_TWR * P.g + 1, need)));
+      const perpV = Math.abs(el.h) / P.r;
+      let need = Math.max(0.2, perpV * Math.min(1, Math.abs(err) / Math.max(P.r - B.R, 1)) * 0.5);
+      { const vr = (F.x * F.vx + F.y * F.vy) / P.r, E = (F.vx * F.vx + F.vy * F.vy) / 2 - B.GM / P.r, k = E + B.GM / A.peGoal;   // 거의 정면으로 빠르게 들어오면 남은 시간 안에 옆 속도를 다 줘야 (2026-12-03 트라피스트-1 f 10 km/s 정면 — 0.2 m/s² 로 살살 밀다 대기에 꽂힘)
+        if (vr < 0 && k > 0 && P.r > A.peGoal) {
+          const dvLat = Math.abs(A.peGoal * Math.sqrt(2 * k) / P.r - perpV), tLeft = (P.r - A.peGoal) / -vr;
+          need = Math.max(need, dvLat / Math.max(5, 0.4 * tLeft));
+        } }
+      F.throttle = apAim(F, P, want, 0.12, apThrottle(F, P, Math.min(P.aUse, Math.max(AP_TWR * P.g + 1, need), need)));
       return;
     }
     case "cap-wait": {
@@ -2408,7 +2448,9 @@ function advance(F, dt, warp) {
       const s = relState(C, F.t);
       lim = Math.min(lim, Math.hypot(F.x - s[0], F.y - s[1]) - C.soi);
     }
-    let h = Math.min(left, Math.max(0.5, 0.2 * Math.max(lim, 2000) / sp));
+    let vF = sp;                                          // 떨어지면서 빨라짐 — 경계에서의 속도로 걸음을 잡음 (꼭대기의 느린 속도로 잡으면 한 걸음에 대기·땅을 뚫고 지나갔음, 2026-12-03)
+    if (lim < Infinity) { const rB = B.R + (B.atm ? B.atm.top : 0); if (r > rB) vF = Math.max(sp, Math.sqrt(Math.max(0, sp * sp + 2 * B.GM * (1 / rB - 1 / r)))); }
+    let h = Math.min(left, Math.max(0.5, 0.2 * Math.max(lim, 2000) / vF));
     const st = el.p > 1 ? propagate(el, acc + h) : null;
     if (!st) {
       h = Math.min(h, 200);
@@ -2483,6 +2525,8 @@ function predictPath(F, maxSteps) {
     } else {                                                // 진공: 해석해로 건너뜀
       let dt = Math.max(0.5, 0.03 * r / Math.max(1, sp));
       if (vr < 0) dt = Math.min(dt, Math.max(0.5, 0.5 * (alt - top + 800) / -vr));
+      if (!el) { el = elements(body.GM, x, y, vx, vy); elT = t; }
+      if (el.rp < body.R + top + 800 && alt > top) dt = Math.min(dt, Math.max(0.5, 0.3 * (alt - top + 800) / Math.sqrt(sp * sp + 2 * body.GM * (1 / (body.R + top) - 1 / r))));   // 꼭대기에서 느려도 떨어지며 빨라짐
       if (body.parent && vr > 0) dt = Math.min(dt, Math.max(0.5, Math.max(body.soi * 0.02, (body.soi - r) * 0.5) / sp));
       for (const C of body.children) {
         const s = relState(C, t), d = Math.hypot(x - s[0], y - s[1]);
