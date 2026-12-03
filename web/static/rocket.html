@@ -5235,6 +5235,22 @@ function endFlight() {
       parts: F.parts.map((p) => [p.id, +p.x.toFixed(3), +p.y.toFixed(3)]), fuel: fu, fuelCap: fc, crew: alive, seats: seatSum(F.parts) };
     S.stations.push(st);
     lines.push(`🏗️ ${st.name}이(가) 생겼어요!${alive ? ` 승무원 ${alive}명이 남아 지켜요.` : ""} (분당 +${n0(stIncome(st))} SW · 기록에서 이름을 바꿔요)`);
+  } else if (!F.crashed && stableOrbit(F) && F.parts.some((p) => PARTS[p.id].sat) && feeOK(F.body, "sat")) {
+    // 위성 모듈을 실은 채 궤도에서 끝내면 우주선 자체가 위성이 됨 (2026-12-03) — 실은 위성마다 배치한 것과 같음
+    const body = F.body, B = BODIES[body], now = Date.now(), list = F.parts.filter((p) => PARTS[p.id].sat);
+    payPlanet(body, "sat");
+    tickIncome();
+    let got = 0;
+    for (const p of list) {
+      const d = PARTS[p.id], n = S.sats.filter((x) => x.body === body && satEnd(x) > now).length, v = Math.round(satValue(body, p.id) * (n === 0 ? 2 : Math.max(0.2, 1 / (n + 1))));
+      S.sats.push({ body, id: p.id, at: now, life: d.sat.life * 1000 });
+      addSW(v); got += v;
+      conHit("sat", body);
+    }
+    const names = {};
+    for (const p of list) names[PARTS[p.id].name] = (names[PARTS[p.id].name] || 0) + 1;
+    lines.push(`🛰️ 우주선이 ${B.name}의 인공위성이 됐어요: ${Object.entries(names).map(([k, n]) => k + (n > 1 ? ` ${n}개` : "")).join(", ")}`
+      + ` (분당 +${n0(list.reduce((a, p) => a + PARTS[p.id].sat.rate, 0) * B.F)} SW${S.sats.filter((x) => x.body === body && satEnd(x) > now).length > SAT_MAX ? ` · 천체마다 수익 큰 ${SAT_MAX}개까지만` : ""}) 배치 보상 +${sw(got)}`);
   } else if (!F.crashed && stableOrbit(F)) {
     const B = BODIES[F.body], el = elements(B.GM, F.x, F.y, F.vx, F.vy);
     S.crafts = S.crafts || [];
