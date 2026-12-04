@@ -2830,3 +2830,662 @@ async def TRPG조작(action: str, request: Request):
             return _결과(성공, r)
 
     raise HTTPException(404, "없는 동작입니다.")
+
+
+# ============================================================
+# 텍사스 홀덤 — /holdem (2026-12-04)
+# 노리밋 홀덤, 테이블마다 6자리. 앉을 때 봇 돈에서 바이인을 빼서 칩으로, 일어날 때 칩을 돈으로.
+# 판 상태는 메모리(웹 프로세스 하나)에, 칩은 판이 끝날 때마다 holdem_seats 에 적어 둔다 —
+# 웹이 판 도중에 꺼지면 켤 때 그 칩(= 그 판 시작 때 칩)을 돌려주고 자리를 비운다(그 판은 없던 걸로).
+# 집이 떼는 몫(레이크) 없음. 규칙 칸(==HOLDEM== ~ ==END HOLDEM==)은 DB 를 안 써서 떼어 시험할 수 있다.
+# ============================================================
+
+# ==HOLDEM==
+import itertools as _홀덤_it
+from collections import Counter as _홀덤_Counter
+
+홀덤_랜덤 = secrets.SystemRandom()
+홀덤_좌석수 = 6
+홀덤_행동초 = 25            # 차례마다 생각할 시간, 넘으면 체크(못 하면 폴드)
+홀덤_시간초과퇴장 = 2        # 연속으로 이만큼 시간을 넘기면 그 판 끝나고 일어남
+홀덤_쇼다운쉼 = 6            # 판이 끝나고 다음 판까지 (카드를 깐 판)
+홀덤_폴드쉼 = 3              # 모두 접어서 끝난 판
+홀덤_숫자 = "23456789TJQKA"
+홀덤_족보 = ["하이카드", "원페어", "투페어", "트리플", "스트레이트", "플러시", "풀하우스", "포카드", "스트레이트 플러시"]
+홀덤_무늬글 = {"s": "♠", "h": "♥", "d": "♦", "c": "♣"}
+
+
+def 홀덤_덱():
+    return [r + s for r in 홀덤_숫자 for s in "shdc"]
+
+
+def 홀덤_글(c):
+    return ("10" if c[0] == "T" else c[0]) + 홀덤_무늬글[c[1]]
+
+
+def _홀덤_5장(c):
+    """5장 족보 값 (클수록 셈)"""
+    v = sorted((홀덤_숫자.index(x[0]) + 2 for x in c), reverse=True)
+    플 = len({x[1] for x in c}) == 1
+    u = sorted(set(v), reverse=True)
+    스 = None
+    if len(u) == 5:
+        if u[0] - u[4] == 4:
+            스 = u[0]
+        elif u == [14, 5, 4, 3, 2]:
+            스 = 5                                # A-2-3-4-5
+    묶 = sorted(_홀덤_Counter(v).items(), key=lambda x: (x[1], x[0]), reverse=True)
+    순 = [k for k, _ in 묶]
+    모양 = [n for _, n in 묶]
+    if 스 and 플:
+        return (8, 스)
+    if 모양[0] == 4:
+        return (7, *순)
+    if 모양 == [3, 2]:
+        return (6, *순)
+    if 플:
+        return (5, *v)
+    if 스:
+        return (4, 스)
+    if 모양[0] == 3:
+        return (3, *순)
+    if 모양[:2] == [2, 2]:
+        return (2, *순)
+    if 모양[0] == 2:
+        return (1, *순)
+    return (0, *v)
+
+
+def 홀덤_최고(카드):
+    """7장(이하)에서 가장 센 5장: (족보 값, 5장)"""
+    return max(((_홀덤_5장(c), list(c)) for c in _홀덤_it.combinations(카드, 5)), key=lambda x: x[0])
+
+
+def 홀덤_족보이름(값):
+    return "로열 플러시" if 값[0] == 8 and 값[1] == 14 else 홀덤_족보[값[0]]
+
+
+class 홀덤판:
+    def __init__(self, tid, 이름, sb, bb, 최소, 최대):
+        self.id, self.이름, self.sb, self.bb, self.최소, self.최대 = tid, 이름, sb, bb, 최소, 최대
+        self.좌석 = [None] * 홀덤_좌석수
+        self.상태 = "대기"          # 대기 / 진행 / 결과
+        self.딜러 = -1
+        self.보드, self.덱 = [], []
+        self.거리 = 0               # 0 프리플랍 1 플랍 2 턴 3 리버
+        self.현재베팅 = 0
+        self.최소레이즈 = bb
+        self.차례 = -1
+        self.마감 = 0.0
+        self.판번호 = 0
+        self.로그 = []
+        self.결과 = None
+        self.다음판 = 0.0
+        self.버전 = 0
+        self.이벤트 = []            # 웹이 DB 에 반영: ("빼기", uid, 칩) / ("판끝", [(uid, 기여, 받음, 칩), ...])
+
+    # ---------- 도우미 ----------
+    def _기록(self, 글):
+        self.로그.append(글)
+        del self.로그[:-40]
+
+    def _바뀜(self):
+        self.버전 += 1
+
+    def 앉은(self, uid):
+        return next((i for i, s in enumerate(self.좌석) if s and s["uid"] == uid), None)
+
+    def _참가가능(self, s):
+        return bool(s) and s["칩"] > 0 and not s["나감"]
+
+    def _참가가능수(self):
+        return sum(1 for s in self.좌석 if self._참가가능(s))
+
+    def _다음(self, i, 조건):
+        for k in range(1, 홀덤_좌석수 + 1):
+            j = (i + k) % 홀덤_좌석수
+            if 조건(j):
+                return j
+        return None
+
+    def _살아(self):
+        return [i for i, s in enumerate(self.좌석) if s and s["참가"] and not s["폴드"]]
+
+    def _행동가능(self):
+        return [i for i in self._살아() if not self.좌석[i]["올인"]]
+
+    def 팟(self):
+        return sum(s["기여"] for s in self.좌석 if s and s["참가"])
+
+    def _내기(self, i, 양):
+        s = self.좌석[i]
+        양 = max(0, min(int(양), s["칩"]))
+        s["칩"] -= 양
+        s["베팅"] += 양
+        s["기여"] += 양
+        if s["칩"] == 0 and s["참가"]:
+            s["올인"] = True
+        return 양
+
+    # ---------- 앉기 / 일어나기 / 칩 추가 ----------
+    def 앉기(self, 자리, uid, 이름, 칩, 지금):
+        self.좌석[자리] = {"uid": uid, "이름": 이름, "칩": int(칩), "참가": False, "폴드": False, "올인": False,
+                         "베팅": 0, "기여": 0, "카드": [], "행동함": False, "레이즈권": True, "초과": 0,
+                         "나감": False, "마지막": ""}
+        self._기록(f"🪑 {이름} 착석 ({int(칩):,})")
+        if self.상태 != "진행" and not self.다음판 and self._참가가능수() >= 2:
+            self.다음판 = 지금 + 3
+        self._바뀜()
+
+    def 일어나기(self, uid, 지금):
+        """바로 일어나면 돌려줄 칩, 판 도중이면 None (판이 끝나면 '빼기' 이벤트로 돌려줌)"""
+        i = self.앉은(uid)
+        if i is None:
+            return 0
+        s = self.좌석[i]
+        if self.상태 == "진행" and s["참가"]:
+            if not s["나감"]:
+                s["나감"] = True
+                self._기록(f"🚪 {s['이름']} — 이번 판 끝나면 일어나요")
+            if not s["폴드"] and not s["올인"]:
+                s["폴드"] = True
+                s["마지막"] = "폴드"
+                self._기록(f"{s['이름']}: 폴드")
+                if len(self._살아()) == 1:
+                    self._판끝(지금)
+                elif self.차례 == i:
+                    self._진행(지금)
+            self._바뀜()
+            return None
+        self.좌석[i] = None
+        self._기록(f"🚪 {s['이름']} 일어남 ({s['칩']:,})")
+        if self.상태 == "대기" and self._참가가능수() < 2:
+            self.다음판 = 0
+        self._바뀜()
+        return s["칩"]
+
+    def 칩추가검사(self, uid, 양):
+        i = self.앉은(uid)
+        if i is None:
+            return "앉아 있지 않아요."
+        s = self.좌석[i]
+        if self.상태 == "진행" and s["참가"]:
+            return "이번 판이 끝나고 추가할 수 있어요."
+        if s["나감"]:
+            return "일어나는 중이에요."
+        if 양 <= 0 or s["칩"] + 양 > self.최대:
+            return f"칩은 최대 {self.최대:,}까지예요 (지금 {s['칩']:,})."
+        return None
+
+    def 칩추가(self, uid, 양, 지금):
+        s = self.좌석[self.앉은(uid)]
+        s["칩"] += int(양)
+        self._기록(f"💰 {s['이름']} 칩 추가 +{int(양):,}")
+        if self.상태 != "진행" and not self.다음판 and self._참가가능수() >= 2:
+            self.다음판 = 지금 + 3
+        self._바뀜()
+
+    # ---------- 판 진행 ----------
+    def _판시작(self, 지금):
+        for i, s in enumerate(self.좌석):
+            if s and (s["나감"] or s["칩"] <= 0):
+                self.이벤트.append(("빼기", s["uid"], s["칩"]))
+                self._기록(f"🚪 {s['이름']} 일어남" + (f" ({s['칩']:,})" if s["칩"] else " (칩 없음)"))
+                self.좌석[i] = None
+        참가 = [i for i, s in enumerate(self.좌석) if self._참가가능(s)]
+        self.결과 = None
+        self.보드 = []
+        if len(참가) < 2:
+            self.상태, self.차례, self.다음판 = "대기", -1, 0
+            for s in self.좌석:
+                if s:
+                    s.update(참가=False, 폴드=False, 올인=False, 베팅=0, 기여=0, 카드=[], 마지막="")
+            self._바뀜()
+            return
+        self.판번호 += 1
+        self.딜러 = self._다음(self.딜러, lambda j: j in 참가)
+        for i, s in enumerate(self.좌석):
+            if s:
+                s.update(참가=i in 참가, 폴드=False, 올인=False, 베팅=0, 기여=0, 카드=[], 행동함=False, 레이즈권=True, 마지막="")
+        self.덱 = 홀덤_덱()
+        홀덤_랜덤.shuffle(self.덱)
+        for _ in range(2):
+            for i in 참가:
+                self.좌석[i]["카드"].append(self.덱.pop())
+        if len(참가) == 2:
+            sb = self.딜러                       # 헤즈업: 딜러가 스몰 블라인드, 프리플랍 먼저
+        else:
+            sb = self._다음(self.딜러, lambda j: j in 참가)
+        bb = self._다음(sb, lambda j: j in 참가)
+        self._내기(sb, self.sb)
+        self._내기(bb, self.bb)
+        self.좌석[sb]["마지막"], self.좌석[bb]["마지막"] = "SB", "BB"
+        self.상태, self.거리 = "진행", 0
+        self.현재베팅, self.최소레이즈 = self.bb, self.bb
+        self._기록(f"── #{self.판번호} 딜러 {self.좌석[self.딜러]['이름']} · 블라인드 {self.sb:,}/{self.bb:,}")
+        self.차례 = bb
+        self._진행(지금)
+        self._바뀜()
+
+    def _진행(self, 지금):
+        """다음 차례를 정하거나, 베팅이 끝났으면 다음 카드·쇼다운"""
+        while True:
+            살, 가능 = self._살아(), self._행동가능()
+            최고 = max(self.좌석[i]["베팅"] for i in 살)
+
+            def 남음(j):
+                t = self.좌석[j]
+                return not (t["행동함"] and t["베팅"] == self.현재베팅)
+
+            끝 = (not 가능 or (len(가능) == 1 and self.좌석[가능[0]]["베팅"] >= 최고)
+                 or not any(남음(j) for j in 가능))
+            if not 끝:
+                self.차례 = self._다음(self.차례, lambda j: j in 가능 and 남음(j))
+                self.마감 = 지금 + 홀덤_행동초
+                return
+            for s in self.좌석:
+                if s:
+                    s["베팅"] = 0
+            if self.거리 == 3 or len(가능) <= 1:
+                while len(self.보드) < 5:
+                    self._카드깔기()
+                self._판끝(지금, 쇼다운=True)
+                return
+            self._카드깔기()
+            self.현재베팅, self.최소레이즈 = 0, self.bb
+            for j in 가능:
+                self.좌석[j].update(행동함=False, 레이즈권=True, 마지막="")
+            self.차례 = self.딜러
+
+    def _카드깔기(self):
+        n = 3 if len(self.보드) == 0 else 1
+        새 = [self.덱.pop() for _ in range(n)]
+        self.보드 += 새
+        self.거리 = {3: 1, 4: 2, 5: 3}[len(self.보드)]
+        self._기록(f"{['', '플랍', '턴', '리버'][self.거리]}: {' '.join(홀덤_글(c) for c in 새)}")
+
+    def 행동(self, uid, 종류, 금액, 지금, 시간초과=False):
+        """종류: fold / check / call / raise(금액 = 이번 거리 총 베팅) / allin. 잘못이면 문구, 되면 None"""
+        i = self.앉은(uid)
+        if self.상태 != "진행" or i is None or i != self.차례:
+            return "지금은 차례가 아니에요."
+        s = self.좌석[i]
+        콜 = self.현재베팅 - s["베팅"]
+        전베팅 = self.현재베팅
+        if 종류 == "fold":
+            s["폴드"] = True
+            글 = "폴드"
+        elif 종류 == "check":
+            if 콜 > 0:
+                return f"체크할 수 없어요 (콜 {콜:,})."
+            글 = "체크"
+        elif 종류 == "call":
+            if 콜 <= 0:
+                글 = "체크"
+            else:
+                낸 = self._내기(i, 콜)
+                글 = f"콜 {낸:,}" + (" (올인)" if s["올인"] else "")
+        elif 종류 in ("raise", "allin"):
+            최대 = s["베팅"] + s["칩"]
+            try:
+                목표 = 최대 if 종류 == "allin" else int(금액)
+            except (TypeError, ValueError):
+                return "금액이 이상해요."
+            목표 = min(목표, 최대)
+            if 종류 == "allin" and not s["레이즈권"]:
+                목표 = min(목표, self.현재베팅)                 # 레이즈 못 하는 차례면 올인 = 콜
+            if 목표 <= self.현재베팅:
+                if 목표 < 최대 and 종류 == "raise":
+                    return f"레이즈는 {self.현재베팅:,}보다 커야 해요."
+                낸 = self._내기(i, 목표 - s["베팅"])          # 콜(도 안 되는 올인)
+                글 = (f"콜 {낸:,}" + (" (올인)" if s["올인"] else "")) if 낸 else "체크"
+            else:
+                if not s["레이즈권"]:
+                    return "이번엔 레이즈할 수 없어요 (콜·폴드만)."
+                최소목표 = self.현재베팅 + self.최소레이즈
+                if 목표 < 최소목표 and 목표 < 최대:
+                    return f"최소 {최소목표:,}까지 올려야 해요."
+                크기 = 목표 - self.현재베팅
+                self._내기(i, 목표 - s["베팅"])
+                완전 = 크기 >= self.최소레이즈
+                for j in self._행동가능():
+                    if j == i:
+                        continue
+                    t = self.좌석[j]
+                    if 완전:
+                        t["행동함"], t["레이즈권"] = False, True
+                    elif t["행동함"]:                           # 모자란 올인 레이즈: 이미 한 사람은 콜·폴드만
+                        t["행동함"], t["레이즈권"] = False, False
+                if 완전:
+                    self.최소레이즈 = 크기
+                self.현재베팅 = 목표
+                글 = f"{'벳' if 전베팅 == 0 else '레이즈'} {목표:,}" + (" (올인)" if s["올인"] else "")
+        else:
+            return "모르는 행동이에요."
+        s["행동함"] = True
+        s["마지막"] = 글.split(" (")[0] if not s["올인"] else "올인"
+        if not 시간초과:
+            s["초과"] = 0
+        self._기록(f"{s['이름']}: {글}" + (" ⏰" if 시간초과 else ""))
+        if len(self._살아()) == 1:
+            self._판끝(지금)
+        else:
+            self._진행(지금)
+        self._바뀜()
+        return None
+
+    def _판끝(self, 지금, 쇼다운=False):
+        살 = self._살아()
+        참가 = [i for i, s in enumerate(self.좌석) if s and s["참가"]]
+        받음 = {i: 0 for i in 참가}
+        팟 = self.팟()
+        보임, 족보 = {}, {}
+        if len(살) == 1:
+            받음[살[0]] = 팟
+            쇼다운 = False
+        else:
+            for i in 살:
+                값, 다섯 = 홀덤_최고(self.좌석[i]["카드"] + self.보드)
+                족보[i] = 값
+                보임[i] = {"cards": self.좌석[i]["카드"], "best": 다섯, "hand": 홀덤_족보이름(값)}
+            기여 = {i: self.좌석[i]["기여"] for i in 참가}
+            이전, 남은, 팟들 = 0, 0, []
+            for L in sorted({v for v in 기여.values() if v > 0}):
+                양 = sum(min(v, L) - min(v, 이전) for v in 기여.values()) + 남은
+                자격 = [i for i in 살 if 기여[i] >= L]
+                이전 = L
+                if not 자격:
+                    if 팟들:
+                        팟들[-1][0] += 양
+                    else:
+                        남은 = 양
+                    continue
+                남은 = 0
+                if 팟들 and 팟들[-1][1] == 자격:
+                    팟들[-1][0] += 양
+                else:
+                    팟들.append([양, 자격])
+            for 양, 자격 in 팟들:
+                최고 = max(족보[i] for i in 자격)
+                승 = sorted([i for i in 자격 if 족보[i] == 최고], key=lambda i: (i - self.딜러 - 1) % 홀덤_좌석수)
+                몫, 나머지 = divmod(양, len(승))
+                for k, i in enumerate(승):
+                    받음[i] += 몫 + (1 if k < 나머지 else 0)
+        for i in 참가:
+            self.좌석[i]["칩"] += 받음[i]
+        승자 = [{"seat": i, "name": self.좌석[i]["이름"], "amount": 받음[i], "hand": 보임.get(i, {}).get("hand")}
+              for i in 참가 if 받음[i] > 0]
+        for w in 승자:
+            self._기록(f"🏆 {w['name']} +{w['amount']:,}" + (f" ({w['hand']})" if w["hand"] else ""))
+        self.결과 = {"pot": 팟, "winners": 승자, "shown": {str(k): v for k, v in 보임.items()}, "showdown": 쇼다운}
+        self.이벤트.append(("판끝", [(self.좌석[i]["uid"], self.좌석[i]["기여"], 받음[i], self.좌석[i]["칩"]) for i in 참가]))
+        self.상태, self.차례 = "결과", -1
+        self.다음판 = 지금 + (홀덤_쇼다운쉼 if 쇼다운 else 홀덤_폴드쉼)
+
+    def tick(self, 지금):
+        if self.상태 == "진행" and 지금 >= self.마감:
+            s = self.좌석[self.차례]
+            s["초과"] += 1
+            if s["초과"] >= 홀덤_시간초과퇴장 and not s["나감"]:
+                s["나감"] = True
+                self._기록(f"⏰ {s['이름']} 자리 비움 — 이번 판 끝나면 일어나요")
+            self.행동(s["uid"], "check" if self.현재베팅 - s["베팅"] <= 0 else "fold", 0, 지금, 시간초과=True)
+        elif self.상태 != "진행" and self.다음판 and 지금 >= self.다음판:
+            self._판시작(지금)
+
+    # ---------- 화면에 줄 것 ----------
+    def 상태글(self, uid, 지금):
+        나 = self.앉은(uid) if uid else None
+        보임 = (self.결과 or {}).get("shown", {}) if self.상태 == "결과" else {}
+        자리들 = []
+        for i, s in enumerate(self.좌석):
+            if not s:
+                자리들.append(None)
+                continue
+            카드 = s["카드"] if (i == 나 or str(i) in 보임) and s["카드"] else None
+            자리들.append({"name": s["이름"], "chips": s["칩"], "bet": s["베팅"], "inHand": s["참가"], "folded": s["폴드"],
+                        "allin": s["올인"], "last": s["마지막"], "leaving": s["나감"], "me": i == 나,
+                        "cards": 카드, "hasCards": bool(s["참가"] and s["카드"] and not s["폴드"])})
+        선택 = None
+        if 나 is not None and self.상태 == "진행" and self.차례 == 나:
+            s = self.좌석[나]
+            콜 = self.현재베팅 - s["베팅"]
+            최대 = s["베팅"] + s["칩"]
+            선택 = {"call": min(콜, s["칩"]), "canCheck": 콜 <= 0,
+                  "canRaise": s["레이즈권"] and 최대 > self.현재베팅,
+                  "minTo": min(최대, self.현재베팅 + self.최소레이즈), "maxTo": 최대, "bet": s["베팅"]}
+        return {"id": self.id, "name": self.이름, "sb": self.sb, "bb": self.bb, "min": self.최소, "max": self.최대,
+                "state": self.상태, "seats": 자리들, "board": self.보드, "pot": self.팟(), "curBet": self.현재베팅,
+                "dealer": self.딜러, "toAct": self.차례, "deadline": self.마감 if self.상태 == "진행" else None,
+                "turnSec": 홀덤_행동초, "hand": self.판번호, "log": self.로그[-25:], "result": self.결과 if self.상태 == "결과" else None,
+                "nextStart": self.다음판 or None, "v": self.버전, "me": 나, "options": 선택, "now": 지금}
+# ==END HOLDEM==
+
+import asyncio  # noqa: E402
+
+홀덤_테이블설정 = [          # id, 이름, 스몰·빅 블라인드, 바이인 최소·최대 (20~100 빅 블라인드)
+    ("t1", "🟢 입문", 1_000, 2_000, 40_000, 200_000),
+    ("t2", "🔵 중수", 10_000, 20_000, 400_000, 2_000_000),
+    ("t3", "🟣 고수", 100_000, 200_000, 4_000_000, 20_000_000),
+    ("t4", "🔴 하이롤러", 1_000_000, 2_000_000, 40_000_000, 200_000_000),
+]
+홀덤_테이블들 = {t[0]: 홀덤판(*t) for t in 홀덤_테이블설정}
+_홀덤락 = threading.RLock()       # 순서는 늘 _홀덤락 → _db락
+
+
+def _홀덤DB준비():
+    with _db락:
+        c = tools.cursor
+        c.execute("CREATE TABLE IF NOT EXISTS holdem_seats (user_id TEXT PRIMARY KEY, table_id TEXT, chips TEXT, joined TEXT)")
+        c.execute("CREATE TABLE IF NOT EXISTS holdem_stats (user_id TEXT PRIMARY KEY, hands INTEGER DEFAULT 0, "
+                  "wins INTEGER DEFAULT 0, profit TEXT DEFAULT '0', best TEXT DEFAULT '0')")
+        행들 = c.execute("SELECT user_id, chips FROM holdem_seats").fetchall()
+        try:
+            for uid, 칩 in 행들:        # 웹이 꺼지기 전 칩(그 판 시작 때) 돌려주기
+                if int(칩) > 0:
+                    tools.돈변경(uid, int(칩), 커밋=False)
+            c.execute("DELETE FROM holdem_seats")
+            tools.conn.commit()
+        except Exception:
+            tools.conn.rollback()
+            raise
+    if 행들:
+        print(f"[{datetime.now()}] 홀덤: 자리 {len(행들)}개 칩 돌려줌")
+
+
+_홀덤DB준비()
+
+
+def _홀덤이벤트(t):
+    ev, t.이벤트 = t.이벤트, []
+    if not ev:
+        return
+    with _db락:
+        c = tools.cursor
+        try:
+            for e in ev:
+                if e[0] == "빼기":
+                    _, uid, 칩 = e
+                    c.execute("DELETE FROM holdem_seats WHERE user_id = ? AND table_id = ?", (uid, t.id))
+                    if c.rowcount and 칩 > 0:
+                        tools.돈변경(uid, 칩, 커밋=False)
+                elif e[0] == "판끝":
+                    for uid, 기여, 받음, 칩 in e[1]:
+                        c.execute("UPDATE holdem_seats SET chips = ? WHERE user_id = ? AND table_id = ?", (str(칩), uid, t.id))
+                        c.execute("INSERT OR IGNORE INTO holdem_stats (user_id) VALUES (?)", (uid,))
+                        c.execute("UPDATE holdem_stats SET hands = hands + 1, wins = wins + ?, "
+                                  "profit = CAST(CAST(profit AS INTEGER) + ? AS TEXT), "
+                                  "best = CASE WHEN ? > CAST(best AS INTEGER) THEN ? ELSE best END WHERE user_id = ?",
+                                  (1 if 받음 > 기여 else 0, 받음 - 기여, 받음, str(받음), uid))
+            tools.conn.commit()
+        except Exception as ex:
+            tools.conn.rollback()
+            print(f"[{datetime.now()}] 홀덤 DB 반영 실패 {t.id}: {ex}")
+
+
+def _홀덤시계():
+    while True:
+        time.sleep(0.3)
+        try:
+            with _홀덤락:
+                for t in 홀덤_테이블들.values():
+                    t.tick(time.time())
+                    _홀덤이벤트(t)
+        except Exception as ex:
+            print(f"[{datetime.now()}] 홀덤 시계 오류: {ex}")
+
+
+threading.Thread(target=_홀덤시계, daemon=True).start()
+
+
+def _홀덤테이블(tid):
+    t = 홀덤_테이블들.get(str(tid or ""))
+    if t is None:
+        raise HTTPException(404, "없는 테이블이에요.")
+    return t
+
+
+@app.get("/holdem")
+def 홀덤화면():
+    return FileResponse(os.path.join(STATIC_DIR, "holdem.html"), headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/holdem/lobby")
+def 홀덤로비(request: Request):
+    user = request.session.get("user")
+    uid = str(user["id"]) if user else None
+    with _홀덤락:
+        목록 = [{"id": t.id, "name": t.이름, "sb": t.sb, "bb": t.bb, "min": t.최소, "max": t.최대,
+               "players": sum(1 for s in t.좌석 if s), "seats": 홀덤_좌석수, "state": t.상태,
+               "names": [s["이름"] for s in t.좌석 if s], "mine": bool(uid and t.앉은(uid) is not None)}
+              for t in 홀덤_테이블들.values()]
+    순위 = _조회("SELECT s.user_id, COALESCE(u.name, '익명'), s.hands, s.wins, s.profit, s.best FROM holdem_stats s "
+               "LEFT JOIN users u ON u.user_id = s.user_id ORDER BY CAST(s.profit AS INTEGER) DESC LIMIT 10")
+    나 = None
+    if uid:
+        r = _조회("SELECT hands, wins, profit, best FROM holdem_stats WHERE user_id = ?", (uid,))
+        나 = {"name": user["name"], "cash": db(tools._get_money, uid) or 0,
+             "stats": {"hands": r[0][0], "wins": r[0][1], "profit": int(r[0][2]), "best": int(r[0][3])} if r else None}
+    return {"tables": 목록, "me": 나, "turnSec": 홀덤_행동초,
+            "rank": [{"name": n, "hands": h, "wins": w, "profit": int(p), "best": int(b)} for _, n, h, w, p, b in 순위]}
+
+
+@app.get("/api/holdem/state")
+async def 홀덤상태(request: Request, table: str = "", v: int = -1):
+    user = request.session.get("user")
+    uid = str(user["id"]) if user else None
+    t = _홀덤테이블(table)
+    for _ in range(80):              # 버전이 바뀔 때까지 최대 20초 기다림 (롱 폴링)
+        if t.버전 != v:
+            break
+        await asyncio.sleep(0.25)
+    with _홀덤락:
+        return t.상태글(uid, time.time())
+
+
+@app.post("/api/holdem/sit")
+async def 홀덤앉기(request: Request):
+    _쓰기요청_확인(request)
+    user = _로그인유저(request)
+    uid = str(user["id"])
+    _점검확인("경제", uid)
+    _속도제한(("holdem", uid), 0.5)
+    b = await request.json()
+    t = _홀덤테이블(b.get("table"))
+    try:
+        자리, 양 = int(b.get("seat")), int(b.get("buyin"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "자리·바이인이 이상해요.")
+    if not 0 <= 자리 < 홀덤_좌석수:
+        raise HTTPException(400, "없는 자리예요.")
+    if not t.최소 <= 양 <= t.최대:
+        raise HTTPException(400, f"바이인은 {t.최소:,} ~ {t.최대:,}원이에요.")
+    with _홀덤락:
+        if t.좌석[자리] is not None:
+            raise HTTPException(409, "이미 누가 앉은 자리예요.")
+        if any(x.앉은(uid) is not None for x in 홀덤_테이블들.values()):
+            raise HTTPException(409, "이미 테이블에 앉아 있어요 (일어나는 중이면 판이 끝날 때까지 기다려 주세요).")
+        with _db락:
+            c = tools.cursor
+            c.execute("SELECT 1 FROM holdem_seats WHERE user_id = ?", (uid,))
+            if c.fetchone():
+                raise HTTPException(409, "아직 다른 자리 정리가 안 끝났어요. 잠시 뒤에 다시 해 주세요.")
+            if not tools.돈변경(uid, -양, 커밋=False):
+                raise HTTPException(400, f"돈이 모자라요 (바이인 {양:,}원).")
+            try:
+                c.execute("INSERT INTO holdem_seats (user_id, table_id, chips, joined) VALUES (?, ?, ?, ?)",
+                          (uid, t.id, str(양), datetime.now().isoformat(timespec="seconds")))
+                tools.conn.commit()
+            except Exception:
+                tools.conn.rollback()
+                raise
+        t.앉기(자리, uid, user["name"], 양, time.time())
+        print(f"[{datetime.now()}] 홀덤 착석 {t.id} {user['name']} ({uid}) {양:,}")
+        return t.상태글(uid, time.time())
+
+
+@app.post("/api/holdem/leave")
+async def 홀덤일어나기(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    b = await request.json()
+    t = _홀덤테이블(b.get("table"))
+    with _홀덤락:
+        칩 = t.일어나기(uid, time.time())
+        if 칩 is not None:
+            with _db락:
+                c = tools.cursor
+                try:
+                    c.execute("DELETE FROM holdem_seats WHERE user_id = ? AND table_id = ?", (uid, t.id))
+                    if c.rowcount and 칩 > 0:
+                        tools.돈변경(uid, 칩, 커밋=False)
+                    tools.conn.commit()
+                except Exception:
+                    tools.conn.rollback()
+                    raise
+        _홀덤이벤트(t)
+        return {"ok": True, "refund": 칩, "later": 칩 is None, "state": t.상태글(uid, time.time())}
+
+
+@app.post("/api/holdem/rebuy")
+async def 홀덤칩추가(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _점검확인("경제", uid)
+    _속도제한(("holdem", uid), 0.5)
+    b = await request.json()
+    t = _홀덤테이블(b.get("table"))
+    try:
+        양 = int(b.get("amount"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "금액이 이상해요.")
+    with _홀덤락:
+        문 = t.칩추가검사(uid, 양)
+        if 문:
+            raise HTTPException(400, 문)
+        with _db락:
+            if not tools.돈변경(uid, -양, 커밋=False):
+                raise HTTPException(400, f"돈이 모자라요 ({양:,}원).")
+            c = tools.cursor
+            c.execute("UPDATE holdem_seats SET chips = CAST(CAST(chips AS INTEGER) + ? AS TEXT) WHERE user_id = ? AND table_id = ?",
+                      (양, uid, t.id))
+            if c.rowcount == 0:
+                tools.conn.rollback()
+                raise HTTPException(409, "자리 정보가 없어요.")
+            tools.conn.commit()
+        t.칩추가(uid, 양, time.time())
+        return t.상태글(uid, time.time())
+
+
+@app.post("/api/holdem/act")
+async def 홀덤행동(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    b = await request.json()
+    t = _홀덤테이블(b.get("table"))
+    with _홀덤락:
+        문 = t.행동(uid, str(b.get("action") or ""), b.get("amount"), time.time())
+        _홀덤이벤트(t)
+        if 문:
+            raise HTTPException(400, 문)
+        return t.상태글(uid, time.time())
