@@ -6,8 +6,8 @@
     import RPG
 
     @bot.command(name="RPG", aliases=["rpg", "알피지"])
-    async def RPG명령(ctx, 용도: str = None, *인자):
-        await RPG.명령어(ctx, 용도, 인자)
+    async def RPG명령(ctx, 용도: str = None, *, 나머지: str = ""):
+        await RPG.명령어(ctx, 용도, 나머지)
 
 수치는 전부 아래 '데이터' 구역에 모여 있다. 밸런스는 여기서만 고치면 된다.
 """
@@ -6805,9 +6805,21 @@ def 업적화면(user_id, 주인):
 )
 
 
+_낱말꼴 = re.compile(r'["“]([^"”]*)["”](?=\s|$)|(\S+)')
+
+
+def _낱말나누기(글):
+    """디스코드 명령 파서처럼 나누되, 따옴표가 낱말 중간에 끼어 있어도 오류 없이 그냥 글자로 둔다
+    ("더 월드"의 … 처럼 쓰면 discord.py 가 InvalidEndOfQuotedStringError 를 내고 명령이 아예 안 돌았음, 2026-12-04)."""
+    return [m.group(1) if m.group(2) is None else m.group(2) for m in _낱말꼴.finditer(글 or "")]
+
+
 async def 명령어(ctx, 용도=None, 인자=()):
+    원문 = None
+    if isinstance(인자, str):      # 메인이 나머지 글을 통째로 넘김 — 줄바꿈·따옴표를 지킨다
+        원문, 인자 = 인자, _낱말나누기(인자)
     try:
-        await _명령어(ctx, 용도, 인자)
+        await _명령어(ctx, 용도, 인자, 원문)
     finally:
         try:
             conn.commit()      # 혹시 열린 쓰기가 남아도 여기서 닫는다
@@ -6815,7 +6827,7 @@ async def 명령어(ctx, 용도=None, 인자=()):
             pass
 
 
-async def _명령어(ctx, 용도=None, 인자=()):
+async def _명령어(ctx, 용도=None, 인자=(), 원문=None):
     uid = str(ctx.author.id)
     인자 = list(인자)
     관리자동기화(ctx.author)
@@ -7101,8 +7113,10 @@ async def _명령어(ctx, 용도=None, 인자=()):
             성공, r = 스탠드바꾸기(uid, " ".join(인자[1:]))
             await ctx.reply(f"👤 이제 **{r['이름']}** (Lv.{r['레벨']})을(를) 끼고 다녀요." if 성공 else r)
             return
+        # 요청 글은 원문 그대로(줄바꿈·따옴표 유지) — 하위 명령 낱말만 뗀다
+        요청글 = 원문.strip().split(None, 1)[1].strip() if 원문 and len(원문.split(None, 1)) > 1 else " ".join(인자[1:])
         if 하위 in ("만들기", "생성"):
-            글 = " ".join(인자[1:])
+            글 = 요청글
             if "|" not in 글:
                 await ctx.reply("사용법: `!RPG 스탠드 만들기 [스탠드 이름] | [능력 설명]`\n"
                                 "예: `!RPG 스탠드 만들기 더 핸드 | 오른손으로 긁은 공간을 지워 버린다`")
@@ -7113,11 +7127,11 @@ async def _명령어(ctx, 용도=None, 인자=()):
                             if 성공 else r)
             return
         if 하위 == "능력":
-            성공, r = 스탠드요청(uid, "능력", " ".join(인자[1:]))
+            성공, r = 스탠드요청(uid, "능력", 요청글)
             await ctx.reply(f"👤 새 능력 요청 #{r}을 보냈어요 — 관리자가 만들면 붙어요." if 성공 else r)
             return
         if 하위 == "변경":
-            글 = " ".join(인자[1:])
+            글 = 요청글
             대상, 내용 = (x.strip() for x in 글.split("|", 1)) if "|" in 글 else (None, 글)
             if not 내용:
                 await ctx.reply(f"사용법: `!RPG 스탠드 변경 [능력 번호] | [어떻게 바꿀지]` ({스탠드_변경비용:,} 골드, 거절되면 돌려받음)\n"

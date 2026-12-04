@@ -5399,8 +5399,9 @@ async def 채굴(ctx, 용도: str = None, 코드: str = None, 수량: str = None
     )
 
 @bot.command(name="RPG", aliases=["rpg", "알피지"])
-async def RPG명령(ctx, 용도: str = None, *인자):
-    await RPG.명령어(ctx, 용도, 인자)
+async def RPG명령(ctx, 용도: str = None, *, 나머지: str = ""):
+    # 나머지는 통째로 — *인자 로 받으면 "…"의 처럼 따옴표 뒤에 글자가 붙은 요청에서 파서가 오류를 냄
+    await RPG.명령어(ctx, 용도, 나머지)
 
 @bot.command(help="새 채굴기를 만듭니다. 사용법: !채굴기추가 [코드] [이름] [10분당채굴속도] [설명]")
 async def 채굴기추가(ctx, 코드: str = None, 이름: str = None, 가격: str = None, *, 나머지: str = None):
