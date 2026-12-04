@@ -2189,6 +2189,87 @@ def 로켓공유지우기(code: str, request: Request):
     return {"ok": True}
 
 
+# ── 로켓 나만의 항성계 공유 (2026-12-04) ──
+#   rocket.html POCKET_STARS·POCKET_KINDS·POCKET_MAX 와 같게. 행성 간격 검사는 브라우저(pocketBuild)가 함 — 여기선 값 범위만.
+로켓_항성계별 = {"red", "orange", "sun", "white", "blue"}
+로켓_항성계종류 = {"rock", "earth", "ocean", "desert", "ice", "lava", "gas"}
+with _db락:
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS rocket_pockets (user_id TEXT PRIMARY KEY, code TEXT UNIQUE, data TEXT, updated TEXT, visits INTEGER DEFAULT 0)")
+    tools.conn.commit()
+
+
+def _로켓글자(v, n, 기본):
+    return re.sub(r"[\x00-\x1f<>]", "", str(v or "")).strip()[:n] or 기본
+
+
+def _로켓항성계정리(d):
+    if not isinstance(d, dict) or d.get("star") not in 로켓_항성계별:
+        raise ValueError
+    pl = d.get("planets")
+    if not isinstance(pl, list) or not 1 <= len(pl) <= 8:
+        raise ValueError
+    out, pids = [], set()
+    for p in pl:
+        if not isinstance(p, dict) or p.get("kind") not in 로켓_항성계종류:
+            raise ValueError
+        pid, size, moons, au = int(p.get("pid")), int(p.get("size", 1)), int(p.get("moons", 0)), float(p.get("au"))
+        if not (1 <= pid <= 9999 and pid not in pids and 0 <= size <= 2 and 0 <= moons <= 3 and math.isfinite(au) and 0.01 <= au <= 60):
+            raise ValueError
+        pids.add(pid)
+        q = {"pid": pid, "name": _로켓글자(p.get("name"), 16, f"행성 {pid}"), "kind": p["kind"], "size": size, "au": round(au, 4), "moons": moons}
+        if p["kind"] == "gas" and p.get("ring"):
+            q["ring"] = True
+        out.append(q)
+    return {"name": _로켓글자(d.get("name"), 20, "이름 없는 항성계"), "star": d["star"], "planets": out}
+
+
+@app.post("/api/rocket/pocket")
+async def 로켓항성계공유(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("rocket-pocket", uid), 3)
+    원 = (await request.body()).decode("utf-8", "replace")
+    if len(원) > 20_000:
+        raise HTTPException(status_code=413, detail="너무 커요.")
+    try:
+        자료 = _로켓항성계정리(json.loads(원).get("data"))
+    except Exception:
+        raise HTTPException(status_code=400, detail="잘못된 항성계예요.")
+    글 = json.dumps(자료, ensure_ascii=False)
+    with _db락:
+        tools.cursor.execute("SELECT code FROM rocket_pockets WHERE user_id = ?", (uid,))
+        r = tools.cursor.fetchone()
+        if r:
+            코드 = r[0]
+            tools.cursor.execute("UPDATE rocket_pockets SET data = ?, updated = ? WHERE user_id = ?", (글, datetime.now().isoformat(timespec="seconds"), uid))
+        else:
+            for _ in range(20):
+                코드 = "".join(secrets.choice(로켓_공유글자) for _ in range(6))
+                tools.cursor.execute("SELECT 1 FROM rocket_pockets WHERE code = ?", (코드,))
+                if not tools.cursor.fetchone():
+                    break
+            tools.cursor.execute("INSERT INTO rocket_pockets (user_id, code, data, updated, visits) VALUES (?, ?, ?, ?, 0)",
+                                 (uid, 코드, 글, datetime.now().isoformat(timespec="seconds")))
+        tools.conn.commit()
+    return {"ok": True, "code": 코드}
+
+
+@app.get("/api/rocket/pocket/{code}")
+def 로켓항성계받기(code: str, request: Request):
+    code = code.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{6}", code):
+        raise HTTPException(status_code=400, detail="코드는 6자예요.")
+    행 = _조회("SELECT p.user_id, COALESCE(u.name, '익명'), p.data, p.visits FROM rocket_pockets p "
+              "LEFT JOIN users u ON u.user_id = p.user_id WHERE p.code = ?", (code,))
+    if not 행:
+        raise HTTPException(status_code=404, detail="그런 코드의 항성계가 없어요.")
+    주인, 이름, 글, 횟수 = 행[0]
+    내 = str((request.session.get("user") or {}).get("id", ""))
+    if 내 != 주인:
+        _실행("UPDATE rocket_pockets SET visits = visits + 1 WHERE code = ?", (code,))
+    return {"ok": True, "code": code, "author": 이름, "data": json.loads(글), "visits": 횟수, "mine": 내 == 주인}
+
+
 # ── 행성 소유 (2026-12-01) ──
 #   테라포밍을 먼저 끝낸 사람이 그 행성 주인(rocket_planets). 남이 그 행성에 착륙·위성 배치·기지 건설할 때 이용료를 낸다.
 #   낸 돈은 낸 사람의 저장 SW 에서 빼고, 주인 몫은 rocket_credits 에 쌓았다가 주인이 다음에 저장할 때 더한다 (주인의 열린 창이 덮어쓰지 않게).

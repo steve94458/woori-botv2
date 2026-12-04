@@ -290,6 +290,9 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
   body.inflight .toast { top: calc(6px + env(safe-area-inset-top)); width: auto; max-width: 40vw; }
   .hud { max-width: 34vw; }
 }
+  /* 나만의 항성계 편집기 */
+  .pkRow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .pkRow input, .pkRow select, #pkName, #pkStar, #pkCode, #pkGo { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; color: inherit; font: inherit; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -469,6 +472,10 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <div class="list" id="assets"></div>
     </div>
     <div class="panel" style="margin-bottom:12px">
+      <h2 style="display:flex;align-items:center;gap:8px">🌀 나만의 항성계 <button class="btn small" id="pocketOpen" style="margin-left:auto">편집기</button></h2>
+      <div id="pocketBox"></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px">
       <h2>👑 행성 소유</h2>
       <div id="planets"></div>
     </div>
@@ -529,6 +536,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
       <h2>🌌 다른 항성계</h2>
       <p>프록시마 센타우리계(4.2광년, 행성 3개)·알파 센타우리계(4.4광년, 행성 2개 + 위성)·바너드 별계(6광년, 행성 4개)·타우 세티계(11.9광년, 행성 4개)·트라피스트-1계(40.7광년, 행성 7개)·55 캔크리계(41광년, 행성 5개 + 위성)·케플러-186계(582광년)·케플러-452계(1,420광년)·은하 중심 블랙홀(2.6만 광년)·대마젤란 은하(17만 광년)·안드로메다 은하(251만 광년)에 행성이 있어요. 보상 배율은 ×32~220이에요.
         태양계에도 세레스·명왕성과 목성(이오·유로파·가니메데·칼리스토)·토성(타이탄 — 공기가 지구보다 4배 짙어요 · 엔켈라두스)·천왕성(티타니아)·해왕성(트리톤) 위성이 있어요.
+        <b>🌀 나만의 항성계</b> — 🏆 기록 탭에서 별 종류와 행성(최대 8개 · 종류·크기·거리·위성)을 골라 만들고, 궁수자리 A*의 사건의 지평선에 뛰어들면 사라지는 대신 그 항성계로 넘어가요. 경계 밖으로 나가면 궁수자리 A* 바로 옆이에요. 공유 코드를 주고받으면 친구의 항성계로도 갈 수 있어요(남의 항성계엔 위성·기지 등을 못 남겨요). 보상 배율은 ×100 고정.
         <b>🌱 골디락스 존</b> — 지도(<kbd>M</kbd>)에서 별 둘레 초록 띠가 물이 액체로 있을 만한 거리(생명 가능 지대)예요. 그 안 행성(과 그 위성)은 이름 옆에 🌱, 지도 위 🌱 버튼으로 끄고 켜요.
         <b>🤖 자동항법 → 🧭 천체 이동</b>에서 다른 항성계 행성을 고르면 알아서 가요 — 행성·항성계를 벗어나 목표 별 쪽으로 가속하고, 성간 공간에서 길을 맞추고, 도착 전에 감속해 별 궤도에 잡힌 뒤 그 행성까지 내려가요(게임 시간은 수만~수십억 년, 실제로는 몇 분).
         <b>Δv가 넉넉해야 해요</b> — 순항 속도는 남은 Δv로 정하고(가속·감속·도착 뒤 쓸 몫을 빼고), 블랙홀계는 포획에 수십 km/s가 들어요. 모자라면 시작할 때 알려 줘요. (2026-12-02 항성 도약 장치는 없어지고 값은 돌려줬어요.)</p>
@@ -745,6 +753,104 @@ function hzOf(S) {
   const r = Math.sqrt(S.L) * BODIES.earth.a;
   return [HZ_IN * r, HZ_OUT * r];
 }
+/* ---------- 나만의 항성계 (2026-12-04) ----------
+   궁수자리 A* 사건의 지평선에 닿으면 추락 대신 '블랙홀 너머' 항성계로 (F.pocketTo = "pk" 내 것 / "pv" 공유 코드로 고른 남의 것).
+   데이터 {name, star, planets: [{pid, name, kind, size, au, moons, ring}]} → BODIES 에 pre("pk"/"pv") + "_" + pid (위성은 + "m" + 1~3).
+   숨은 항성(pocket) — STARS 에 안 넣어 성간 공간에서 못 들어가고, 경계 밖으로 나가면 궁수자리 A* 근처(0.01광년) 성간 공간. 보상 배율은 POCKET_F 고정. */
+const POCKET_F = 100, POCKET_MAX = 8, POCKET_MOONS = 3;
+const POCKET_STARS = {
+  red:    { name: "적색 왜성",   R: 5e7,   GM: 1.7e17, L: 0.004, color: "#FF6B45" },
+  orange: { name: "주황색 왜성", R: 1.8e8, GM: 8e17,   L: 0.3,   color: "#FFB060" },
+  sun:    { name: "노란 별",     R: 2.6e8, GM: 1.17e18, L: 1,    color: "#FFC83D" },
+  white:  { name: "흰 별",       R: 4e8,   GM: 2.3e18, L: 8,     color: "#F2F5FF" },
+  blue:   { name: "청색 거성",   R: 1.2e9, GM: 1.2e19, L: 250,   color: "#9FC4FF" },
+};
+const POCKET_KINDS = {
+  rock:   { name: "암석",   color: "#9C8E80", ground: "#7A6E62" },
+  earth:  { name: "지구형", color: "#3D7BD9", ground: "#3E7D3A", atm: { rho: 1.2, H: 6000, top: 70000, sky: "#5A9BE6", cs: 340 }, Tb: 288 },
+  ocean:  { name: "바다",   color: "#2F6FC9", ground: "#2F5F9A", atm: { rho: 1.4, H: 6500, top: 75000, sky: "#4FA3E0", cs: 340 }, Tb: 292 },
+  desert: { name: "사막",   color: "#C99A5E", ground: "#B07A42", atm: { rho: 0.4, H: 9000, top: 60000, sky: "#D9A86A", cs: 320 }, Tb: 305 },
+  ice:    { name: "얼음",   color: "#CFE3EE", ground: "#E2EEF4", atm: { rho: 0.05, H: 9000, top: 40000, sky: "#B8D2E0", cs: 250 }, Tb: 200 },
+  lava:   { name: "용암",   color: "#E0562A", ground: "#3A1A10" },
+  gas:    { name: "가스",   color: "#D6A77A", gas: true, atm: { rho: 1.3, H: 30000, top: 250000, sky: "#C9A27A", cs: 900 }, Tb: 160 },
+};
+const POCKET_SIZES = { solid: [[2.5e5, 3], [6e5, 9.81], [9e5, 14]], gas: [[2.5e6, 9], [5e6, 15], [7e6, 25]] };
+const POCKET_SIZE_NAME = ["소형", "중형", "대형"];
+/** 행성 최소 궤도(AU) — 별 반지름 5배 밖 */
+function pocketMinAU(star) { const T = POCKET_STARS[star] || POCKET_STARS.sun; return Math.max(0.02, Math.ceil(T.R * 5 / BODIES.earth.a * 100) / 100); }
+/** 데이터 → 천체 dict 목록 + 문제 (BODIES 는 안 건드림) */
+function pocketBuild(d, pre, mode) {
+  const out = {}, errs = [];
+  if (!d || !POCKET_STARS[d.star]) return { bodies: out, errs: ["별 종류가 없어요"] };
+  const T = POCKET_STARS[d.star], AU = BODIES.earth.a, sid = pre, sgra = BODIES.sgra;
+  const st = { name: String(d.name || "나만의 별").slice(0, 20), R: T.R, GM: T.GM, L: T.L, color: T.color, parent: null, star: true, pocket: mode,
+    sys: String(d.name || "나만의 항성계").slice(0, 20), galaxy: "블랙홀 너머", ly: [sgra.ly[0], sgra.ly[1] + (mode === "visit" ? -0.01 : 0.01)], F: POCKET_F };
+  out[sid] = st;
+  const pl = (Array.isArray(d.planets) ? d.planets : []).slice(0, POCKET_MAX);
+  let far = 0, best = null;
+  const hz = hzOf(st);
+  pl.forEach((p, i) => {
+    const K = POCKET_KINDS[p.kind] || POCKET_KINDS.rock, sz = POCKET_SIZES[K.gas ? "gas" : "solid"][Math.max(0, Math.min(2, (p.size | 0)))];
+    const au = Math.max(pocketMinAU(d.star), Math.min(60, +p.au || 1)), id = `${pre}_${p.pid | 0}`;
+    const b = { name: String(p.name || `${st.name} ${i + 1}`).slice(0, 16), R: sz[0], g: sz[1], a: au * AU, ang0: (i * 2.4 + 0.7) % (2 * Math.PI), parent: sid,
+      color: K.color, solid: !K.gas, F: POCKET_F, pocket: mode, kind: p.kind || "rock" };
+    if (K.ground) b.ground = K.ground;
+    if (K.gas && p.ring) b.ring = true;
+    if (K.atm) b.atm = { ...K.atm, T: Math.round(Math.max(30, Math.min(800, K.Tb * Math.pow(T.L, 0.25) / Math.sqrt(au)))) };
+    out[id] = b; far = Math.max(far, b.a);
+    if (hz) { const m = (hz[0] + hz[1]) / 2; if (b.a >= hz[0] && b.a <= hz[1] && (!best || Math.abs(b.a - m) < Math.abs(out[best].a - m))) best = id; }
+    for (let k = 1; k <= Math.max(0, Math.min(POCKET_MOONS, p.moons | 0)); k++) {
+      out[`${id}m${k}`] = { name: `${b.name} ${["I", "II", "III"][k - 1]}`, R: 1.2e5, g: 1.2, a: 0, ang0: k * 2.1, parent: id, color: k % 2 ? "#B8B8B8" : "#D8E4EC",
+        ground: k % 2 ? "#9A9A9A" : "#E4EDF3", solid: true, F: POCKET_F, pocket: mode, moonK: k };
+    }
+  });
+  st.span = Math.max(far * 1.15, T.R * 30);
+  st.arriveNear = best || Object.keys(out).find((k) => k !== sid && out[k].parent === sid) || null;
+  // 중력권·간격 검사
+  const gm = (b) => b.GM || b.g * b.R * b.R, soi = (b, P) => b.a * Math.pow(gm(b) / gm(P), 0.4), top = (b) => b.R + (b.atm ? b.atm.top : 0);
+  const ps = Object.entries(out).filter(([, b]) => b.parent === sid).sort((x, y) => x[1].a - y[1].a);
+  for (const [, b] of ps) b._soi = soi(b, st);
+  ps.forEach(([, b], i) => {
+    if (b._soi < 3 * top(b)) errs.push(`${b.name}: 별에 너무 가까워서 중력권이 작아요 — 더 멀리 두세요`);
+    const nx = ps[i + 1] && ps[i + 1][1];
+    if (nx && nx.a - b.a < 1.5 * (b._soi + nx._soi)) errs.push(`${b.name}·${nx.name}: 궤도가 너무 붙어 있어요 — 거리를 더 벌리세요`);
+  });
+  for (const [, b] of ps) {
+    const ms = Object.values(out).filter((m) => m.parent && out[m.parent] === b).sort((x, y) => x.moonK - y.moonK);
+    for (let j = 0; j < ms.length; j++) {
+      const m = ms[j];
+      m.a = Math.max(top(b) * 2.2, b._soi * [0.12, 0.24, 0.4][j]);
+      const ms2 = soi(m, b);
+      if (m.a + ms2 > b._soi * 0.6 || ms2 < 2 * m.R) { errs.push(`${b.name}: 중력권이 작아서 위성을 ${j}개까지만 둘 수 있어요 — 줄이거나 별에서 멀리 두세요`); break; }
+    }
+  }
+  for (const b of Object.values(out)) delete b._soi;
+  return { bodies: out, errs: [...new Set(errs)] };
+}
+/** BODIES 에 넣기 (pre 로 시작하는 옛것은 지움) — 문제 있으면 안 넣고 문제 목록 */
+function pocketInstall(d, pre, mode) {
+  for (const k of Object.keys(BODIES)) if (k === pre || k.startsWith(pre + "_")) delete BODIES[k];
+  if (!d) return [];
+  const { bodies, errs } = pocketBuild(d, pre, mode);
+  if (errs.length) return errs;
+  for (const [k, b] of Object.entries(bodies)) { b.id = k; if (!b.GM) b.GM = b.g * b.R * b.R; b.children = []; BODIES[k] = b; }
+  for (const k of Object.keys(bodies)) {
+    const b = BODIES[k];
+    if (b.parent) { const P = BODIES[b.parent]; P.children.push(b); b.n = Math.sqrt(P.GM / (b.a ** 3)); b.soi = b.a * Math.pow(b.GM / P.GM, 0.4); }
+    else b.soi = Infinity;
+  }
+  return [];
+}
+/** 사건의 지평선 → 블랙홀 너머 항성계 (도착 행성의 중력권 절반 높이 원 궤도, 행성이 없으면 별 궤도) */
+function pocketArrive(F, sid) {
+  const S = BODIES[sid], P = S.arriveNear && BODIES[S.arriveNear];
+  let B = S, r = S.R * 20;
+  if (P) { B = P; r = P.R + (P.atm ? P.atm.top : 0) + Math.max(20000, (P.soi - P.R) * 0.1); }
+  const v = Math.sqrt(B.GM / r), th = Math.random() * 2 * Math.PI;
+  F.body = B.id; F.x = r * Math.cos(th); F.y = r * Math.sin(th); F.vx = -v * Math.sin(th); F.vy = v * Math.cos(th);
+  F.xLo = F.yLo = 0; F.w = 0; F.landed = false; F.rolling = false; F.ap = null; F.tgt = null; F.docked = null; F.voidFrom = null;
+  F.pocketIn = sid;
+}
 /** 그 천체(위성이면 그 행성)의 궤도가 항성의 골디락스 존 안인가 */
 function inHZ(b) {
   if (!b || !b.parent) return false;
@@ -756,7 +862,7 @@ function inHZ(b) {
 const CREW_VOID_YEARS = 60;          // 성간 공간에서 이만큼(승무원 시계, 시간 지연 반영) 지나면 동면 못 한 승무원은 늙어 죽음
 /** 그 천체가 속한 항성 */
 function starOf(b) { while (b.parent) b = BODIES[b.parent]; return b; }
-function lyText(d) { return d < 1e4 ? `${d < 100 ? d.toFixed(1) : Math.round(d).toLocaleString()}광년` : `${+(d / 1e4).toFixed(d < 1e5 ? 1 : 0)}만 광년`; }
+function lyText(d) { return d < 1e4 ? `${d < 0.1 ? d.toFixed(2) : d < 100 ? d.toFixed(1) : Math.round(d).toLocaleString()}광년` : `${+(d / 1e4).toFixed(d < 1e5 ? 1 : 0)}만 광년`; }
 /** 두 항성 사이 거리 (광년) */
 function lyDist(a, b) { return Math.hypot(a.ly[0] - b.ly[0], a.ly[1] - b.ly[1]); }
 
@@ -1626,6 +1732,7 @@ function physStep(F, dt) {
   if (r <= B.R + hd) {
     const ux = Math.cos(up), uy = Math.sin(up), tx = -uy, ty = ux;
     const vr = F.vx * ux + F.vy * uy, vt = F.vx * tx + F.vy * ty, speed = Math.hypot(F.vx, F.vy);
+    if (B.blackhole && F.pocketTo && BODIES[F.pocketTo]) { pocketArrive(F, F.pocketTo); return "pocket"; }   // 블랙홀 너머 항성계로
     if (!B.solid) { F.crashed = B.blackhole ? `${B.name}의 사건의 지평선 너머로 사라졌다` : B.star ? `${B.name}에 뛰어들어 타 버렸다` : `${B.name}의 짙은 대기 속 압력에 부서졌다`; return "crash"; }
     const side = downSide(F, up), tire = side ? tireOn(F, side) : 0;
     const safe = tire || (side === "bottom" && G.legs ? G.legs : SAFE_LAND);
@@ -2514,7 +2621,7 @@ function advance(F, dt, warp) {
       if (F.body === "void") voidAge(F, h, evs);
       if (ev) evs.push(ev);
       flush();
-      if (F.crashed) return evs;
+      if (F.crashed || ev === "pocket") return evs;
       const s = checkSOI(F);
       if (s) { evs.push(s); capC(F); }
       if (fast && !canRails(F) && warp > maxWarp(F)) { evs.push("rails-off"); return evs; }
@@ -2548,7 +2655,7 @@ function advance(F, dt, warp) {
       flush();
       tAdd(F, h); left -= h; el = elements(B.GM, F.x, F.y, F.vx, F.vy); acc = 0;
       const s0 = checkSOI(F);
-      if (s0) { evs.push(s0); if (F.body === "void") break; el = elements(BODIES[F.body].GM, F.x, F.y, F.vx, F.vy); }
+      if (s0) { evs.push(s0); if (F.body === "void") break; if (F.ap) { F.apWaitUntil = 0; evs.push("rails-off"); break; } el = elements(BODIES[F.body].GM, F.x, F.y, F.vx, F.vy); }
       if (F.crashed || !canRails(F)) { evs.push("rails-off"); break; }
       continue;
     }
@@ -2559,7 +2666,12 @@ function advance(F, dt, warp) {
     if (tgt !== null) F.ang = tgt;
     F.w = 0;
     const s = checkSOI(F);
-    if (s) { evs.push(s); if (F.body === "void") break; el = elements(BODIES[F.body].GM, F.x, F.y, F.vx, F.vy); acc = 0; }
+    if (s) {
+      evs.push(s); if (F.body === "void") break;
+      // 자동항법이 기다리며 감던 중 중력권이 바뀜(위성을 스침 등) → 감기를 멈추고 다시 계획하게 (2026-12-04: 포획을 기다리다 위성을 스쳐 최저점이 땅 밑으로 갔는데 그대로 기다리다 부딪혔음)
+      if (F.ap) { F.apWaitUntil = 0; evs.push("rails-off"); break; }
+      el = elements(BODIES[F.body].GM, F.x, F.y, F.vx, F.vy); acc = 0;
+    }
     if (!canRails(F)) { evs.push("rails-off"); break; }
   }
   F.lastRailsLeft = left;
@@ -2683,6 +2795,7 @@ function defaultSave() {
     miles: {}, sats: [], rovers: [], crafts: [], science: {}, stock: {}, time: 0, lastIncome: Date.now(),
     design: { parts: [{ id: "n1", x: 0, y: 0 }, { id: "t1", x: 0, y: 1 }, { id: "t1", x: 0, y: 2 }, { id: "e1", x: 0, y: 3 }] },
     designs: {}, flights: 0, best: 0, rec: {}, contracts: null, stations: [], bases: [], terra: {}, tfSrv: {},
+    pocket: null, pocketVisit: null, pocketGo: "own",
   };
 }
 let S = defaultSave();
@@ -2911,6 +3024,8 @@ for (const [k, f] of [["ceres", 4], ["io", 8], ["europa", 8.5], ["ganymede", 8],
   if (B.solid) mile("land_" + k, `${B.name} 착륙`, 20000 * f);
 }
 mile("soi_sgra", "은하 중심 블랙홀 도착", 500000);
+mile("pocket_make", "나만의 항성계 만들기", 200000);
+mile("pocket_enter", "사건의 지평선 너머로 (블랙홀 너머 항성계 도착)", 500000);
 mile("orbit_sgra", "블랙홀 궤도", 300000);
 mile("bh_close", "사건의 지평선 가까이 (반지름 3배 안)", 400000);
 mile("soi_lmc", "대마젤란 은하 도착", 1000000);
@@ -2978,7 +3093,7 @@ function conEnsure() {
   C.day = day;
   const rnd = conRng(day + C.seed);
   const been = (id) => id === "earth" || id === "moon" || S.miles["soi_" + id] || S.miles["orbit_" + id] || S.miles["land_" + id];
-  const pl = Object.values(BODIES).filter((B) => B.parent && !B.void);
+  const pl = Object.values(BODIES).filter((B) => B.parent && !B.void && !B.pocket);
   const known = pl.filter((B) => been(B.id));
   const sysSeen = new Set(known.map((B) => starOf(B).id));
   const stretch = pl.filter((B) => !been(B.id) && sysSeen.has(starOf(B).id));
@@ -3989,7 +4104,7 @@ function renderRecord() {
   });
   rows.push(...Object.entries(by).map(([k, v]) => `<div><span>${esc(k)}</span><b>${v}개</b></div>`));
   $("assets").innerHTML = rows.join("") || `<p class="muted">아직 없어요. 궤도에서 비행을 끝내거나, 통신 위성·탐사 로버를 보내 보세요.</p>`;
-  renderStations(); renderBases(); renderPlanets(); renderChallenge(); renderEvents();
+  renderStations(); renderBases(); renderPlanets(); renderChallenge(); renderEvents(); renderPocketBox();
   $("incomeText").textContent = `· 분당 ${sw(incomeRate())} (천체마다 위성 ${SAT_MAX}·로버 ${ROVER_MAX}·우주선 ${CRAFT_MAX}개까지) · 비행 ${S.flights}번 · 최고 고도 ${dist(S.best || 0)}`;
 }
 /* ---------- 환전 (SW → 봇 돈) ---------- */
@@ -4163,6 +4278,7 @@ function startFlight() {
   for (const [id, n] of Object.entries(designNeeds(S.design.parts))) S.stock[id] = stockOf(id) - n;   // 위성 모듈은 실으면 씀
   save();
   F = f; warpI = 0; mapMode = false; zoom = 1; mapReset(); debris = [];
+  F.pocketTo = pocketDest();
   F.keyMode = { ...(S.design.keyMode || {}) };
   chStart(F);
   F.hire = hire; F.landBonus = {}; F.orbitMsg = {}; F.zone = null; F.zoneT = 0; F.warnT = 0; F.destruct = 0; F.sciDone = new Set(); F.sciGot = 0;
@@ -4334,6 +4450,7 @@ function deploySat() {
   if (!F || F.crashed) return;
   const body = F.body;
   if (!stableOrbit(F)) { toast("대기·땅에 닿지 않는 안정된 궤도에서만 배치할 수 있어요"); return; }
+  if (visitBody(body)) { toast("남의 항성계엔 위성을 남길 수 없어요"); return; }
   // 떼어 낼 때 같이 떨어져 나가는 게 가장 적은 것(끝에 붙은 것) 먼저, 같으면 큰 위성부터
   const lost = (p) => { const rest = F.parts.filter((q) => q !== p), cs = components(rest); return cs.length <= 1 ? 0 : rocketMass(rest) - Math.max(...cs.map(rocketMass)); };
   const p = F.parts.filter((q) => PARTS[q.id].sat).map((q) => [q, lost(q)]).sort((a, b) => a[1] - b[1] || PARTS[b[0].id].sat.val - PARTS[a[0].id].sat.val).map((x) => x[0])[0];
@@ -4362,7 +4479,7 @@ const AP_TRAVEL = "travel";
 function apDests() {                                            // 지금 항성계 먼저, 그다음 가까운 항성계 순
   const here = BODIES[F.body].void ? null : starOf(BODIES[F.body]), pos = here ? here.ly : [F.x / LY, F.y / LY];
   const d = (b) => { const S = starOf(b); return S === here ? -1 : Math.hypot(S.ly[0] - pos[0], S.ly[1] - pos[1]); };
-  return Object.values(BODIES).filter((b) => b.parent && !b.void && b.id !== F.body).sort((a, b) => d(a) - d(b));
+  return Object.values(BODIES).filter((b) => b.parent && !b.void && b.id !== F.body && (!b.pocket || starOf(b) === here)).sort((a, b) => d(a) - d(b));   // 블랙홀 너머 행성은 그 안에서만
 }
 function apTravelPrice(dest) { return Math.round(AP_PROGS.travel.price * Math.max(1, (F && BODIES[F.body].F) || 1, (BODIES[dest] && BODIES[dest].F) || 1)); }
 function apTravelBlock(dest, final) {
@@ -4527,6 +4644,212 @@ const BASE_MAX = 8, TF_T = [180, 400], TF_RHO = 0.01, TF_BASE_SW = 3000000, TF_B
 const BASE_FUEL_RATE = 2000 / 3600, BASE_FUEL_CAP = 50000;   // 정제소 하나: 초당 kg, 쌓이는 한도 kg
 const ATM0 = {};                                             // 테라포밍 전 원래 값
 for (const B of Object.values(BODIES)) if (B.atm) ATM0[B.id] = { atm: { ...B.atm }, ground: B.ground, color: B.color };
+/* ---------- 나만의 항성계 화면 (2026-12-04) — 물리 쪽은 PHYS 칸 pocketBuild·pocketInstall·pocketArrive ---------- */
+const POCKET_COST = { star: 5000000, restar: 2000000, planet: 2000000, moon: 500000 };
+function visitBody(id) { const b = BODIES[id]; return !!(b && b.pocket === "visit"); }
+/** 그 천체들에 남긴 것(위성·로버·우주선·정거장·기지) 수 */
+function pocketAssets(ids) {
+  const set = new Set(ids), n = (a) => (a || []).filter((x) => set.has(x.body)).length;
+  return n(S.sats) + n(S.rovers) + n(S.crafts) + n(S.stations) + n(S.bases);
+}
+const pocketIds = (pre, p) => [`${pre}_${p.pid}`, ...[1, 2, 3].map((k) => `${pre}_${p.pid}m${k}`)];
+/** 블랙홀에 들어가면 갈 곳 ("pk" 내 것 / "pv" 방문 / null 이면 예전처럼 사라짐) */
+function pocketDest() { const k = S.pocketGo === "visit" ? "pv" : "pk"; return BODIES[k] ? k : BODIES.pk ? "pk" : null; }
+function pocketApply() {
+  const errs = pocketInstall(S.pocket, "pk", "own");
+  const ev = pocketInstall(S.pocketVisit && S.pocketVisit.data, "pv", "visit");
+  for (const k of Object.keys(ATM0)) if (!BODIES[k]) delete ATM0[k];
+  for (const B of Object.values(BODIES)) if (B.pocket && B.atm) ATM0[B.id] = { atm: { ...B.atm }, ground: B.ground, color: B.color };
+  for (const k of ["sats", "rovers", "crafts", "stations", "bases"]) if (Array.isArray(S[k])) S[k] = S[k].filter((x) => BODIES[x.body]);
+  if (F) F.pocketTo = pocketDest();
+  return errs.concat(ev);
+}
+function pocketInPocket(pre) { return !!(F && !F.crashed && BODIES[F.body] && starOf(BODIES[F.body]).id === pre); }
+function pocketMoons(d) { return (d && d.planets || []).reduce((a, p) => a + (p.moons | 0), 0); }
+function pocketCost(d) {
+  const o = S.pocket;
+  if (!o) return POCKET_COST.star + d.planets.length * POCKET_COST.planet + pocketMoons(d) * POCKET_COST.moon;
+  return (d.star !== o.star ? POCKET_COST.restar : 0) + Math.max(0, d.planets.length - o.planets.length) * POCKET_COST.planet
+    + Math.max(0, pocketMoons(d) - pocketMoons(o)) * POCKET_COST.moon;
+}
+/** 남긴 것이 있는 행성은 이름만 바꿀 수 있음 */
+function pocketLocks(d) {
+  const o = S.pocket, errs = [];
+  if (!o) return errs;
+  const all = o.planets.flatMap((p) => pocketIds("pk", p)).concat(["pk"]);
+  if (d.star !== o.star && pocketAssets(all)) errs.push("항성계에 위성·로버·우주선·정거장·기지가 있으면 별 종류를 못 바꿔요");
+  for (const p of o.planets) {
+    if (!pocketAssets(pocketIds("pk", p))) continue;
+    const q = d.planets.find((x) => x.pid === p.pid);
+    if (!q) errs.push(`${p.name}: 남긴 것(위성·기지 등)이 있어서 못 지워요`);
+    else if (q.kind !== p.kind || (q.size | 0) !== (p.size | 0) || +q.au !== +p.au || (q.moons | 0) < (p.moons | 0) || !!q.ring !== !!p.ring)
+      errs.push(`${p.name}: 남긴 것(위성·기지 등)이 있어서 이름만 바꿀 수 있어요`);
+  }
+  return errs;
+}
+let PKD = null, PKV = null;              // 편집 중 사본 / 불러온 남의 항성계
+function openPocket() {
+  PKD = JSON.parse(JSON.stringify(S.pocket || { name: "나만의 항성계", star: "sun", planets: [{ pid: 1, name: "새 행성", kind: "earth", size: 1, au: 1, moons: 1 }] }));
+  PKV = null;
+  renderPocketModal();
+}
+function renderPocketModal() {
+  const d = PKD, sel = (opts, v, k) => `<select data-k="${k}">${opts.map(([val, t]) => `<option value="${val}"${String(val) === String(v) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+  const rows = d.planets.map((p, i) => `<div class="pkRow" data-i="${i}">
+      <input data-k="name" value="${esc(p.name)}" maxlength="16" style="flex:1 1 110px;min-width:90px">
+      ${sel(Object.entries(POCKET_KINDS).map(([k, K]) => [k, K.name]), p.kind, "kind")}
+      ${sel(POCKET_SIZE_NAME.map((t, j) => [j, t]), p.size | 0, "size")}
+      <label class="muted" style="display:flex;align-items:center;gap:3px"><input data-k="au" type="number" step="0.01" min="0.02" max="60" value="${+p.au}" style="width:70px">AU</label>
+      <label class="muted" style="display:flex;align-items:center;gap:3px">위성 ${sel([0, 1, 2, 3].map((n) => [n, n]), p.moons | 0, "moons")}</label>
+      ${POCKET_KINDS[p.kind] && POCKET_KINDS[p.kind].gas ? `<label class="muted"><input data-k="ring" type="checkbox"${p.ring ? " checked" : ""}> 고리</label>` : ""}
+      <button class="btn small" data-del="${i}" title="빼기">✕</button></div>`).join("");
+  const V = S.pocketVisit;
+  showModal(`<h2>🌀 나만의 항성계</h2>
+    <p class="muted" style="margin-top:-4px">궁수자리 A*의 <b>사건의 지평선</b>에 뛰어들면 사라지는 대신 블랙홀 너머 이 항성계로 넘어가요 (도착은 골디락스 존에 가장 잘 맞는 행성 궤도). 경계 밖으로 나가면 궁수자리 A* 옆 성간 공간이에요.
+      행성 보상 배율은 모두 ×${POCKET_F} 고정, 행성마다 업적은 없어요. 테라포밍·행성 소유는 안 돼요 — 처음부터 지구형으로 만들면 돼요.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
+      <input id="pkName" value="${esc(d.name)}" maxlength="20" placeholder="항성계 이름" style="flex:1;min-width:140px">
+      <select id="pkStar">${Object.entries(POCKET_STARS).map(([k, T]) => `<option value="${k}"${k === d.star ? " selected" : ""}>${T.name} (밝기 ×${T.L})</option>`).join("")}</select>
+    </div>
+    <canvas id="pkMap" style="width:100%;height:240px;background:#03050A;border-radius:10px;display:block"></canvas>
+    <p class="muted" style="font-size:12px;margin:4px 0 8px">초록 띠 = 🌱 골디락스 존 (거리 눈금은 제곱근). 1 AU = 지구~태양 거리. 지구형·바다·사막·얼음은 별에서 멀수록 추워요.</p>
+    <div id="pkRows" class="pkRows">${rows}</div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn small" id="pkAdd"${d.planets.length >= POCKET_MAX ? " disabled" : ""}>＋ 행성 (${sw(POCKET_COST.planet)})</button>
+      <span class="muted" style="font-size:12px;align-self:center">위성 하나 ${sw(POCKET_COST.moon)}${S.pocket ? ` · 별 바꾸기 ${sw(POCKET_COST.restar)}` : ""} · 이름·거리·종류 바꾸기는 공짜</span></div>
+    <div id="pkErr" style="margin-top:8px"></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" id="pkSave" style="flex:1"></button><button class="btn" style="flex:1" onclick="closeModal()">닫기</button></div>
+    <h3 style="margin:16px 0 6px">🔗 공유</h3>
+    <div class="list">
+      <div><span>블랙홀에 들어가면</span><b>${sel([["own", "내 항성계"], ...(V ? [["visit", `${V.owner}님의 ${V.data.name} (${V.code})`]] : [])], S.pocketGo === "visit" && V ? "visit" : "own", "go").replace("<select", '<select id="pkGo"')}</b></div>
+      <div><span>내 공유 코드</span><b>${S.pocketCode ? `<span class="num">${esc(S.pocketCode)}</span>` : "—"} <button class="btn small" id="pkShare"${!S.pocket || !loggedIn ? " disabled" : ""}>${S.pocketCode ? "갱신" : "코드 만들기"}</button></b></div>
+      <div><span>남의 항성계 코드</span><b><input id="pkCode" maxlength="6" placeholder="ABC123" style="width:90px;text-transform:uppercase"> <button class="btn small" id="pkLoad">불러오기</button></b></div>
+    </div>
+    <div id="pkVisit"></div>
+    ${loggedIn ? "" : `<p class="muted" style="font-size:12px">공유는 디스코드 로그인해야 돼요.</p>`}`);
+  const box = $("pkRows");
+  box.oninput = box.onchange = (ev) => {
+    const row = ev.target.closest(".pkRow"), k = ev.target.dataset.k;
+    if (!row || !k) return;
+    const p = d.planets[+row.dataset.i];
+    p[k] = k === "ring" ? ev.target.checked : k === "au" ? +ev.target.value : k === "size" || k === "moons" ? +ev.target.value : ev.target.value;
+    if (k === "kind") { renderPocketModal(); return; }
+    pocketSync();
+  };
+  box.onclick = (ev) => { const b = ev.target.closest("[data-del]"); if (b) { d.planets.splice(+b.dataset.del, 1); renderPocketModal(); } };
+  $("pkName").oninput = () => { d.name = $("pkName").value; pocketSync(); };
+  $("pkStar").onchange = () => { d.star = $("pkStar").value; pocketSync(); };
+  $("pkAdd").onclick = () => {
+    const pid = Math.max(0, ...d.planets.map((p) => p.pid | 0), ...(S.pocket ? S.pocket.planets.map((p) => p.pid | 0) : [])) + 1;
+    const last = Math.max(pocketMinAU(d.star), ...d.planets.map((p) => +p.au || 0));
+    d.planets.push({ pid, name: `행성 ${pid}`, kind: "rock", size: 1, au: +(d.planets.length ? last * 1.6 : 1).toFixed(2), moons: 0 });
+    renderPocketModal();
+  };
+  $("pkSave").onclick = pocketSave;
+  $("pkGo").onchange = () => { S.pocketGo = $("pkGo").value; pocketApply(); save(); renderRecord(); toast(S.pocketGo === "visit" ? "🌀 블랙홀에 들어가면 공유받은 항성계로 가요" : "🌀 블랙홀에 들어가면 내 항성계로 가요"); };
+  $("pkShare").onclick = pocketShare;
+  $("pkLoad").onclick = pocketLoadCode;
+  pocketSync();
+}
+/** 미리보기·문제·값 다시 */
+function pocketSync() {
+  const d = PKD, { bodies, errs } = pocketBuild(d, "pq", "own"), locks = pocketLocks(d);
+  const cost = pocketCost(d), all = [...locks, ...errs];
+  if (!d.planets.length) all.push("행성이 하나는 있어야 해요");
+  if (pocketInPocket("pk") && S.pocket) all.push("내 항성계 안을 나는 중엔 못 바꿔요 — 비행을 끝내고 바꿔요");
+  $("pkErr").innerHTML = all.map((e) => `<div style="color:var(--bad);font-size:13px">⚠️ ${esc(e)}</div>`).join("");
+  const btn = $("pkSave");
+  btn.textContent = S.pocket ? `적용${cost ? ` (${sw(cost)})` : ""}` : `🌀 만들기 (${sw(cost)})`;
+  btn.disabled = all.length > 0 || S.sw < cost;
+  if (!all.length && S.sw < cost) $("pkErr").innerHTML = `<div style="color:var(--bad);font-size:13px">SW가 모자라요 (${sw(cost)})</div>`;
+  // 미리보기 지도
+  const c = $("pkMap"), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+  c.width = W * dpr; c.height = H * dpr;
+  const g = c.getContext("2d"); g.scale(dpr, dpr);
+  const st = bodies.pq, ps = Object.entries(bodies).filter(([, b]) => b.parent === "pq");
+  const span = Math.max(...ps.map(([, b]) => b.a), st.R * 6) * 1.12, Rm = Math.min(W, H * 2) / 2 - 14, cx = W / 2, cy = H / 2;
+  const rr = (a) => Math.sqrt(a / span) * Rm;
+  const hz = hzOf(st);
+  g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
+  if (hz) {
+    g.fillStyle = "rgba(53,208,127,.14)"; g.beginPath(); g.arc(cx, cy, rr(hz[1]), 0, 2 * Math.PI); g.moveTo(cx + rr(hz[0]), cy); g.arc(cx, cy, rr(hz[0]), 0, 2 * Math.PI, true); g.fill();
+    g.strokeStyle = "rgba(53,208,127,.5)"; g.setLineDash([5, 4]);
+    for (const x of hz) { g.beginPath(); g.arc(cx, cy, rr(x), 0, 2 * Math.PI); g.stroke(); }
+    g.setLineDash([]);
+  }
+  g.fillStyle = st.color; g.beginPath(); g.arc(cx, cy, Math.max(4, rr(st.R)), 0, 2 * Math.PI); g.fill();
+  g.font = "12px sans-serif";
+  for (const [k, b] of ps) {
+    const r = rr(b.a);
+    g.strokeStyle = "rgba(120,140,170,.35)"; g.beginPath(); g.arc(cx, cy, r, 0, 2 * Math.PI); g.stroke();
+    const x = cx + r * Math.cos(b.ang0), y = cy - r * Math.sin(b.ang0);
+    g.fillStyle = b.color; g.beginPath(); g.arc(x, y, b.solid ? 4 : 6, 0, 2 * Math.PI); g.fill();
+    if (b.ring) { g.strokeStyle = "rgba(229,207,143,.8)"; g.beginPath(); g.ellipse(x, y, 10, 3, 0.3, 0, 2 * Math.PI); g.stroke(); }
+    const nm = Object.values(bodies).filter((m) => m.parent === k).length;
+    const inz = hz && b.a >= hz[0] && b.a <= hz[1];
+    g.fillStyle = inz ? "#8EF0B4" : "#C8D0DC";
+    g.fillText(`${b.name}${inz ? " 🌱" : ""}${nm ? ` +위성 ${nm}` : ""}${b.atm && b.solid ? ` · ${b.atm.T} K` : ""}`, x + 8, y - 6);
+  }
+  g.restore();
+}
+async function pocketSave() {
+  const d = PKD;
+  d.name = String(d.name || "").trim().slice(0, 20) || "나만의 항성계";
+  for (const p of d.planets) { p.name = String(p.name || "").trim().slice(0, 16) || `행성 ${p.pid}`; p.au = Math.max(pocketMinAU(d.star), Math.min(60, +p.au || 1)); if (!POCKET_KINDS[p.kind].gas) delete p.ring; }
+  const { errs } = pocketBuild(d, "pq", "own"), locks = pocketLocks(d), cost = pocketCost(d);
+  if (errs.length || locks.length || !d.planets.length || (pocketInPocket("pk") && S.pocket)) { pocketSync(); return; }
+  if (S.sw < cost) { toast(`SW가 모자라요 (${sw(cost)})`); return; }
+  const first = !S.pocket;
+  S.sw -= cost; refreshMoney();
+  S.pocket = JSON.parse(JSON.stringify(d));
+  if (first) S.pocketGo = S.pocketGo || "own";
+  const e = pocketApply();
+  if (e.length) toast("⚠️ " + e[0]);
+  save(true);
+  if (first) achieve("pocket_make");
+  toast(first ? `🌀 ${d.name}을(를) 만들었어요! 궁수자리 A*의 사건의 지평선에 뛰어들면 가요` : `🌀 ${d.name}을(를) 고쳤어요${cost ? ` (−${sw(cost)})` : ""}`);
+  if (S.pocketCode && loggedIn) pocketShare(true);
+  renderRecord(); openPocket();
+}
+async function pocketShare(quiet) {
+  if (!S.pocket || !loggedIn) return;
+  try {
+    const j = await apiJSON("api/rocket/pocket", { data: S.pocket });
+    S.pocketCode = j.code; save();
+    if (quiet !== true) { toast(`🔗 공유 코드 ${j.code} — 친구가 이 코드를 넣으면 블랙홀 너머 내 항성계로 와요`); renderPocketModal(); }
+  } catch (e) { if (quiet !== true) toast("공유 실패: " + e.message); }
+}
+async function pocketLoadCode() {
+  const code = ($("pkCode").value || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) { toast("코드는 6자예요"); return; }
+  try {
+    const j = await apiJSON(`api/rocket/pocket/${code}`);
+    const { errs } = pocketBuild(j.data, "pq", "visit");
+    if (errs.length) { toast("이 항성계는 열 수 없어요: " + errs[0]); return; }
+    PKV = { code, owner: j.author, data: j.data, mine: j.mine };
+    const ps = j.data.planets || [];
+    $("pkVisit").innerHTML = `<div class="list" style="margin-top:8px"><div><span>${esc(j.author)}님의 <b>${esc(j.data.name)}</b></span><b>${esc((POCKET_STARS[j.data.star] || {}).name || "")} · 행성 ${ps.length}개 · 방문 ${n0(j.visits || 0)}번</b></div>
+      <div><span class="muted">${ps.map((p) => `${esc(p.name)}(${esc(POCKET_KINDS[p.kind] ? POCKET_KINDS[p.kind].name : "")})`).join(" · ")}</span><b></b></div></div>
+      <button class="btn primary" id="pkVisitGo" style="width:100%;margin-top:8px"${j.mine ? " disabled" : ""}>${j.mine ? "내 항성계예요" : "🌀 블랙홀 너머 목적지로 정하기"}</button>
+      <p class="muted" style="font-size:12px">남의 항성계에선 계약이 없고, 위성·로버·우주선·정거장·기지는 남길 수 없어요 (착륙·연구 보상은 받아요).</p>`;
+    if (!j.mine) $("pkVisitGo").onclick = () => {
+      if (pocketInPocket("pv")) { toast("지금 방문 중인 항성계 안이라 못 바꿔요 — 비행을 끝내고 바꿔요"); return; }
+      S.pocketVisit = { code: PKV.code, owner: PKV.owner, data: PKV.data }; S.pocketGo = "visit";
+      const e = pocketApply();
+      if (e.length) { toast("⚠️ " + e[0]); return; }
+      save(); renderRecord(); toast(`🌀 블랙홀에 들어가면 ${PKV.owner}님의 ${PKV.data.name}(으)로 가요`); renderPocketModal();
+    };
+  } catch (e) { toast(e.status === 404 ? "그런 코드의 항성계가 없어요" : "불러오기 실패: " + e.message); }
+}
+function renderPocketBox() {
+  const box = $("pocketBox");
+  if (!box) return;
+  const d = S.pocket, V = S.pocketVisit, go = pocketDest();
+  if (!d) { box.innerHTML = `<p class="muted">궁수자리 A*(은하 중심 블랙홀)의 사건의 지평선에 뛰어들면 블랙홀 너머 <b>내가 만든 항성계</b>로 넘어가요. 별 종류·행성 최대 ${POCKET_MAX}개(종류·크기·거리·위성)를 골라요 — 만들기 ${sw(POCKET_COST.star)} + 행성마다 ${sw(POCKET_COST.planet)}. 공유 코드로 친구의 항성계에도 갈 수 있어요.</p>`; return; }
+  box.innerHTML = `<div class="list"><div><span>🌀 <b>${esc(d.name)}</b> · ${esc(POCKET_STARS[d.star].name)}</span><b>행성 ${d.planets.length}개 · 위성 ${pocketMoons(d)}개</b></div>
+    ${d.planets.map((p) => { const b = BODIES[`pk_${p.pid}`]; return `<div><span>${b && inHZ(b) ? "🌱 " : ""}${esc(p.name)} <span class="muted">${esc(POCKET_KINDS[p.kind].name)} · ${POCKET_SIZE_NAME[p.size | 0]} · ${+p.au} AU${p.moons ? ` · 위성 ${p.moons}` : ""}</span></span><b>${b && b.atm && b.solid ? `${b.atm.T} K` : ""}</b></div>`; }).join("")}
+    <div><span>블랙홀에 들어가면</span><b>${go === "pv" && V ? `${esc(V.owner)}님의 ${esc(V.data.name)}` : "내 항성계"}</b></div>
+    ${S.pocketCode ? `<div><span>내 공유 코드</span><b class="num">${esc(S.pocketCode)}</b></div>` : ""}</div>`;
+}
 function hexMix(a, b, t) {
   const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
   const ch = (k) => Math.round(((pa >> k) & 255) * (1 - t) + ((pb >> k) & 255) * t);
@@ -4543,6 +4866,7 @@ function habitOf(id) {
 function tfEnvBlock(id) {
   const B = BODIES[id], A = ATM0[id] && ATM0[id].atm;
   if (id === "earth") return "지구는 이미 살 수 있어요";
+  if (B && B.pocket) return "블랙홀 너머 행성은 테라포밍할 수 없어요 — 항성계 편집기에서 처음부터 지구형으로 만들면 돼요";
   if (PLANETS[id] && !PLANETS[id].mine) return `이미 ${PLANETS[id].owner}님이 테라포밍해서 가진 행성이에요`;
   if (!B.solid) return "땅이 없어요";
   if (!A) return "대기가 없어요 — 대기가 있는 천체만 테라포밍할 수 있어요";
@@ -4990,6 +5314,7 @@ function baseAct(k) {
   const B = h.B;
   if (k === "build") {
     if (h.base || !h.canBuild || (S.bases || []).length >= BASE_MAX) return;
+    if (visitBody(F.body)) { toast("남의 항성계엔 기지를 세울 수 없어요"); return; }
     if (!feeOK(F.body, "base")) return;
     payPlanet(F.body, "base");
     const [fu, fc] = tankSum(F.parts), m = modsOf(F.parts), alive = F.crew - F.crewLost;
@@ -5241,6 +5566,7 @@ function deployRover() {
   const B = BODIES[F.body];
   if (F.body === "earth") { toast("지구 말고 다른 천체에 내려서 배치해요"); return; }
   if (!F.landed || !B.solid) { toast("단단한 땅에 착륙한 뒤 배치할 수 있어요"); return; }
+  if (visitBody(F.body)) { toast("남의 항성계엔 로버를 남길 수 없어요"); return; }
   removeOne(F, "rover");
   const n = S.rovers.filter((s) => s.body === B.id).length;
   S.rovers.push({ body: B.id, at: Date.now() });
@@ -5328,7 +5654,9 @@ function endFlight() {
     if (k) lines.push(`🛰️ 쓰지 않은 위성 모듈 ${k}개 회수`);
   }
   S.stations = S.stations || [];
-  const mkStation = !F.merged && !F.based && !F.crashed && !F.docked && stableOrbit(F) && (hasDock(F.parts) || F.parts.some((p) => PARTS[p.id].stn));   // 정거장 부품만 달아도 정거장
+  const keep = !visitBody(F.body);                                    // 남의 항성계엔 아무것도 안 남김
+  if (!keep && !F.crashed && stableOrbit(F)) lines.push("🌀 남의 항성계라 우주선은 남지 않았어요");
+  const mkStation = keep && !F.merged && !F.based && !F.crashed && !F.docked && stableOrbit(F) && (hasDock(F.parts) || F.parts.some((p) => PARTS[p.id].stn));   // 정거장 부품만 달아도 정거장
   if (mkStation && S.stations.length >= STATION_MAX) lines.push(`🏗️ 정거장은 ${STATION_MAX}개까지라 그냥 우주선으로 남았어요 (기록에서 하나 해체하면 돼요)`);
   if (F.merged) lines.push(`🏗️ 우주선을 ${F.merged}에 합쳤어요`);
   else if (F.based) lines.push(`🏠 기체가 ${F.based}의 일부가 됐어요`);
@@ -5339,7 +5667,7 @@ function endFlight() {
       parts: F.parts.map((p) => [p.id, +p.x.toFixed(3), +p.y.toFixed(3)]), fuel: fu, fuelCap: fc, crew: alive, seats: seatSum(F.parts) };
     S.stations.push(st);
     lines.push(`🏗️ ${st.name}이(가) 생겼어요!${alive ? ` 승무원 ${alive}명이 남아 지켜요.` : ""} (분당 +${n0(stIncome(st))} SW · 기록에서 이름을 바꿔요)`);
-  } else if (!F.crashed && stableOrbit(F) && F.parts.some((p) => PARTS[p.id].sat) && feeOK(F.body, "sat")) {
+  } else if (keep && !F.crashed && stableOrbit(F) && F.parts.some((p) => PARTS[p.id].sat) && feeOK(F.body, "sat")) {
     // 위성 모듈을 실은 채 궤도에서 끝내면 우주선 자체가 위성이 됨 (2026-12-03) — 실은 위성마다 배치한 것과 같음
     const body = F.body, B = BODIES[body], now = Date.now(), list = F.parts.filter((p) => PARTS[p.id].sat);
     payPlanet(body, "sat");
@@ -5355,7 +5683,7 @@ function endFlight() {
     for (const p of list) names[PARTS[p.id].name] = (names[PARTS[p.id].name] || 0) + 1;
     lines.push(`🛰️ 우주선이 ${B.name}의 인공위성이 됐어요: ${Object.entries(names).map(([k, n]) => k + (n > 1 ? ` ${n}개` : "")).join(", ")}`
       + ` (분당 +${n0(list.reduce((a, p) => a + PARTS[p.id].sat.rate, 0) * B.F)} SW${S.sats.filter((x) => x.body === body && satEnd(x) > now).length > SAT_MAX ? ` · 천체마다 수익 큰 ${SAT_MAX}개까지만` : ""}) 배치 보상 +${sw(got)}`);
-  } else if (!F.crashed && stableOrbit(F)) {
+  } else if (keep && !F.crashed && stableOrbit(F)) {
     const B = BODIES[F.body], el = elements(B.GM, F.x, F.y, F.vx, F.vy);
     S.crafts = S.crafts || [];
     S.crafts.push({ body: F.body, el: { mu: el.mu, a: el.a, e: el.e, p: el.p, w: el.w, s: el.s, nu: el.nu }, t0: F.t, n: S.flights, ...(flareSafe(F.parts) ? { fs: 1 } : {}) });
@@ -5405,6 +5733,12 @@ function checkFlightEvents(evs) {
         if (o) toast(o.mine ? `👑 내 행성 ${B.name}에 왔어요` : `👑 ${B.name}은(는) ${o.owner}님의 행성 — 착륙 ${sw(o.fees.land || 0)} · 위성 ${sw(o.fees.sat || 0)} · 기지 ${sw(o.fees.base || 0)}`);
       }
       updateCtrl();
+    }
+    if (e === "pocket") {
+      const P = BODIES[F.pocketIn];
+      toast(`🌀 사건의 지평선 너머… ${P ? P.sys : "블랙홀 너머"}에 나왔다!` + (P && P.pocket === "visit" && S.pocketVisit ? ` (${S.pocketVisit.owner}님의 항성계)` : "")); sfx.zone();
+      achieve("pocket_enter");
+      setWarp(0); mapReset(); pred = null; updateCtrl();
     }
     if (e === "void-out") {
       toast(`🌠 ${BODIES[F.voidFrom] ? BODIES[F.voidFrom].sys : "항성계"}를 벗어나 성간 공간으로 나왔다!`); sfx.zone(); achieve("void_out"); updateCtrl();
@@ -6116,6 +6450,7 @@ $("warpUp").onclick = () => setWarp(warpI + 1);
 $("warpDown").onclick = () => setWarp(warpI - 1);
 $("mapBtn").onclick = () => { mapMode = !mapMode; updateCtrl(); };
 const FOCUS = [["cur", "🎯 현재 천체"], ["parent", "🪐 상위 천체"], ["sun", "☀️ 항성계"]];
+$("pocketOpen").onclick = openPocket;
 $("hzBtn").onclick = () => { hzShow = !hzShow; $("hzBtn").style.opacity = hzShow ? 1 : 0.45; };
 $("focusBtn").onclick = () => {
   const i = (FOCUS.findIndex((f) => f[0] === mapFocus) + 1) % FOCUS.length;
@@ -6236,6 +6571,7 @@ window.addEventListener("pagehide", () => { try { localStorage.setItem(SAVE_KEY,
   S.crafts = S.crafts || [];
   S.science = S.science || {};
   S.stock = S.stock || {};
+  { const e = pocketApply(); if (e.length) setTimeout(() => toast("🌀 블랙홀 너머 항성계를 못 열었어요: " + e[0]), 1200); }
   if (!S.satV2) {                       // 옛 저장: 통신 위성(영구 부품)을 산 사람은 3개로 바꿔 주고, 이미 띄운 위성은 지금부터 수명 시작
     S.satV2 = 1;
     for (const s of S.sats || []) if (!s.id) { s.id = "p1"; s.at = S.lastIncome || Date.now(); s.life = PARTS.p1.sat.life * 1000; }
