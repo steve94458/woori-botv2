@@ -869,7 +869,7 @@ def _전투정보(b):
         "ammo": 탄약,
         "enemies": [
             {"name": e["이름"], "hp": e["hp"], "max": e["최대"], "type": e["종류"],
-             "shield": e["방패"], "effects": e["효과"], "boss": e["보스"],
+             "shield": e["방패"], "effects": {k: ("∞" if v > 99 else v) for k, v in e["효과"].items()}, "boss": e["보스"],
              "patterns": e.get("패턴", []), "aiming": e.get("조준", False), "enraged": e.get("광폭", False)}
             for e in b.살아있는적()
         ],
