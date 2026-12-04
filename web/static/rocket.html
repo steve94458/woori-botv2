@@ -381,6 +381,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         <div style="display:flex;gap:6px">
           <button class="btn small" id="mapBtn">🗺️ 지도 <kbd>M</kbd></button>
           <button class="btn small" id="focusBtn" hidden>🎯 현재 천체</button>
+          <button class="btn small" id="hzBtn" hidden title="골디락스 존(생명 가능 지대) 보이기">🌱</button>
           <button class="btn small mOnly" id="backBtn" title="메뉴로">☰</button>
         </div>
         <div style="display:flex;gap:6px">
@@ -526,7 +527,9 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
         <b>위성 모듈</b>(큐브샛·통신 위성·관측 위성)은 상점에서 개수로 사는 소모품이에요. 안정된 궤도에서 배치하면 보상과 함께 <b>수명</b>(1·4·12시간) 동안 분당 수익을 내다 사라져요(천체마다 수익 큰 것 5개까지, 남은 수명은 🏆 기록에서). <b>탐사 로버</b>는 지구 밖 단단한 땅에 착륙해 배치하면 보상과 분당 수익(천체마다 2개까지)이 생겨요.
         자리를 비워도 8시간까지 쌓여요. 가스 행성(목성·토성·천왕성·해왕성)은 착륙할 수 없어요.</p>
       <h2>🌌 다른 항성계</h2>
-      <p>프록시마 센타우리계(4.2광년, 행성 3개)·트라피스트-1계(40.7광년, 행성 4개)·은하 중심 블랙홀(2.6만 광년)·대마젤란 은하(17만 광년)·안드로메다 은하(251만 광년)에 행성이 있어요. 보상 배율은 ×45~220이에요.
+      <p>프록시마 센타우리계(4.2광년, 행성 3개)·알파 센타우리계(4.4광년, 행성 2개 + 위성)·바너드 별계(6광년, 행성 4개)·타우 세티계(11.9광년, 행성 4개)·트라피스트-1계(40.7광년, 행성 7개)·55 캔크리계(41광년, 행성 5개 + 위성)·케플러-186계(582광년)·케플러-452계(1,420광년)·은하 중심 블랙홀(2.6만 광년)·대마젤란 은하(17만 광년)·안드로메다 은하(251만 광년)에 행성이 있어요. 보상 배율은 ×32~220이에요.
+        태양계에도 세레스·명왕성과 목성(이오·유로파·가니메데·칼리스토)·토성(타이탄 — 공기가 지구보다 4배 짙어요 · 엔켈라두스)·천왕성(티타니아)·해왕성(트리톤) 위성이 있어요.
+        <b>🌱 골디락스 존</b> — 지도(<kbd>M</kbd>)에서 별 둘레 초록 띠가 물이 액체로 있을 만한 거리(생명 가능 지대)예요. 그 안 행성(과 그 위성)은 이름 옆에 🌱, 지도 위 🌱 버튼으로 끄고 켜요.
         <b>🤖 자동항법 → 🧭 천체 이동</b>에서 다른 항성계 행성을 고르면 알아서 가요 — 행성·항성계를 벗어나 목표 별 쪽으로 가속하고, 성간 공간에서 길을 맞추고, 도착 전에 감속해 별 궤도에 잡힌 뒤 그 행성까지 내려가요(게임 시간은 수만~수십억 년, 실제로는 몇 분).
         <b>Δv가 넉넉해야 해요</b> — 순항 속도는 남은 Δv로 정하고(가속·감속·도착 뒤 쓸 몫을 빼고), 블랙홀계는 포획에 수십 km/s가 들어요. 모자라면 시작할 때 알려 줘요. (2026-12-02 항성 도약 장치는 없어지고 값은 돌려줬어요.)</p>
       <h2>⚡ 광속 추진기</h2>
@@ -602,7 +605,7 @@ function capC(F) {
 /* ---------- 천체 (게임용으로 줄인 태양계: 크기·거리는 실제 비율을 따름) ---------- */
 const BODIES = {
   // 항성(star): ly = 은하 지도 좌표(광년), span = 항성계 지도 크기, arriveNear = 도약해 오면 이 행성의 높은 궤도(중력권 절반)에 나타남
-  sun:     { name: "태양",   R: 2.616e8, GM: 1.1723e18, parent: null, color: "#FFC83D", star: true, sys: "태양계", galaxy: "우리 은하", ly: [0, 0], span: 9e10, arriveNear: "earth" },
+  sun:     { name: "태양",   R: 2.616e8, GM: 1.1723e18, parent: null, color: "#FFC83D", star: true, sys: "태양계", galaxy: "우리 은하", ly: [0, 0], span: 9e10, arriveNear: "earth", L: 1 },
   mercury: { name: "수성",   R: 2.3e5,  g: 3.7,  a: 5.26e9,  ang0: 1.2, parent: "sun",   color: "#9C8E80", solid: true,  F: 9 },
   venus:   { name: "금성",   R: 5.7e5,  g: 8.87, a: 9.8e9,   ang0: 2.9, parent: "sun",   color: "#E7C27D", solid: true,  F: 7,
              atm: { rho: 6, H: 8000, top: 90000, sky: "#D9B26F", cs: 410, T: 700 } },
@@ -619,14 +622,26 @@ const BODIES = {
              atm: { rho: 1.0, H: 30000, top: 200000, sky: "#8CCFD6", cs: 650, T: 76 } },
   neptune: { name: "해왕성", R: 2.3e6,  g: 11.2, a: 4.08e11, ang0: 2.2, parent: "sun",   color: "#4F72E0", solid: false, F: 36,
              atm: { rho: 1.0, H: 30000, top: 200000, sky: "#4E6FD0", cs: 650, T: 72 } },
+  // ---- 태양계 위성·왜행성 (2026-12-04) — 크기·거리는 실제 ÷ 약 10.6 (지구·달과 같은 비율) ----
+  ceres:   { name: "세레스",   R: 4.5e4,  g: 0.28, a: 3.77e10, ang0: 3.0, parent: "sun",     color: "#8E8A84", solid: true,  F: 8 },
+  io:      { name: "이오",     R: 1.7e5,  g: 1.8,  a: 4.04e7,  ang0: 0.5, parent: "jupiter", color: "#E6D45A", solid: true,  F: 16, ground: "#C9A23A" },
+  europa:  { name: "유로파",   R: 1.47e5, g: 1.31, a: 6.4e7,   ang0: 2.2, parent: "jupiter", color: "#D9CDB8", solid: true,  F: 17, ground: "#E8DDCB" },
+  ganymede: { name: "가니메데", R: 2.48e5, g: 1.43, a: 1.01e8,  ang0: 4.1, parent: "jupiter", color: "#A39B8E", solid: true,  F: 16 },
+  callisto: { name: "칼리스토", R: 2.27e5, g: 1.24, a: 1.77e8,  ang0: 5.6, parent: "jupiter", color: "#6F665C", solid: true,  F: 15 },
+  titan:   { name: "타이탄",   R: 2.43e5, g: 1.35, a: 1.15e8,  ang0: 1.4, parent: "saturn",  color: "#D9A54A", solid: true,  F: 22,
+             atm: { rho: 5.3, H: 12000, top: 120000, sky: "#D29A45", cs: 200, T: 94 }, ground: "#8A6A3A" },
+  enceladus: { name: "엔켈라두스", R: 5e4, g: 0.4, a: 4e7,   ang0: 3.3, parent: "saturn",  color: "#F2F5F8", solid: true,  F: 23, ground: "#F4F7FA" },
+  titania: { name: "티타니아", R: 7.4e4,  g: 0.37, a: 4.1e7,   ang0: 0.9, parent: "uranus",  color: "#B3AAA3", solid: true,  F: 30 },
+  triton:  { name: "트리톤",   R: 1.27e5, g: 0.78, a: 3.35e7,  ang0: 4.8, parent: "neptune", color: "#D8C7C2", solid: true,  F: 38, ground: "#E3D3CE" },
+  pluto:   { name: "명왕성",   R: 1.1e5,  g: 0.62, a: 5.37e11, ang0: 1.9, parent: "sun",     color: "#CDB49A", solid: true,  F: 42, ground: "#E2CFB8" },
   // ---- 다른 항성계 (2026-11-30, 2026-12-02 부터 도약 장치 없이 자동항법·직접 비행으로 감) ----
-  prox:    { name: "프록시마 센타우리", R: 4.0e7, GM: 1.43e17, parent: null, color: "#FF6A3D", star: true, sys: "프록시마 센타우리계", galaxy: "우리 은하", ly: [3.1, 2.8], span: 2.6e10, arriveNear: "prox_b", F: 30 },
+  prox:    { name: "프록시마 센타우리", R: 4.0e7, GM: 1.43e17, parent: null, color: "#FF6A3D", star: true, sys: "프록시마 센타우리계", galaxy: "우리 은하", ly: [3.1, 2.8], span: 2.6e10, arriveNear: "prox_b", F: 30, L: 0.0017 },
   prox_d:  { name: "프록시마 d", R: 2.5e5, g: 3.0,  a: 3.9e8,  ang0: 0.8, parent: "prox", color: "#A08C7A", solid: true, F: 45 },
   prox_b:  { name: "프록시마 b", R: 6.5e5, g: 10.9, a: 6.6e8,  ang0: 2.4, parent: "prox", color: "#B5654A", solid: true, F: 50,
              atm: { rho: 0.9, H: 7000, top: 75000, sky: "#C9805E", cs: 320, T: 235 }, ground: "#6E4A3A" },
   prox_c:  { name: "프록시마 c", R: 9e5,   g: 14,   a: 2.0e10, ang0: 4.4, parent: "prox", color: "#AFC6D8", solid: true, F: 60,
              atm: { rho: 2.5, H: 9000, top: 100000, sky: "#9FB7CC", cs: 300, T: 40 }, ground: "#C9D8E4" },
-  trap:    { name: "트라피스트-1", R: 3.1e7, GM: 1.055e17, parent: null, color: "#FF4A2A", star: true, sys: "트라피스트-1계", galaxy: "우리 은하", ly: [-38, 14.6], span: 1.1e9, arriveNear: "trap_e", F: 40 },
+  trap:    { name: "트라피스트-1", R: 3.1e7, GM: 1.055e17, parent: null, color: "#FF4A2A", star: true, sys: "트라피스트-1계", galaxy: "우리 은하", ly: [-38, 14.6], span: 1.1e9, arriveNear: "trap_e", F: 40, L: 0.00055 },
   trap_d:  { name: "트라피스트-1 d", R: 4.7e5, g: 4.0, a: 3.03e8, ang0: 0.3, parent: "trap", color: "#C2A27E", solid: true, F: 55,
              atm: { rho: 0.1, H: 9000, top: 50000, sky: "#B89A78", cs: 280, T: 280 } },
   trap_e:  { name: "트라피스트-1 e", R: 5.5e5, g: 8.0, a: 3.98e8, ang0: 1.9, parent: "trap", color: "#4F8F7A", solid: true, F: 65,
@@ -634,6 +649,49 @@ const BODIES = {
   trap_f:  { name: "트라피스트-1 f", R: 6.2e5, g: 6.2, a: 5.24e8, ang0: 3.6, parent: "trap", color: "#CFE3EE", solid: true, F: 70,
              atm: { rho: 0.6, H: 8000, top: 80000, sky: "#B8D2E0", cs: 300, T: 220 }, ground: "#DDE9F0" },
   trap_g:  { name: "트라피스트-1 g", R: 6.8e5, g: 7.0, a: 6.38e8, ang0: 5.2, parent: "trap", color: "#8FA6C9", solid: true, F: 75 },
+  trap_b:  { name: "트라피스트-1 b", R: 6.7e5, g: 9.5, a: 1.56e8, ang0: 2.7, parent: "trap", color: "#9A6B52", solid: true, F: 50, ground: "#5E3E2E" },
+  trap_c:  { name: "트라피스트-1 c", R: 6.6e5, g: 9.2, a: 2.15e8, ang0: 4.6, parent: "trap", color: "#B08A6A", solid: true, F: 52 },
+  trap_h:  { name: "트라피스트-1 h", R: 4.6e5, g: 3.7, a: 8.4e8,  ang0: 0.9, parent: "trap", color: "#B9C8D6", solid: true, F: 80, ground: "#D6E0E8" },
+  // ---- 가까운 별들 (2026-12-04) — 거리·궤도는 실제(1 AU = 1.36e10 m), 행성은 실제로 알려진 것 + 몇 개는 게임용(위성 Ab-1·f-1) ----
+  acen:    { name: "알파 센타우리 A", R: 3.19e8, GM: 1.29e18, parent: null, color: "#FFE9A8", star: true, sys: "알파 센타우리계", galaxy: "우리 은하", ly: [3.27, 2.94], span: 4e10, arriveNear: "acen_b", F: 30, L: 1.52 },
+  acen_c:  { name: "알파 센타우리 Ac", R: 5e5, g: 7, a: 6.8e9, ang0: 1.0, parent: "acen", color: "#B88A5E", solid: true, F: 32,
+             atm: { rho: 3, H: 8000, top: 90000, sky: "#C9A070", cs: 380, T: 520 }, ground: "#7A5232" },
+  acen_b:  { name: "알파 센타우리 Ab", R: 4e6, g: 12, a: 2.72e10, ang0: 3.5, parent: "acen", color: "#C9B48A", solid: false, F: 35,
+             atm: { rho: 1.3, H: 25000, top: 250000, sky: "#BBA37A", cs: 900, T: 230 } },
+  acen_b1: { name: "알파 센타우리 Ab-1", R: 4.5e5, g: 8, a: 5e7, ang0: 0.4, parent: "acen_b", color: "#4E9A6E", solid: true, F: 40,
+             atm: { rho: 1.1, H: 6500, top: 70000, sky: "#6FAFC9", cs: 335, T: 284 }, ground: "#3F7A44" },
+  barn:    { name: "바너드 별", R: 5.1e7, GM: 1.69e17, parent: null, color: "#FF6B45", star: true, sys: "바너드 별계", galaxy: "우리 은하", ly: [-4.2, 4.23], span: 1e9, arriveNear: "barn_e", F: 35, L: 0.0035 },
+  barn_d:  { name: "바너드 d", R: 3.6e5, g: 4.2, a: 2.56e8, ang0: 0.2, parent: "barn", color: "#A3785E", solid: true, F: 45 },
+  barn_b:  { name: "바너드 b", R: 4e5,   g: 4.6, a: 3.1e8,  ang0: 1.8, parent: "barn", color: "#B58A6B", solid: true, F: 46 },
+  barn_c:  { name: "바너드 c", R: 4.3e5, g: 5,   a: 3.7e8,  ang0: 3.6, parent: "barn", color: "#9C7457", solid: true, F: 47 },
+  barn_e:  { name: "바너드 e", R: 3.8e5, g: 4.4, a: 5.2e8,  ang0: 5.1, parent: "barn", color: "#8F6E5A", solid: true, F: 48 },
+  tauc:    { name: "타우 세티", R: 2.07e8, GM: 9.14e17, parent: null, color: "#FFE0A0", star: true, sys: "타우 세티계", galaxy: "우리 은하", ly: [9.5, -7.17], span: 2.5e10, arriveNear: "tauc_e", F: 45, L: 0.52 },
+  tauc_g:  { name: "타우 세티 g", R: 6.8e5, g: 11, a: 1.81e9, ang0: 0.7, parent: "tauc", color: "#A86A48", solid: true, F: 55 },
+  tauc_h:  { name: "타우 세티 h", R: 7e5,   g: 11, a: 3.3e9,  ang0: 2.5, parent: "tauc", color: "#B07C5A", solid: true, F: 57 },
+  tauc_e:  { name: "타우 세티 e", R: 8e5,   g: 12, a: 7.6e9,  ang0: 4.2, parent: "tauc", color: "#C9A26A", solid: true, F: 62,
+             atm: { rho: 1.6, H: 8000, top: 85000, sky: "#D8B67E", cs: 350, T: 330 }, ground: "#8A6A3E" },
+  tauc_f:  { name: "타우 세티 f", R: 8.2e5, g: 12, a: 1.81e10, ang0: 5.9, parent: "tauc", color: "#9FB4C0", solid: true, F: 68,
+             atm: { rho: 0.8, H: 8000, top: 75000, sky: "#9DB3C4", cs: 300, T: 205 }, ground: "#B9C9D2" },
+  cnc:     { name: "55 캔크리 A", R: 2.46e8, GM: 1.055e18, parent: null, color: "#FFD27A", star: true, sys: "55 캔크리계", galaxy: "우리 은하", ly: [-30, -28], span: 1e11, arriveNear: "cnc_f", F: 50, L: 0.58 },
+  cnc_e:   { name: "55 캔크리 e", R: 1.1e6, g: 15, a: 5e8,    ang0: 0.3, parent: "cnc", color: "#E0562A", solid: true, F: 75, ground: "#3A1A10" },
+  cnc_b:   { name: "55 캔크리 b", R: 6e6,   g: 20, a: 1.56e9, ang0: 1.9, parent: "cnc", color: "#C9935E", solid: false, F: 60,
+             atm: { rho: 1.5, H: 30000, top: 300000, sky: "#C08A55", cs: 1100, T: 700 } },
+  cnc_c:   { name: "55 캔크리 c", R: 4.5e6, g: 10, a: 3.3e9,  ang0: 3.1, parent: "cnc", color: "#B6A07A", solid: false, F: 62,
+             atm: { rho: 1.2, H: 30000, top: 250000, sky: "#AE9670", cs: 900, T: 400 } },
+  cnc_f:   { name: "55 캔크리 f", R: 5e6,   g: 12, a: 1.06e10, ang0: 4.4, parent: "cnc", color: "#C6B28E", solid: false, F: 65,
+             atm: { rho: 1.2, H: 30000, top: 250000, sky: "#BBA684", cs: 900, T: 250 } },
+  cnc_f1:  { name: "55 캔크리 f-1", R: 4e5, g: 7, a: 4.5e7, ang0: 2.0, parent: "cnc_f", color: "#5A9C82", solid: true, F: 70,
+             atm: { rho: 0.9, H: 7000, top: 70000, sky: "#7DB5C2", cs: 330, T: 275 }, ground: "#4A7A50" },
+  cnc_d:   { name: "55 캔크리 d", R: 6.5e6, g: 22, a: 7.8e10, ang0: 5.5, parent: "cnc", color: "#D8C59A", solid: false, F: 80, ring: true,
+             atm: { rho: 1.5, H: 35000, top: 300000, sky: "#CDB98E", cs: 1000, T: 110 } },
+  k186:    { name: "케플러-186", R: 1.36e8, GM: 6.33e17, parent: null, color: "#FF9A5A", star: true, sys: "케플러-186계", galaxy: "우리 은하", ly: [350, -465], span: 8e9, arriveNear: "k186_f", F: 70, L: 0.055 },
+  k186_b:  { name: "케플러-186 b", R: 6.5e5, g: 10, a: 5.1e8, ang0: 0.6, parent: "k186", color: "#A0603E", solid: true, F: 85 },
+  k186_e:  { name: "케플러-186 e", R: 7.2e5, g: 11, a: 1.66e9, ang0: 3.0, parent: "k186", color: "#B4825C", solid: true, F: 88 },
+  k186_f:  { name: "케플러-186 f", R: 7e5,   g: 10.5, a: 5.5e9, ang0: 5.0, parent: "k186", color: "#7E8F9A", solid: true, F: 95,
+             atm: { rho: 1.4, H: 7500, top: 80000, sky: "#8FA4B4", cs: 320, T: 235 }, ground: "#5E6E58" },
+  k452:    { name: "케플러-452", R: 2.9e8, GM: 1.45e18, parent: null, color: "#FFE6A0", star: true, sys: "케플러-452계", galaxy: "우리 은하", ly: [-900, 1100], span: 3e10, arriveNear: "k452_b", F: 80, L: 1.2 },
+  k452_b:  { name: "케플러-452 b", R: 9e5, g: 13, a: 1.42e10, ang0: 2.3, parent: "k452", color: "#4F86B8", solid: true, F: 105,
+             atm: { rho: 1.5, H: 7000, top: 85000, sky: "#6E9EDC", cs: 340, T: 290 }, ground: "#3E6E3A" },
   // ---- 은하 중심 블랙홀·다른 은하 (2026-11-30, 지금은 날아서 감. 100광년 넘는 도약은 동면 모듈 없으면 승무원이 죽음) ----
   // 블랙홀은 게임용으로 가볍게(태양 약 850배) — 실제 질량이면 궤도 속도가 빛의 몇 %라 아무것도 못 함. R = 사건의 지평선
   sgra:    { name: "궁수자리 A*", R: 2e8, GM: 1.0e21, parent: null, color: "#06030A", star: true, blackhole: true, sys: "은하 중심 블랙홀", galaxy: "우리 은하",
@@ -642,14 +700,14 @@ const BODIES = {
   sgra_c:  { name: "지평선 너머 c", R: 7e5, g: 9, a: 1.5e11, ang0: 3.9, parent: "sgra", color: "#9C6B4A", solid: true, F: 120,
              atm: { rho: 1.4, H: 8000, top: 90000, sky: "#A0603A", cs: 330, T: 320 }, ground: "#6E4630" },
   lmc:     { name: "마젤란 알파", R: 3.5e8, GM: 2.3e18, parent: null, color: "#BFD4FF", star: true, sys: "마젤란 알파계", galaxy: "대마젤란 은하",
-             ly: [30000, -158000], span: 1.2e11, arriveNear: "lmc_b", F: 130 },
+             ly: [30000, -158000], span: 1.2e11, arriveNear: "lmc_b", F: 130, L: 2 },
   lmc_b:   { name: "마젤란 알파 b", R: 6.2e5, g: 9.5, a: 2.2e10, ang0: 1.1, parent: "lmc", color: "#5C9C8C", solid: true, F: 150,
              atm: { rho: 1.1, H: 6000, top: 75000, sky: "#7FB8C9", cs: 340, T: 290 }, ground: "#3F7A5A" },
   lmc_c:   { name: "마젤란 알파 c", R: 5e6, g: 20, a: 6e10, ang0: 4.2, parent: "lmc", color: "#C98ACF", solid: false, F: 160, ring: true,
              atm: { rho: 1.3, H: 30000, top: 250000, sky: "#B07AB8", cs: 900, T: 150 } },
   lmc_c1:  { name: "마젤란 알파 c-1", R: 2e5, g: 1.5, a: 6e7, ang0: 2.0, parent: "lmc_c", color: "#D8D0C0", solid: true, F: 170 },
   and:     { name: "안드로메다 프라임", R: 2.2e8, GM: 9e17, parent: null, color: "#FFE2B0", star: true, sys: "안드로메다 프라임계", galaxy: "안드로메다 은하",
-             ly: [1.2e6, 2.19e6], span: 4e10, arriveNear: "and_b", F: 180 },
+             ly: [1.2e6, 2.19e6], span: 4e10, arriveNear: "and_b", F: 180, L: 0.6 },
   and_b:   { name: "프라임 b", R: 7e5, g: 11, a: 1.2e10, ang0: 0.4, parent: "and", color: "#4F7FC0", solid: true, F: 200,
              atm: { rho: 1.3, H: 6500, top: 80000, sky: "#6E9BE0", cs: 340, T: 285 }, ground: "#2F6A8A" },
   and_c:   { name: "프라임 c", R: 4e5, g: 3.5, a: 3e10, ang0: 2.6, parent: "and", color: "#DCE6EE", solid: true, F: 210 },
@@ -678,6 +736,23 @@ function sysEdge(S) { return S.edge || (S.edge = Math.max(1e12, 3 * Math.max(0, 
 /** 항성의 은하 좌표 (m) */
 const starM = (S) => [S.ly[0] * LY, S.ly[1] * LY];
 const STARS = Object.values(BODIES).filter((b) => b.star);
+/* 골디락스 존 (생명 가능 지대, 2026-12-04): 항성 밝기 L(태양 = 1) → 안쪽 0.75√L ~ 바깥 1.77√L AU (Kopparapu 낙관 범위 — 태양계면 지구·화성 안, 금성 밖).
+   게임 1 AU = 지구 궤도 반지름. 블랙홀·L 없는 별은 없음. */
+const HZ_IN = 0.75, HZ_OUT = 1.77;
+let hzShow = true;
+function hzOf(S) {
+  if (!S || !S.star || S.blackhole || !S.L) return null;
+  const r = Math.sqrt(S.L) * BODIES.earth.a;
+  return [HZ_IN * r, HZ_OUT * r];
+}
+/** 그 천체(위성이면 그 행성)의 궤도가 항성의 골디락스 존 안인가 */
+function inHZ(b) {
+  if (!b || !b.parent) return false;
+  let q = b;
+  while (q.parent && !BODIES[q.parent].star) q = BODIES[q.parent];
+  const z = q.parent ? hzOf(BODIES[q.parent]) : null;
+  return !!z && q.a >= z[0] && q.a <= z[1];
+}
 const CREW_VOID_YEARS = 60;          // 성간 공간에서 이만큼(승무원 시계, 시간 지연 반영) 지나면 동면 못 한 승무원은 늙어 죽음
 /** 그 천체가 속한 항성 */
 function starOf(b) { while (b.parent) b = BODIES[b.parent]; return b; }
@@ -1843,7 +1918,11 @@ function apStep0(F, dt) {
       if (aNet <= 0.2) { apFail(F, `추력이 약해서 ${B.name}에 착륙할 수 없어요`); return; }
       const stop = sp * sp / (2 * aNet);
       if (h <= stop * 1.15 + 40 + sp * 0.6) A.phase = "brake";
-      else { apWaitFor(F, Math.max(0, (h - stop * 1.3 - 200) / Math.max(5, sp)) * 0.5); return; }
+      else {
+        // 감속 시작 높이까지 떨어지는 시간 — 자유 낙하로 (2026-12-04: 지금 속도로 나눠 재면 정지에 가까운 처음엔 실제의 수십 배라, 레일로 건너뛰다 바너드 d 에 1 km/s 로 꽂혔음)
+        const vd = Math.max(0, -vr), gg = Math.max(0.05, P.g), v2 = (vd * vd + 2 * gg * Math.max(0, h - 200)) / (1 + 1.3 * gg / aNet);
+        apWaitFor(F, Math.max(0, Math.min((h - stop * 1.3 - 200) / Math.max(5, sp), (Math.sqrt(v2) - vd) / gg)) * 0.5); return;
+      }
     }
     if (A.phase === "brake") {
       if (P.T <= 0 && !apStage(F)) { if (!A.air) apFail(F, "연료가 떨어졌어요 — 손으로 내려 보세요"); else A.phase = "air"; return; }
@@ -2044,7 +2123,7 @@ function apTravel(F, dt) {
   /** Δv 벡터를 다 줄 때까지 그쪽으로 민다 — 끝나면 true */
   const burnVec = () => {
     const L = Math.hypot(A.dvLeft[0], A.dvLeft[1]);
-    if (L < 0.1) { F.throttle = 0; return true; }
+    if (L < (A.dvTol || 0.1)) { F.throttle = 0; A.dvTol = 0; return true; }
     if (needFuel()) return false;
     F.apAng = Math.atan2(A.dvLeft[1], A.dvLeft[0]);
     let thr = apAim(F, P, F.apAng, 0.12, apThrottle(F, P, Math.min(P.aUse, L * 1.5 + 0.05)));
@@ -2225,6 +2304,8 @@ function apTravel(F, dt) {
       if (L > 0.3 && A.corrN <= 4) { A.dvLeft = sol.dv; A.phase = "corr-burn"; if (L > 5) say(`🔧 궤도 수정 ${L.toFixed(1)} m/s`); return; }
       const m2 = apMiss(F, H, 0, 0, apCorrWindow(F, H));
       if (!isFinite(m2.tEnter)) {
+        // 아주 작은 수정(0.3 m/s 밑)으로만 닿는 경우 — 작은 중력권(명왕성 등)은 그것도 줘야 함 (2026-12-04, 안 주면 7번 다시 재다 실패)
+        if (isFinite(sol.miss.tEnter) && L > 0.002 && A.corrN <= 6) { A.dvLeft = sol.dv; A.dvTol = L * 0.1; A.phase = "corr-burn"; return; }
         if (A.corrN > 6) { apFail(F, `${H.name} 중력권에 못 닿아요`); return; }
         A.phase = "corr"; return;
       }
@@ -2808,6 +2889,22 @@ for (const k of ["moon", "mars", "venus", "mercury", "jupiter", "saturn", "uranu
 mile("soi_prox", "프록시마 센타우리 도착", 150000);
 mile("soi_trap", "트라피스트-1 도착", 400000);
 for (const [k, f] of [["prox_d", 20], ["prox_b", 24], ["prox_c", 30], ["trap_d", 32], ["trap_e", 36], ["trap_f", 40], ["trap_g", 44]]) {
+  const B = BODIES[k];
+  mile("soi_" + k, `${B.name} 중력권 도착`, 6000 * f);
+  mile("orbit_" + k, `${B.name} 궤도`, 10000 * f);
+  if (B.solid) mile("land_" + k, `${B.name} 착륙`, 20000 * f);
+}
+// 2026-12-04 추가 천체
+mile("soi_acen", "알파 센타우리 도착", 150000);
+mile("soi_barn", "바너드 별 도착", 180000);
+mile("soi_tauc", "타우 세티 도착", 300000);
+mile("soi_cnc", "55 캔크리 도착", 450000);
+mile("soi_k186", "케플러-186 도착", 1200000);
+mile("soi_k452", "케플러-452 도착", 1500000);
+for (const [k, f] of [["ceres", 4], ["io", 8], ["europa", 8.5], ["ganymede", 8], ["callisto", 7.5], ["titan", 11], ["enceladus", 11.5], ["titania", 15], ["triton", 19], ["pluto", 21],
+    ["trap_b", 30], ["trap_c", 31], ["trap_h", 46], ["acen_c", 20], ["acen_b", 22], ["acen_b1", 25], ["barn_d", 26], ["barn_b", 27], ["barn_c", 28], ["barn_e", 29],
+    ["tauc_g", 33], ["tauc_h", 35], ["tauc_e", 38], ["tauc_f", 40], ["cnc_e", 45], ["cnc_b", 36], ["cnc_c", 37], ["cnc_f", 39], ["cnc_f1", 42], ["cnc_d", 48],
+    ["k186_b", 52], ["k186_e", 54], ["k186_f", 58], ["k452_b", 64]]) {
   const B = BODIES[k];
   mile("soi_" + k, `${B.name} 중력권 도착`, 6000 * f);
   mile("orbit_" + k, `${B.name} 궤도`, 10000 * f);
@@ -4192,6 +4289,7 @@ function updateCtrl() {
   $("thrText").textContent = Math.round(F.throttle * 100) + "%";
   $("thr").value = Math.round(F.throttle * 100);
   $("focusBtn").hidden = !mapMode;
+  $("hzBtn").hidden = !mapMode;
   $("mapBtn").classList.toggle("on", mapMode);
   $("boomBtn").textContent = F.destruct > 0 ? "✋ 자폭 취소" : "💣 자폭";
 }
@@ -4352,7 +4450,7 @@ function openAP() {
   }
   showModal(`<h2>🤖 자동항법</h2><p class="muted" style="margin-top:-4px">켤 때마다 SW를 내요 (천체 배율만큼 비싸짐 · 지금 ${esc(BODIES[F.body].name)} ×${n0(Math.max(1, BODIES[F.body].F || 1))}). 손으로 조종하면 꺼지고, 끄거나 실패해도 돌려받지 못해요. 기다리는 동안엔 시간 가속을 알아서 올려요.</p>
     <div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px"><b>🧭 천체 이동</b> <span class="muted">— 고른 곳까지 출발 창 기다리기·전이·궤도 수정·포획·착륙을 알아서</span>
-      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center"><select id="apDest" style="flex:1;min-width:140px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 8px">${apDests().map((b) => `<option value="${b.id}">${esc(b.name)}${b.parent !== starOf(b).id ? ` (${esc(BODIES[b.parent].name)} 위성)` : ""}${b.solid ? "" : " · 가스"}${BODIES[F.body].void || starOf(b) !== starOf(BODIES[F.body]) ? ` · 🌌 ${esc(starOf(b).sys)}` : ""}</option>`).join("")}</select>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center"><select id="apDest" style="flex:1;min-width:140px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 8px">${apDests().map((b) => `<option value="${b.id}">${esc(b.name)}${b.parent !== starOf(b).id ? ` (${esc(BODIES[b.parent].name)} 위성)` : ""}${b.solid ? "" : " · 가스"}${inHZ(b) ? " · 🌱" : ""}${BODIES[F.body].void || starOf(b) !== starOf(BODIES[F.body]) ? ` · 🌌 ${esc(starOf(b).sys)}` : ""}</option>`).join("")}</select>
         <button class="btn small primary" id="apGoOrbit">🛰️ 궤도</button><button class="btn small primary" id="apGoLand">🛬 착륙</button></div>
       <div class="muted" id="apGoInfo" style="margin-top:6px"></div></div>
     <div class="list">${Object.entries(AP_PROGS).filter(([k]) => k !== AP_TRAVEL).map(([k, a]) => { const why = apBlock(k), pr = apPrice(k);
@@ -4498,7 +4596,7 @@ function openBase() {
   if (!h) return;
   const { B, base } = h, alive = F.crew - F.crewLost, seats = seatSum(F.parts), [mf, mc] = tankSum(F.parts), env = tfEnvBlock(F.body);
   const t = (kg) => (kg / 1000 < 100 ? (kg / 1000).toFixed(2) : n0(kg / 1000)) + " t";
-  const envRow = `<div><span>🌍 환경</span><b>${ATM0[F.body] ? `대기 ${(BODIES[F.body].atm.rho / 1.225 * 100).toFixed(0)}% · ${Math.round(BODIES[F.body].atm.T)} K` : "대기 없음"} · 생물 거주 가능성 ${Math.round(habitOf(F.body) * 100)}%</b></div>`;
+  const envRow = `<div><span>🌍 환경</span><b>${ATM0[F.body] ? `대기 ${(BODIES[F.body].atm.rho / 1.225 * 100).toFixed(0)}% · ${Math.round(BODIES[F.body].atm.T)} K` : "대기 없음"} · 생물 거주 가능성 ${Math.round(habitOf(F.body) * 100)}%${inHZ(B) ? " · 🌱 골디락스 존" : ""}</b></div>`;
   if (!base) {
     const m = modsOf(F.parts);
     showModal(`<h2>🏠 ${esc(B.name)}에 기지 세우기</h2><div class="list">${envRow}
@@ -5616,7 +5714,8 @@ function drawVoidMap(W, H) {
 function drawStarArrows(W, H, here) {
   if (!here || !here.star) return;
   fx.font = "12px sans-serif";
-  const list = STARS.filter((S) => S !== here).map((S) => ({ S, d: lyDist(here, S), a: Math.atan2(S.ly[1] - here.ly[1], S.ly[0] - here.ly[0]) })).sort((a, b) => a.d - b.d).slice(0, 5);
+  const all = STARS.filter((S) => S !== here).map((S) => ({ S, d: lyDist(here, S), a: Math.atan2(S.ly[1] - here.ly[1], S.ly[0] - here.ly[0]) })).sort((a, b) => a.d - b.d), list = [];
+  for (const x of all) if (list.length < 5 && !list.some((y) => Math.abs(wrapPi(x.a - y.a)) < 0.2)) list.push(x);   // 거의 같은 방향이면 가까운 것만 (글자 겹침)
   const R = Math.min(W, H) / 2 - 26;
   list.forEach(({ S, d, a }, i) => {
     const x = W / 2 + Math.cos(a) * R, y = H / 2 - Math.sin(a) * R;
@@ -5660,6 +5759,20 @@ function drawMap(W, H) {
   const label = (X, Y, txt, col) => { const [sx, sy] = toS(X, Y); fx.fillStyle = col || "#A8B2C1"; fx.font = "12px sans-serif"; fx.fillText(txt, sx + 8, sy - 8); };
   const show = [focus, ...focus.children];
   for (const c of focus.children) show.push(...c.children);
+  const hzS = starOf(focus), hz = hzShow && hzOf(hzS);
+  if (hz) {                                                   // 골디락스 존 — 초록 띠
+    const sp = absPos(hzS, t), [sx, sy] = toS(sp[0], sp[1]), r1 = hz[0] * ppm, r2 = hz[1] * ppm;
+    if (r2 > 4 && r1 < 4 * Math.hypot(W, H) && (r2 - r1) > 1.5 && Math.hypot(sx - W / 2, sy - H / 2) - r2 < Math.hypot(W, H)) {
+      fx.save();
+      fx.fillStyle = "rgba(53,208,127,.10)"; fx.beginPath(); fx.arc(sx, sy, r2, 0, 2 * Math.PI); fx.moveTo(sx + r1, sy); fx.arc(sx, sy, r1, 0, 2 * Math.PI, true); fx.fill();
+      fx.strokeStyle = "rgba(53,208,127,.45)"; fx.lineWidth = 1; fx.setLineDash([6, 5]);
+      fx.beginPath(); fx.arc(sx, sy, r1, 0, 7); fx.stroke(); fx.beginPath(); fx.arc(sx, sy, r2, 0, 7); fx.stroke();
+      fx.setLineDash([]);
+      const rm = (r1 + r2) / 2, lx = sx - rm * 0.7071, ly = sy + rm * 0.7071;   // 띠 왼쪽 아래에 이름 (행성 이름과 덜 겹치게, 화면 안일 때)
+      if (ly > 14 && ly < H - 4 && lx > 40 && lx < W - 40) { fx.font = "12px sans-serif"; fx.fillStyle = "rgba(120,230,160,.9)"; fx.textAlign = "center"; fx.fillText("🌱 골디락스 존", lx, ly + 4); fx.textAlign = "left"; }
+      fx.restore();
+    }
+  }
   fx.lineWidth = 1;
   for (const b of show) {
     const p = absPos(b, t);
@@ -5682,7 +5795,7 @@ function drawMap(W, H) {
     }
     if (b.ring) { const [sx, sy] = toS(p[0], p[1]); fx.strokeStyle = "rgba(229,207,143,.7)"; fx.beginPath(); fx.ellipse(sx, sy, Math.max(6, b.R * 2.2 * ppm), Math.max(2, b.R * 0.6 * ppm), 0.3, 0, 7); fx.stroke(); }
     const pp = b.parent && b !== focus ? absPos(BODIES[b.parent], t) : null;
-    if (!pp || b.parent === focus.id || Math.hypot(p[0] - pp[0], p[1] - pp[1]) * ppm > 24) label(p[0], p[1], b.name + (PLANETS[b.id] ? ` 👑${PLANETS[b.id].mine ? "나" : PLANETS[b.id].owner}` : ""), PLANETS[b.id] ? "#FFD23F" : undefined);
+    if (!pp || b.parent === focus.id || Math.hypot(p[0] - pp[0], p[1] - pp[1]) * ppm > 24) label(p[0], p[1], b.name + (hzShow && inHZ(b) ? " 🌱" : "") + (PLANETS[b.id] ? ` 👑${PLANETS[b.id].mine ? "나" : PLANETS[b.id].owner}` : ""), PLANETS[b.id] ? "#FFD23F" : undefined);
   }
   if (focus !== cur && !show.includes(cur)) { circle(rpos[0], rpos[1], cur.R, cur.color); label(rpos[0], rpos[1], cur.name); }
   for (const bs of S.bases || []) {                          // 행성 기지
@@ -6003,6 +6116,7 @@ $("warpUp").onclick = () => setWarp(warpI + 1);
 $("warpDown").onclick = () => setWarp(warpI - 1);
 $("mapBtn").onclick = () => { mapMode = !mapMode; updateCtrl(); };
 const FOCUS = [["cur", "🎯 현재 천체"], ["parent", "🪐 상위 천체"], ["sun", "☀️ 항성계"]];
+$("hzBtn").onclick = () => { hzShow = !hzShow; $("hzBtn").style.opacity = hzShow ? 1 : 0.45; };
 $("focusBtn").onclick = () => {
   const i = (FOCUS.findIndex((f) => f[0] === mapFocus) + 1) % FOCUS.length;
   mapFocus = FOCUS[i][0]; mapReset(); $("focusBtn").textContent = FOCUS[i][1];
