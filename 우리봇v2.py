@@ -39,6 +39,9 @@ from typing import Any, Optional
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 tools.메인 = sys.modules[__name__]   # AI 툴(음악·마크)이 이 파일의 함수를 쓴다
+# 음악 재생 스레드가 GIL 을 빨리 다시 잡게 한다(기본 5ms). 다른 스레드가 CPU 를 쓰면 20ms 마다 보내야 할
+# 음성 패킷이 밀렸다가 한꺼번에 나가서 노래가 느려졌다 빨라졌다 했음(2026-12-05).
+sys.setswitchinterval(0.001)
 
 
 def _env읽기():
@@ -3724,7 +3727,8 @@ def 다음곡재생(vc, 시작위치=0.0):
 
     try:
         앞 = f"-ss {시작위치:.2f}" if 시작위치 > 0.5 else None
-        vc.play(discord.FFmpegPCMAudio(곡["파일"], before_options=앞), after=재생완료)
+        # Opus 인코딩은 ffmpeg 가 한다 — PCM 으로 받아 파이썬 스레드에서 인코딩하면 GIL 을 더 자주 놓고 다시 잡느라 더 밀림
+        vc.play(discord.FFmpegOpusAudio(곡["파일"], before_options=앞), after=재생완료)
         _음악재생상태.update(곡=곡, 시작=time.time() - (시작위치 if 앞 else 0.0), 멈춤=None, 스킵=False)
         _음악저장()
     except Exception as e:
