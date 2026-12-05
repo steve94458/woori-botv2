@@ -2089,17 +2089,36 @@ function apDvLeft(F) { return relDv(analyze(F.parts).reduce((a, x) => a + x.rap,
 function apInterPlan(F, dest, fromM) {
   const D = BODIES[dest], T = starOf(D), mu = T.GM, Re = sysEdge(T);
   const top = BODIES[apAnc(dest).find((id) => BODIES[id].parent === T.id) || dest];
-  const rp = Math.max(0.7 * (top.a || Re * 0.1), 3 * T.R);
+  const rp = D.blackhole ? 0.3 * T.R : Math.max(0.7 * (top.a || Re * 0.1), 3 * T.R);   // 블랙홀로 뛰어들 땐 지평선 안을 최저점으로 (딱 정면이면 e=1 이라 궤도 계산이 막힘)
   const bG = 0.5 * Re, vG = rp * Math.sqrt(Math.max(0, 2 * mu * (1 / rp - 1 / Re)) / Math.max(1, bG * bG - rp * rp));
   const varr = Math.max(AP_IS_VARR_MIN, vG);
+  const dive = !!D.blackhole;                                   // 블랙홀로 뛰어들기 — 포획 분사 없음
   const vpe = Math.sqrt(varr * varr - 2 * mu / Re + 2 * mu / rp), b = rp * vpe / varr;
-  const capDv = vpe - Math.sqrt(mu / rp), dv = apDvLeft(F), vNow0 = BODIES[F.body].void ? Math.hypot(F.vx, F.vy) : 0, need = (capDv + AP_IS_RESERVE) + (2 * varr + 1000 + vNow0) / 0.9;
+  const capDv = dive ? 0 : vpe - Math.sqrt(mu / rp), dv = apDvLeft(F), vNow0 = BODIES[F.body].void ? Math.hypot(F.vx, F.vy) : 0, need = (capDv + AP_IS_RESERVE) + (2 * varr + 1000 + vNow0) / 0.9;
   const vNow = BODIES[F.body].void ? Math.hypot(F.vx, F.vy) : 0;            // 성간 공간이면 지금 속도는 방향이 틀려 버린다고 봄 (항성 궤도에선 출발 분사에 포함)
   const vc = Math.min(AP_IS_VMAX, ((dv - capDv - AP_IS_RESERVE) * 0.9 - vNow + varr) / 2);
   const here = fromM || (BODIES[F.body].void ? [F.x, F.y] : starM(starOf(BODIES[F.body])));
   const [tx, ty] = starM(T), dist = Math.hypot(tx - here[0], ty - here[1]);
   const v = Math.max(vc, 1), years = dist / v / (365.25 * 86400), g = Math.sqrt(1 - Math.min(0.9999999, v / C_LIGHT) ** 2);
   return { T: T.id, rp, b, varr, vc, need, dv, ly: dist / LY, years, crewYears: years * g };
+}
+/** 막 벗어난 행성 중력권 3배 안이면 멀어질 때까지 기다림 (true) — 바로 크게 분사하면 행성이 다시 덮쳐 와 중력권에 또 들어감 (2026-12-05) */
+function apNearChild(F, B) {
+  for (const K of B.children || []) {
+    const k = relState(K, F.t), d = Math.hypot(F.x - k[0], F.y - k[1]);
+    if (d < K.soi * 3) { F.throttle = 0; apWaitFor(F, (K.soi * 3 - d) / Math.max(50, Math.hypot(F.vx - k[2], F.vy - k[3])) + 1); return true; }
+  }
+  return false;
+}
+/** 지평선으로 떨어지는 중인가 (최저점이 지평선 안 + 아직 안쪽으로 가는 중) */
+function apDiving(F, el) { return el.rp < BODIES[F.body].R * 0.8 && F.x * F.vx + F.y * F.vy < 0; }
+/** 블랙홀 중력권에서 지평선으로 떨어지는 분사 — 옆 속도를 최저점이 반지름 0.1배쯤 되게 줄이고 바깥쪽 속도는 없앰. { vec, dv } */
+function apDiveDv(F) {
+  const B = BODIES[F.body], r = Math.hypot(F.x, F.y), ux = F.x / r, uy = F.y / r;
+  const vr = F.vx * ux + F.vy * uy, vt = -F.vx * uy + F.vy * ux;
+  const vtT = Math.sign(vt || 1) * Math.min(Math.abs(vt), 0.3 * B.R * Math.sqrt(2 * B.GM / B.R) / r), vrT = Math.min(vr, 0);
+  const vec = [vrT * ux - vtT * uy - F.vx, vrT * uy + vtT * ux - F.vy];
+  return { vec, dv: Math.hypot(vec[0], vec[1]) };
 }
 /** 쌍곡선이 멀리 나갈 때의 속도 벡터 (묶인 궤도면 null) */
 function apAsym(mu, x, y, vx, vy) {
@@ -2251,6 +2270,7 @@ function apTravel(F, dt) {
       const arrived = F.body === A.dest;
       const Tst = starOf(D), inter = !arrived && (B.void || starOf(B) !== Tst);
       if (inter) A.inter = true;
+      if (arrived && A.final === "dive") { A.dvLeft = null; A.phase = apDiving(F, el) ? "dive-coast" : "dive-burn"; return; }
       if (B.void) { A.phase = "is-cruise"; return; }                        // 성간 공간 — 목표 별로 순항
       if (inter && B.star) { A.dvLeft = null; A.isDepFrom = null; A.phase = "is-sesc"; return; }   // 이 항성계를 벗어남 (점근선을 목표 별로)
       if (A.inter && B === Tst && !apNearCirc(B, el)) { A.tWin = 0; A.phase = "cap-wait"; say(`⭐ ${B.sys} 도착 — 별 궤도에 포획해요`); return; }
@@ -2265,7 +2285,7 @@ function apTravel(F, dt) {
           apSub(F, A, { mode: "orbit", phase: "up" }); return;
         }
       }
-      if (inter && BODIES[B.parent].star) { A.phase = "is-pesc"; say(`🧭 ${Tst.sys}(으)로 — 먼저 ${B.name} 중력권을 벗어나요`); return; }
+      if ((inter || A.final === "dive") && BODIES[B.parent].star && (apNearCirc(B, el) || !B.children.length || !(el.e < 1))) { A.phase = "is-pesc"; say(`🧭 ${Tst.sys}(으)로 — 먼저 ${B.name} 중력권을 벗어나요`); return; }   // 위성 있는 행성에 묶여 있으면 낮은 원 궤도부터 (위성에서 올라온 길쭉한 궤도 꼭대기에서 밀면 다른 위성 중력권에 끌려 들어갔음, 2026-12-05) — 스쳐 지나가는 중이면 그대로
       if (arrived && A.final === "land" && B.atm && el.rp < B.R + B.atm.top && el.e < 1 && P.r - B.R < B.atm.top * 3) {   // (멀리서 쌍곡선으로 꽂히는 건 fixpe 로 최저점부터 올림)   // 착륙할 곳인데 이미 대기를 파고드는 길 → 궤도를 고치지 말고(옆으로 밀다 부서짐)
         apSub(F, A, { mode: "land", phase: "deorbit", air: F.parts.some((q) => PARTS[q.id].chute) }); return;   // 대기 안이면 apAirClamp 가 노즈콘을 앞세워 공기로 먼저 감속시킴
       }
@@ -2423,6 +2443,7 @@ function apTravel(F, dt) {
     case "corr-burn": { if (burnVec()) A.phase = "corr"; return; }
     case "is-sesc": {                                            // 항성 궤도 → 점근선이 목표 별을 향하게 한 번에 (경계 밖에서 돌리면 다시 이 항성계를 스쳐 휘었음)
       if (!A.dvLeft || A.isDepFrom !== B.id) {
+        if (apNearChild(F, B)) return;
         const T = starOf(D), pl = apInterPlan(F, A.dest);
         if (!(pl.vc > pl.varr + 500)) { apFail(F, `Δv가 모자라요 — 약 ${Math.ceil(pl.need / 1000) + 2} km/s 넘게 남아 있어야 해요 (지금 ${Math.floor(pl.dv / 1000)} km/s)`); return; }
         const [sx, sy] = starM(B), [tx, ty] = starM(T), d = Math.hypot(tx - sx, ty - sy);
@@ -2432,6 +2453,28 @@ function apTravel(F, dt) {
         say(`🚀 ${T.sys}까지 ${lyText(pl.ly)} — ${spdTextAp(pl.vc)}로 출발 분사 (순항 게임 시간 ${apDur(pl.years * 365.25 * 86400)})`);
       }
       if (burnVec()) { A.dvLeft = null; A.phase = "is-out"; say(`🌠 ${B.sys} 경계로 관성 비행`); }
+      return;
+    }
+    case "dive-burn": {                                          // 블랙홀 중력권: 옆 속도를 거의 없애 최저점을 사건의 지평선 안으로
+      if (!A.dvLeft) {
+        if (apNearChild(F, B)) return;
+        const need = apDiveDv(F);
+        if (!(need.dv < apDvLeft(F) * 0.98)) { apFail(F, `Δv가 모자라요 — ${B.name}로 떨어지려면 약 ${Math.ceil(need.dv / 1000)} km/s 필요 (지금 ${Math.floor(apDvLeft(F) / 1000)} km/s)`); return; }
+        A.dvLeft = need.vec;
+        say(`🌀 ${B.name}로 떨어지는 분사 ${(need.dv / 1000).toFixed(1)} km/s`);
+      }
+      if (burnVec()) { A.dvLeft = null; A.phase = "dive-coast"; }
+      return;
+    }
+    case "dive-coast": {                                         // 지평선에 닿을 때까지 (닿으면 pocketArrive 가 블랙홀 너머로)
+      F.throttle = 0; F.apAng = pro;
+      if (!apDiving(F, el)) {
+        if ((A.dives = (A.dives || 0) + 1) > 4) { apFail(F, `${B.name}로 떨어지는 길을 못 잡았어요`); return; }
+        A.dvLeft = null; A.phase = "dive-burn"; return;
+      }
+      const r = Math.hypot(F.x, F.y), vr = (F.x * F.vx + F.y * F.vy) / r, tp = apTimeToPe(el), tw = tp > 0 ? tp : (r - B.R) / Math.max(1, -vr);   // 곧장 떨어지면(e=1) 최저점 시각이 안 나옴 — 지금 속도로 잡은 넉넉한 값
+      if (A.saidDive !== F.body) { A.saidDive = F.body; say(`🌀 사건의 지평선까지 ${apDur(tw)} 안 — 블랙홀 너머로`); }
+      apWaitFor(F, Math.max(1, tw));
       return;
     }
     case "is-pesc": {                                            // 행성 탈출 — 진행 방향으로 v∞ 까지
@@ -4490,6 +4533,12 @@ function apTravelBlock(dest, final) {
   if (flareBlocks(F)) return `☀️ 태양 플레어로 통신이 끊겼어요 — ${dur((flareNow()[1] - Date.now()) / 1000)} 뒤 끝나요`;
   if (!F.parts.some((p) => PARTS[p.id].thr)) return "추진기가 없어요";
   if (final === "land" && !D.solid) return `${D.name}엔 내릴 땅이 없어요`;
+  if (final === "dive" && !pocketDest()) return "블랙홀 너머 항성계가 없어요 — 🏆 기록 → 🌀 나만의 항성계에서 만들거나 공유 코드를 받아요";
+  if (final === "dive" && !B.void && starOf(B) === D) {         // 같은 항성계 — 행성 공전 속도만큼 거의 다 죽여야 함
+    let top = B; while (top.parent && top.parent !== D.id) top = BODIES[top.parent];
+    const need = top === D ? apDiveDv(F).dv : Math.sqrt(D.GM / top.a) * 0.95;
+    if (need > apDvLeft(F) * 0.95) return `Δv가 모자라요 — ${D.name}로 떨어지려면 약 ${Math.ceil(need / 1000)} km/s 필요 (지금 ${Math.floor(apDvLeft(F) / 1000)} km/s)`;
+  }
   if (F.docked) return "도킹을 풀고 써요";
   return null;
 }
@@ -4512,11 +4561,11 @@ function apTravelStart(dest, final) {
   F.ap = { mode: "travel", dest, final, phase: "plan" };
   F.apAltFn = apAvoidDebris; F.apBandFn = debrisBand;
   F.sas = "ap"; F.apAng = F.ang; F.apWaitUntil = 0;
-  toast(`🧭 자동항법: ${BODIES[dest].name} ${final === "land" ? "착륙" : "궤도"}까지 −${sw(pr)}`); sfx.click();
+  toast(`🧭 자동항법: ${final === "dive" ? `${BODIES[dest].name} 사건의 지평선 너머로` : `${BODIES[dest].name} ${final === "land" ? "착륙" : "궤도"}까지`} −${sw(pr)}`); sfx.click();
   updateCtrl();
 }
 const AP_PHASE = { plan: "다음 할 일 고르는 중", "win-wait": "출발 창 기다리는 중", "eject-wait": "탈출 분사 기다리는 중", "eject-burn": "탈출 분사", escape: "중력권 벗어나는 중",
-  "hoh-wait": "전이 분사 기다리는 중", "hoh-burn": "전이 분사", corr: "궤도 수정 계산", "corr-burn": "궤도 수정 분사", coast: "관성 비행", fixpe: "최저점 맞추는 중", "cap-wait": "포획 분사 기다리는 중", "cap-burn": "포획 분사", "debris-up": "쓰레기 지대 위로 올라가는 중", "is-pesc": "행성 중력권 탈출 분사", "is-sesc": "다른 항성계로 출발 분사", "is-out": "항성계 경계로 관성 비행", "is-cruise": "성간 순항",
+  "hoh-wait": "전이 분사 기다리는 중", "hoh-burn": "전이 분사", corr: "궤도 수정 계산", "corr-burn": "궤도 수정 분사", coast: "관성 비행", fixpe: "최저점 맞추는 중", "cap-wait": "포획 분사 기다리는 중", "cap-burn": "포획 분사", "debris-up": "쓰레기 지대 위로 올라가는 중", "is-pesc": "행성 중력권 탈출 분사", "is-sesc": "다른 항성계로 출발 분사", "is-out": "항성계 경계로 관성 비행", "is-cruise": "성간 순항", "dive-burn": "블랙홀로 떨어지는 분사", "dive-coast": "사건의 지평선으로 떨어지는 중",
   up: "상승 중", coast: "대기 위로 관성 비행", circ: "원 궤도 만드는 중", deorbit: "감속 중", air: "대기로 내려가는 중", fall: "떨어지는 중", brake: "착륙 분사", go: "접근 중" };
 const AP_DOCK_MAX = 50000;
 function apPrice(k) { return Math.round(AP_PROGS[k].price * Math.max(1, (F && BODIES[F.body].F) || 1)); }
@@ -4559,7 +4608,7 @@ function openAP() {
   if (!F) return;
   if (F.ap) {
     const T = F.ap.parent || F.ap, k = T.mode;
-    showModal(`<h2>🤖 자동항법 — ${AP_PROGS[k].icon} ${k === "travel" ? `${esc(BODIES[T.dest].name)} ${T.final === "land" ? "착륙" : "궤도"}` : AP_PROGS[k].name}</h2><p>${esc(AP_PHASE[F.ap.phase] || "")}${F.ap.parent ? ` <span class="muted">(${AP_PROGS[F.ap.mode].name})</span>` : ""}</p>
+    showModal(`<h2>🤖 자동항법 — ${AP_PROGS[k].icon} ${k === "travel" ? `${esc(BODIES[T.dest].name)} ${T.final === "land" ? "착륙" : T.final === "dive" ? "→ 블랙홀 너머" : "궤도"}` : AP_PROGS[k].name}</h2><p>${esc(AP_PHASE[F.ap.phase] || "")}${F.ap.parent ? ` <span class="muted">(${AP_PROGS[F.ap.mode].name})</span>` : ""}</p>
       <p class="muted">끄면 낸 SW는 돌려받지 못해요. 손으로 돌리거나 추력을 바꿔도 꺼져요.</p>
       <div style="display:flex;gap:8px;margin-top:12px"><button class="btn danger" id="apOff" style="flex:1">자동항법 끄기</button><button class="btn" style="flex:1" onclick="closeModal()">닫기</button></div>`);
     $("apOff").onclick = () => { closeModal(); apCancel("자동항법을 껐어요"); };
@@ -4569,12 +4618,20 @@ function openAP() {
     <div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px"><b>🧭 천체 이동</b> <span class="muted">— 고른 곳까지 출발 창 기다리기·전이·궤도 수정·포획·착륙을 알아서</span>
       <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center"><select id="apDest" style="flex:1;min-width:140px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 8px">${apDests().map((b) => `<option value="${b.id}">${esc(b.name)}${b.parent !== starOf(b).id ? ` (${esc(BODIES[b.parent].name)} 위성)` : ""}${b.solid ? "" : " · 가스"}${inHZ(b) ? " · 🌱" : ""}${BODIES[F.body].void || starOf(b) !== starOf(BODIES[F.body]) ? ` · 🌌 ${esc(starOf(b).sys)}` : ""}</option>`).join("")}</select>
         <button class="btn small primary" id="apGoOrbit">🛰️ 궤도</button><button class="btn small primary" id="apGoLand">🛬 착륙</button></div>
-      <div class="muted" id="apGoInfo" style="margin-top:6px"></div></div>
+      <div class="muted" id="apGoInfo" style="margin-top:6px"></div>
+      ${BODIES.sgra && pocketDest() ? `<div style="display:flex;gap:6px;margin-top:8px;align-items:center"><button class="btn small" id="apGoDive">🌀 블랙홀 너머로</button><span class="muted" id="apDiveInfo" style="flex:1"></span></div>` : ""}</div>
     <div class="list">${Object.entries(AP_PROGS).filter(([k]) => k !== AP_TRAVEL).map(([k, a]) => { const why = apBlock(k), pr = apPrice(k);
       return `<div style="align-items:center"><span><b>${a.icon} ${a.name}</b><br><span class="muted">${esc(why || a.desc)}</span></span>
         <button class="btn small${why ? "" : " primary"}" data-ap="${k}"${why || S.sw < pr ? " disabled" : ""} style="white-space:nowrap">${sw(pr)}</button></div>`; }).join("")}</div>
     <button class="btn" style="width:100%;margin-top:12px" onclick="closeModal()">닫기</button>`);
   document.querySelectorAll("[data-ap]").forEach((b) => b.onclick = () => apStart(b.dataset.ap));
+  if ($("apGoDive")) {                                          // 궁수자리 A* 사건의 지평선으로 뛰어들어 블랙홀 너머 항성계로
+    const why = apTravelBlock("sgra", "dive"), pr = apTravelPrice("sgra"), far = BODIES[F.body].void || starOf(BODIES[F.body]) !== BODIES.sgra;
+    const pl = far && !why ? apInterPlan(F, "sgra") : null;
+    $("apGoDive").disabled = !!why || S.sw < pr;
+    $("apDiveInfo").textContent = `${sw(pr)} · ${BODIES[pocketDest()].name}(으)로` + (why ? ` · ${why}` : pl ? ` · 🌌 ${lyText(pl.ly)}, 게임 시간 ${apDur(pl.years * 365.25 * 86400)}${apCrewDie(pl) ? ` · ⚠️ 동면 못 한 승무원 ${apCrewDie(pl)}명은 늙어 죽어요` : ""}` : "");
+    $("apGoDive").onclick = () => apTravelStart("sgra", "dive");
+  }
   const sel = $("apDest");
   if (!sel || !sel.options.length) { if ($("apGoInfo")) $("apGoInfo").textContent = "이 항성계엔 갈 곳이 없어요"; ["apGoOrbit", "apGoLand"].forEach((id) => $(id) && ($(id).disabled = true)); return; }
   const refresh = () => {
@@ -4705,7 +4762,7 @@ function renderPocketModal() {
       <button class="btn small" data-del="${i}" title="빼기">✕</button></div>`).join("");
   const V = S.pocketVisit;
   showModal(`<h2>🌀 나만의 항성계</h2>
-    <p class="muted" style="margin-top:-4px">궁수자리 A*의 <b>사건의 지평선</b>에 뛰어들면 사라지는 대신 블랙홀 너머 이 항성계로 넘어가요 (도착은 골디락스 존에 가장 잘 맞는 행성 궤도). 경계 밖으로 나가면 궁수자리 A* 옆 성간 공간이에요.
+    <p class="muted" style="margin-top:-4px">궁수자리 A*의 <b>사건의 지평선</b>에 뛰어들면 사라지는 대신 블랙홀 너머 이 항성계로 넘어가요 (도착은 골디락스 존에 가장 잘 맞는 행성 궤도). 경계 밖으로 나가면 궁수자리 A* 옆 성간 공간이에요. 🤖 자동항법의 <b>🌀 블랙홀 너머로</b>를 누르면 어디서든 알아서 뛰어들어요.
       행성 보상 배율은 모두 ×${POCKET_F} 고정, 행성마다 업적은 없어요. 테라포밍·행성 소유는 안 돼요 — 처음부터 지구형으로 만들면 돼요.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
       <input id="pkName" value="${esc(d.name)}" maxlength="20" placeholder="항성계 이름" style="flex:1;min-width:140px">
