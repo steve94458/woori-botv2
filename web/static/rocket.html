@@ -1030,6 +1030,8 @@ const PARTS = {
   r8: { name: "대기 분석기", cat: "연구", w: 1, h: 1, m: 0.1, price: 12000, sci: { base: 800, sits: ["대기"], atm: 1 }, desc: "대기 속을 날며 공기 성분을 분석해요" },
   c6: { name: "동면 모듈", cat: "사람", w: 1, h: 2, m: 1.0, cryo: 2, price: 120000, desc: "긴 성간 비행 동안 승무원 2명을 동면시켜 살려요 — 성간 공간에서 60년이 지나도 안 늙어요 (자리는 캡슐에 따로 있어야 해요)" },
   c7: { name: "대형 동면 모듈", cat: "사람", w: 2, h: 2, m: 2.6, cryo: 6, price: 350000, desc: "긴 성간 비행 동안 승무원 6명을 동면시켜요" },
+  c10: { name: "초대형 동면 모듈", cat: "사람", w: 3, h: 3, m: 7.5, cryo: 20, price: 1000000, desc: "긴 성간 비행 동안 승무원 20명을 동면시켜요 (자리는 캡슐·승무원 모듈에 따로)" },
+  c11: { name: "동면 구역", cat: "사람", w: 4, h: 4, m: 17, cryo: 50, price: 2200000, desc: "긴 성간 비행 동안 승무원 50명을 동면시켜요 — 방주용 (자리는 따로)" },
   // gTol: 승무원이 받는 G 를 이 배수만큼 덜 느낌 (가장 큰 것 하나만) — 2026-12-01 G 한계
   g1: { name: "G 내성 좌석", cat: "사람", w: 1, h: 1, m: 0.3, gTol: 2, price: 25000, desc: "승무원이 받는 G를 절반으로 — 30G까지 괜찮아요 (여러 개 달아도 하나만 쳐요)" },
   g2: { name: "관성 감쇠기", cat: "장비", w: 2, h: 2, m: 4, gTol: 30, price: 2500000, desc: "승무원이 느끼는 G를 30분의 1로 — 450G까지 괜찮아요" },
@@ -3346,7 +3348,7 @@ function drawPart(ctx, id, x, y, cs, alpha) {
     for (let i = 0; i < d.w * 4; i++) ctx.fillRect(pad + (i + 0.3) * (w - 2 * pad) / (d.w * 4), h * 0.35, cs * 0.05, h * 0.3);
   } else if (d.cryo) {                                    // 동면 모듈: 하늘색 캡슐 칸
     ctx.fillStyle = "#2A3546"; ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad); ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
-    const n = d.cryo, cols = d.w, rows = Math.ceil(n / cols);
+    const n = d.cryo, cols = n / d.w > d.h * 2 ? Math.ceil(Math.sqrt(n * d.w / d.h)) : d.w, rows = Math.ceil(n / cols);   // 큰 동면 모듈은 칸을 촘촘히
     for (let i = 0; i < n; i++) {
       const cx = (i % cols + 0.5) * w / cols, cy = (Math.floor(i / cols) + 0.5) * h / rows;
       ctx.fillStyle = "#9EE7FF"; ctx.globalAlpha = 0.85;
