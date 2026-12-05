@@ -4621,13 +4621,17 @@ function openAP() {
       <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center"><select id="apDest" style="flex:1;min-width:140px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 8px">${apDests().map((b) => `<option value="${b.id}">${esc(b.name)}${b.parent !== starOf(b).id ? ` (${esc(BODIES[b.parent].name)} 위성)` : ""}${b.solid ? "" : " · 가스"}${inHZ(b) ? " · 🌱" : ""}${BODIES[F.body].void || starOf(b) !== starOf(BODIES[F.body]) ? ` · 🌌 ${esc(starOf(b).sys)}` : ""}</option>`).join("")}</select>
         <button class="btn small primary" id="apGoOrbit">🛰️ 궤도</button><button class="btn small primary" id="apGoLand">🛬 착륙</button></div>
       <div class="muted" id="apGoInfo" style="margin-top:6px"></div>
-      ${BODIES.sgra && pocketDest() ? `<div style="display:flex;gap:6px;margin-top:8px;align-items:center"><button class="btn small" id="apGoDive">🌀 블랙홀 너머로</button><span class="muted" id="apDiveInfo" style="flex:1"></span></div>` : ""}</div>
+      ${BODIES.sgra ? `<div style="display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap"><button class="btn small" id="apGoDive">🌀 블랙홀 너머로</button><span class="muted" id="apDiveInfo" style="flex:1;min-width:140px"></span>${pocketDest() ? "" : `<button class="btn small" id="apMakePocket">🌀 항성계 만들기</button>`}</div>` : ""}</div>
     <div class="list">${Object.entries(AP_PROGS).filter(([k]) => k !== AP_TRAVEL).map(([k, a]) => { const why = apBlock(k), pr = apPrice(k);
       return `<div style="align-items:center"><span><b>${a.icon} ${a.name}</b><br><span class="muted">${esc(why || a.desc)}</span></span>
         <button class="btn small${why ? "" : " primary"}" data-ap="${k}"${why || S.sw < pr ? " disabled" : ""} style="white-space:nowrap">${sw(pr)}</button></div>`; }).join("")}</div>
     <button class="btn" style="width:100%;margin-top:12px" onclick="closeModal()">닫기</button>`);
   document.querySelectorAll("[data-ap]").forEach((b) => b.onclick = () => apStart(b.dataset.ap));
-  if ($("apGoDive")) {                                          // 궁수자리 A* 사건의 지평선으로 뛰어들어 블랙홀 너머 항성계로
+  if ($("apGoDive") && !pocketDest()) {                         // 블랙홀 너머 항성계가 없으면 — 지평선에 닿으면 그냥 추락이라 막고 만들러 가게
+    $("apGoDive").disabled = true;
+    $("apDiveInfo").textContent = "블랙홀 너머 항성계가 아직 없어요 — 먼저 나만의 항성계를 만들거나 공유 코드로 받아야 들어갈 수 있어요";
+    $("apMakePocket").onclick = () => { closeModal(); openPocket(); };
+  } else if ($("apGoDive")) {                                   // 궁수자리 A* 사건의 지평선으로 뛰어들어 블랙홀 너머 항성계로
     const why = apTravelBlock("sgra", "dive"), pr = apTravelPrice("sgra"), far = BODIES[F.body].void || starOf(BODIES[F.body]) !== BODIES.sgra;
     const pl = far && !why ? apInterPlan(F, "sgra") : null;
     $("apGoDive").disabled = !!why || S.sw < pr;
