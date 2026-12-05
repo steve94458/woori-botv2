@@ -891,6 +891,7 @@ def _전투정보(b):
         "kills": b.처치수,
         "combo": ({"count": b.콤보["수"], "bonus": round(b._콤보보너스() * 100)}
                   if b._콤보능력() and getattr(b, "콤보", None) and b.콤보.get("수") else None),
+        "overdose": b._과복용문구(),
         "newAchievements": b.새업적,
         "newLog": list(b.새로그),
     }

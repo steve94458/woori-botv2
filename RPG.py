@@ -1915,7 +1915,7 @@ def _펫찾기(이름, user_id=None):
 #     보스 아닌 적이 한 방이 아닌 걸로 죽거나(두 번째 공격·도트 등) 내가 목숨을 잃으면 콤보·C 처음으로 (`전투.콤보`, `_콤보처치`).
 #     전투 화면 제목 끝(디코)·오른쪽 위(웹)에 표시
 #   "시간무시": true — 적의 시간 능력 무시: 적 산데비스탄 회피·더 월드 정지가 안 먹는다 (메이드 인 헤븐 가속은 그대로)
-#   조건 {"층턴": N} — 층(싸움)마다 N번째 턴에 한 번만 (확률 대신. 펫이 쓰러져 있었으면 그 뒤 처음 행동 때)
+#   조건 {"층턴": N} — 층(싸움)마다 N번째 턴에 한 번만 (확률 대신. 1이면 층 첫 행동 전 `_스탠드처음`, 2 이상은 N-1번째 턴 끝. 펫이 쓰러져 있었으면 그 뒤 처음 행동 때)
 #   조건 {"정지중": true} — 스탠드의 "시간정지" 구속이 걸린 턴마다 (걸린 그 턴 포함, 구속 턴 수만큼)
 #   상시 {"공격": 0.15, "치명": 0.1, "치명피해": 0.1} (선택) — 스탠드를 데리고 있으면 늘 공격력 ×(1+공격×배율), 치명 +치명×배율,
 #     치명타 배율(기본 1.5) +치명피해×배율, 회피 +회피×배율, 받는피해 — 받는 피해 ×(1-받는피해×배율),
@@ -3291,6 +3291,12 @@ class 전투:
             처음 = getattr(self, "_층처음", None)
             if not 처음 or 처음[0] != getattr(self, "층번호", 0):      # 스탠드 되감기: 층 첫 행동 때 찍어 둔다
                 self._층처음 = (getattr(self, "층번호", 0), copy.deepcopy(self.적들), self.체력)
+        if getattr(self, "층턴", 0) == 0:
+            self._스탠드처음()          # 층 들어오자마자: 스탠드 '층턴 1' 능력
+            if not self.살아있는적() and self.상태 == "전투":
+                self._층클리어()
+                conn.commit()
+                return True
         if self.효과.get("기절"):
             self.기록("😵 기절해서 움직일 수 없다!")
             if self.던전:
@@ -4197,14 +4203,38 @@ class 전투:
                 p["hp"] = min(p["최대"], p["hp"] + 돼지_회복(lv))
                 self.기록(f"{이모지} {p['별명']}이(가) 밥을 먹었다. 체력 +{p['hp'] - 전}")
 
-    def _스탠드능력(self):
+    def _스탠드처음(self):
+        """층 첫 행동 전에 '층턴 1' 능력을 쓴다 — 전엔 첫 턴 끝(_턴끝)에야 써서 내 첫 공격·적 첫 공격 뒤로 한 턴 늦었음 (2026-12-05).
+        효과 턴은 그 턴 끝에 한 번 줄어드는 걸 보고 +1 해서 넣으니, 여기서 새로 늘어난 것은 1씩 빼서 길이를 맞춘다."""
+        p = self.펫
+        if (not p or p["이름"] != "스탠드" or p["hp"] <= 0 or self.체력 <= 0 or getattr(self, "층턴", 0) != 0
+                or not any("층턴" in (a.get("조건") or {}) for a in p.get("능력들") or [])):
+            return
+        쪽들 = [self.효과] + [e["효과"] for e in self.적들]
+        전 = [dict(d) for d in 쪽들]
+        정지 = getattr(self, "스탠드정지", None)
+        self._스탠드능력(처음=True)
+        for i, (d, 옛) in enumerate(zip(쪽들, 전)):
+            for k in list(d):
+                if (i == 0 and k in ("방패", "지뢰")) or not d[k] > 옛.get(k, 0):
+                    continue
+                d[k] -= 1
+                if d[k] <= 0:
+                    del d[k]
+        새정지 = getattr(self, "스탠드정지", None)
+        if 새정지 and 새정지 != 정지:
+            self.스탠드정지 = (새정지[0], 새정지[1] + 1)
+
+    def _스탠드능력(self, 처음=False):
+        """처음=True 면 층 첫 행동 전 — '층턴' 조건 능력만 (소환수·예약·다른 능력 쿨은 안 건드림)"""
         p = self.펫
         배 = 스탠드_레벨배율(p["능력lv"])
-        self._소환수행동(배)
+        if not 처음:
+            self._소환수행동(배)
         if self.체력 <= 0:
             return
         쿨 = p.setdefault("스탠드쿨", {})
-        예약 = getattr(self, "스탠드예약", None)
+        예약 = None if 처음 else getattr(self, "스탠드예약", None)
         if 예약:
             남김 = []
             for x in 예약:
@@ -4225,6 +4255,8 @@ class 전투:
         for i, a in enumerate(p.get("능력들") or []):
             k = str(i)
             if not a.get("효과"):         # 상시만 있는 능력
+                continue
+            if 처음 and "층턴" not in (a.get("조건") or {}):
                 continue
             if 쿨.get(k, 0) > 0:
                 쿨[k] -= 1
@@ -4307,6 +4339,23 @@ class 전투:
         if 확률 and random.random() < 확률:
             e["효과"]["구속"] = max(e["효과"].get("구속", 0), 2)      # 이 턴 끝에 한 번 줄어든다
             self.기록(f"   ↳ 👤 {e['이름']}을(를) 붙잡았다 — 1턴 구속")
+
+    def _과복용문구(self):
+        """화면 표시용 (디코 제목·웹 머리) — 없으면 None"""
+        과 = getattr(self, "과복용", None)
+        if not 과:
+            return None
+        if 과["층"] == getattr(self, "층번호", 0):
+            남은 = max(0, 과["끝"] - getattr(self, "층턴", 0))
+            약효 = f"약효 {남은}턴"
+        else:
+            약효 = "약효 남음"              # 약효가 끝나기 전에 층을 넘김 — 다음 투여 때 +1
+        글 = f"💊 과복용 {과['n']}/{과['한계']}"
+        if 과["n"]:
+            글 += f" +{과['비율'] * 과['n'] * 100:.0f}%"
+        if 과["n"] >= 과["한계"]:
+            글 += " ⚠️"
+        return f"{글} · {약효}"
 
     def _과복용끝(self):
         """과복용 약효가 끝났는지 — 끝날 때 한계 이상이면 즉사"""
@@ -5787,6 +5836,9 @@ def 전투화면(b: 전투, 주인, 보일로그=None):
     콤 = getattr(b, "콤보", None) if b._콤보능력() else None
     if 콤 and 콤.get("수"):
         제목 += f"  🔥 {콤['수']}콤보 +{b._콤보보너스() * 100:.0f}%"
+    과 = b._과복용문구() if hasattr(b, "_과복용문구") else None
+    if 과:
+        제목 += f"  {과}"
     embed = discord.Embed(
         title=제목,
         description="\n".join((보일로그 if 보일로그 is not None else b.로그)[-8:]) or "…",
