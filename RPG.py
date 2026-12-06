@@ -1891,6 +1891,12 @@ def _펫찾기(이름, user_id=None):
 #     자기공격 {확률, 비율, 턴}  — 부작용: 그동안 공격할 때 확률로 나를 때려 최대체력 × 비율 피해·그 턴 공격 못 함 (안 죽음, 레벨배율 안 곱함)
 #     불사 {턴}  — 그동안 적 공격(`_피해받기`)으로는 체력 1에서 버틴다 (도트·메이드 인 헤븐·생명 주입 쇼크사는 못 막음, 2026-12-04)
 #   상태의 "보스빼고": true — 보스·레이드 보스에겐 안 건다 (피해는 그대로)
+#   피해의 "즉사": true — 맞힌 일반 적은 즉사, 보스는 그 피해 그대로 (`_스탠드끝내기`). 대상 "직격빼고" = 같은 능력에서 앞 피해가 맞힌 적 말고 전부
+#   피해의 "보스배율": N — 보스·레이드 보스에겐 배율 × N. "처형": 비율 — 피해 뒤 체력이 최대 × 비율 이하인 일반 적은 즉사
+#   상태 "혼란"의 "확률": p — 이 혼란은 공격할 때 p 확률로 동료(있으면 50:50) 또는 자기를 때린다 (없으면 원래대로 50% 동료만, `e["혼란확률"]`)
+#   조건 {"정지끝": true} — 스탠드 "시간정지" 구속의 마지막 턴에 (`전투.스탠드정지`)
+#   "천상": {"부가체력", "턴", "한계"} (능력, 효과 없이) — 던전마다 한 번, 적 공격에 죽을 만큼 맞으면 체력 1로 버티고 턴 동안 부가체력(×배율)·필중.
+#     약효가 끝날 때(턴 뒤, 층 넘어도 셈) 과복용이 한계 이상이면 즉사 — 악세 부활·스탠드 부활충전 안 됨 (`전투.천상`, `_천상끝`)
 #   피해의 "횟수": [a, b] — a~b번 따로 던지고 한 번마다 살아 있는 적 하나를 무작위로 맞힌다 (배율은 한 번 몫)
 #   상태의 "시간정지": true — 이 구속이 걸려 있는 동안(턴만큼)을 '정지중' 조건으로 센다 (`전투.스탠드정지`)
 #   효과 공통 "늦게": N — 바로 안 쓰고 N턴 뒤(같은 층일 때만)에 쓴다 (`전투.스탠드예약`)
@@ -2004,7 +2010,7 @@ def 스탠드능력검사(a):
     """능력 dict 형식 확인. 문제 있으면 이유 문자열, 괜찮으면 None"""
     상시 = a.get("상시") if isinstance(a, dict) else None
     if not isinstance(a, dict) or not a.get("이름") or not isinstance(a.get("효과", []), list) \
-            or not (a.get("효과") or 상시 or a.get("부활충전") or a.get("악세강화") or a.get("시간무시") or a.get("연속공격") or a.get("광폭") or a.get("콤보") or a.get("공포")):
+            or not (a.get("효과") or 상시 or a.get("부활충전") or a.get("악세강화") or a.get("시간무시") or a.get("연속공격") or a.get("광폭") or a.get("콤보") or a.get("공포") or a.get("천상")):
         return "이름과 효과 목록(또는 상시·부활충전)이 필요해요"
     if "부활충전" in a and not (isinstance(a["부활충전"], int) and 1 <= a["부활충전"] <= 3):
         return "부활충전은 1~3 정수"
@@ -2038,6 +2044,12 @@ def 스탠드능력검사(a):
                 and all(isinstance(콤.get(k), (int, float)) and 0 <= 콤.get(k) <= 1 for k in ("시작", "증가", "최대"))
                 and 콤["최대"] > 0):
             return "콤보는 {시작, 증가, 최대} (0~1, 레벨 100에 2배)"
+    if "천상" in a:
+        천 = a["천상"]
+        if not (isinstance(천, dict) and set(천) <= {"부가체력", "턴", "한계"} and 0 <= 천.get("부가체력", 100) <= 10000
+                and isinstance(천.get("턴", 3), int) and 1 <= 천.get("턴", 3) <= 10
+                and isinstance(천.get("한계", 3), int) and 1 <= 천.get("한계", 3) <= 100):
+            return "천상은 {부가체력 0~10000, 턴 1~10 정수, 한계 1~100 정수}"
     if "공포" in a:
         공 = a["공포"]
         if not (isinstance(공, dict) and set(공) <= {"시작", "증가", "율", "최대", "회피최대", "완화"}
@@ -2075,6 +2087,14 @@ def 스탠드능력검사(a):
             return "불행 비율은 0~0.05 (매 턴 도트기준 × 비율)"
         if 효["종류"] == "상태" and 효.get("이름") == "취약" and not 0 < float(효.get("배율", 1)) <= 2:
             return "취약 배율은 0~2 (받는 공격 피해 × (1 + 배율))"
+        if "즉사" in 효 and not (효["종류"] == "피해" and 효["즉사"] is True):
+            return "즉사는 피해에만, true"
+        if "보스배율" in 효 and not (효["종류"] == "피해" and 0 < float(효["보스배율"]) <= 10):
+            return "보스배율은 피해에만, 0~10"
+        if "처형" in 효 and not (효["종류"] == "피해" and 0 < float(효["처형"]) <= 0.5):
+            return "처형은 피해에만, 0~0.5"
+        if "확률" in 효 and not (효["종류"] == "상태" and 효.get("이름") == "혼란" and 0 < float(효["확률"]) <= 1):
+            return "확률은 혼란 상태에만, 0~1"
         if "구속중" in 효 and not (효["종류"] == "상태" and 효["구속중"] is True):
             return "구속중은 상태에만, true"
         if "중첩" in 효 and not (효["종류"] == "상태" and 효.get("이름") in ("출혈", "화상")
@@ -2105,8 +2125,8 @@ def 스탠드능력검사(a):
                                          and ("상한" not in 효 or (isinstance(효["상한"], int) and 1 <= 효["상한"] <= 100))):
             return "과복용은 {비율 0~0.5, 체력 0~5, 한계 1~20 정수, 턴 1~10 정수, 상한(선택) 1~100 정수}"
     조건 = a.get("조건") or {}
-    if set(조건) - {"체력이하", "층턴", "정지중"}:
-        return f"모르는 조건: {set(조건) - {'체력이하', '층턴', '정지중'}}"
+    if set(조건) - {"체력이하", "층턴", "정지중", "정지끝"}:
+        return f"모르는 조건: {set(조건) - {'체력이하', '층턴', '정지중', '정지끝'}}"
     if "층턴" in 조건 and not (isinstance(조건["층턴"], int) and 조건["층턴"] >= 1):
         return "층턴은 1 이상 정수"
     return None
@@ -3797,6 +3817,8 @@ class 전투:
         if self.효과.get("불사") and self.체력 >= 1 and 실제 >= self.체력:     # 스탠드 불사: 체력 1에서 버팀
             실제 = self.체력 - 1
             self.기록("   ↳ 💉 죽을 만큼 맞았지만 약 기운으로 버텼다! (체력 1)")
+        if self.체력 >= 1 and 실제 >= self.체력 and self._천상켜기():
+            실제 = self.체력 - 1
         self.체력 -= 실제
         if 실제 > 0:
             self._광폭켜기()
@@ -4068,7 +4090,17 @@ class 전투:
                 e["감금"] -= 1
                 self.기록(f"🌀 {e['이름']}은(는) 아공간에 갇혀 움직이지 못한다")
                 continue
-            if e["효과"].get("혼란") and random.random() < 0.5:
+            if e["효과"].get("혼란") and "혼란확률" in e:            # 스탠드 혼란: 동료(있으면 반반) 또는 자기
+                if random.random() < e["혼란확률"]:
+                    동료 = [x for x in self.살아있는적() if x is not e]
+                    x = random.choice(동료) if 동료 and random.random() < 0.5 else e
+                    피해 = max(1, round(e["atk"]))
+                    x["hp"] = max(0, x["hp"] - 피해)
+                    self.기록(f"🌀 {e['이름']}이(가) 혼란에 빠져 " + ("자기를" if x is e else f"{x['이름']}을(를)") + f" 때렸다 ({피해:,})")
+                    if x["hp"] == 0:
+                        self._처치(x, "엔더막대기")
+                    continue
+            elif e["효과"].get("혼란") and random.random() < 0.5:
                 동료 = [x for x in self.살아있는적() if x is not e]
                 if 동료:
                     피해 = max(1, round(e["atk"]))
@@ -4327,6 +4359,10 @@ class 전투:
                 정지 = getattr(self, "스탠드정지", None)
                 if not 정지 or 정지[0] != getattr(self, "층번호", 0) or getattr(self, "층턴", 0) > 정지[1]:
                     continue
+            if 조건.get("정지끝"):
+                정지 = getattr(self, "스탠드정지", None)
+                if not 정지 or 정지[0] != getattr(self, "층번호", 0) or getattr(self, "층턴", 0) != 정지[1]:
+                    continue
             if "층턴" in 조건:
                 쓴층 = p.setdefault("스탠드층", {})
                 if 쓴층.get(k) == getattr(self, "층번호", 0) or getattr(self, "층턴", 0) < int(조건["층턴"]) - 1:
@@ -4368,6 +4404,49 @@ class 전투:
         self.악세효과 = 악세효과(self.악세들, 고름, 율)
         self.스탠드악세 = (고름, 율)
         self.로그.append(f"👤 {p['별명']}: 「{능력['이름']}」 — {악세서리[고름]['이모지']} {고름}의 힘이 {율 * 100:.0f}% 커졌다")
+
+    def _천상능력(self):
+        p = getattr(self, "펫", None)
+        if not p or p["이름"] != "스탠드":
+            return None
+        return next((a for a in p.get("능력들") or [] if a.get("천상")), None)
+
+    def _천상켜기(self):
+        """스탠드 '천상': 던전마다 한 번, 죽기 직전에 버티고 부가체력·필중. 켰으면 True"""
+        a = self._천상능력()
+        if not a or getattr(self, "천상쓴", False):
+            return False
+        설 = a["천상"]
+        턴 = int(설.get("턴", 3))
+        배 = 스탠드_레벨배율(self.펫["능력lv"])
+        self.천상쓴 = True
+        self.천상 = {"남은": 턴 + 1, "한계": int(설.get("한계", 3))}
+        self.부가체력 = max(getattr(self, "부가체력", 0) if self.효과.get("부가체력") else 0, round(float(설.get("부가체력", 100)) * 배))
+        self.효과["부가체력"] = max(self.효과.get("부가체력", 0), 턴 + 1)
+        self.효과["필중"] = max(self.효과.get("필중", 0), 턴 + 1)
+        self.기록(f"👤 {self.펫['별명']}: 「{a['이름']}」 — 💙 쓰러지기 직전 한 번 더 투여했다! 체력 1로 버티고 "
+                 f"{턴}턴 동안 부가 체력 {self.부가체력:,}·적이 내 공격을 못 피함 (약효가 끝날 때 과복용 {self.천상['한계']} 이상이면 중독사)")
+        return True
+
+    def _천상끝(self):
+        """천상 약효가 끝날 때 과복용이 한계 이상이면 중독사 (부활 안 됨)"""
+        천 = getattr(self, "천상", None)
+        if not 천:
+            return
+        천["남은"] -= 1
+        if 천["남은"] > 0:
+            return
+        self.천상 = None
+        과 = getattr(self, "과복용", None)
+        n = 과["n"] if 과 else 0
+        if self.체력 <= 0:
+            return
+        if n >= 천["한계"]:
+            self.체력 = 0
+            self._부활막힘 = True
+            self.기록(f"💀 천상의 푸른색이 몸을 다 태웠다… 과복용 {n} — 중독사! (부활할 수 없다)")
+        else:
+            self.기록(f"💙 약효가 끝났다 (과복용 {n} — 버텼다)")
 
     def _스탠드끝내기(self, e, 보스배율, 문구):
         """스탠드 즉사: 일반 적은 즉사, 보스는 무기피해 × 보스배율"""
@@ -4435,6 +4514,8 @@ class 전투:
             return
         횟수 = sum(int(a.get("부활충전", 0)) for a in p.get("능력들") or [])
         쓴 = getattr(self, "스탠드부활쓴", 0)
+        if getattr(self, "_부활막힘", False):
+            return
         if 쓴 >= 횟수 or any(e.get("단계") == "메이드 인 헤븐" and e.get("가속", 0) >= 3 for e in self.적들):
             return
         self.스탠드부활쓴 = 쓴 + 1
@@ -4482,6 +4563,9 @@ class 전투:
         대상들 = 적 if 효.get("대상") == "전체" else ([random.choice(적)] if 적 else [])
         if 효.get("대상") == "조준":
             대상들 = [x for x in [self._조준적()] if x is not None]
+        if 효.get("대상") == "직격빼고":
+            직격 = getattr(self, "_스탠드직격", [])
+            대상들 = [x for x in 적 if not any(x is y for y in 직격)]
         턴 = int(효.get("턴", 1))
         if 종 == "피해":
             기본 = self.능력()["무기피해"] * float(효.get("배율", 0.2)) * 배
@@ -4499,10 +4583,19 @@ class 전투:
                     맞음[e["이름"]] = 맞음.get(e["이름"], 0) + 준
                 self.기록(f"   ↳ {n}번 — " + " · ".join(f"{k} {v:,}" for k, v in 맞음.items()))
                 대상들 = []
+            self._스탠드직격 = list(대상들)
             for e in 대상들:
-                준 = self._적에게(e, 기본, "스탠드", 치명가능=bool(효.get("치명", True)))
+                보스 = e["보스"] or e.get("레이드")
+                if 효.get("즉사") and not 보스:
+                    self._스탠드끝내기(e, 0, "직격")
+                    continue
+                준 = self._적에게(e, 기본 * (float(효.get("보스배율", 1)) if 보스 else 1), "스탠드", 치명가능=bool(효.get("치명", True)))
                 합 += 준
                 self.기록(f"   ↳ {e['이름']}에게 {준:,} 피해")
+            if 효.get("처형"):
+                for e in self.살아있는적():
+                    if not (e["보스"] or e.get("레이드")) and e["hp"] <= e["최대"] * float(효["처형"]):
+                        self._스탠드끝내기(e, 0, "처형")
             if 효.get("흡수") and 합 > 0 and self.체력 > 0:
                 전 = self.체력
                 self.체력 = min(self.최대체력, self.체력 + max(1, round(합 * float(효["흡수"]))))
@@ -4518,6 +4611,11 @@ class 전투:
                     e.setdefault("도트비율", {})["불행"] = float(효.get("비율", 0.02))
                 if 이름 == "취약":
                     e["취약배율"] = float(효.get("배율", 1))
+                if 이름 == "혼란":
+                    if 효.get("확률"):
+                        e["혼란확률"] = float(효["확률"])
+                    else:
+                        e.pop("혼란확률", None)
                 if 중첩 > 1:
                     세기 = e.setdefault("도트세기", {})
                     세기[이름] = max(세기.get(이름, 1), 중첩)
@@ -4762,7 +4860,7 @@ class 전투:
 
     def _부활하기(self):
         """쓰러졌고 악세 부활이 남았으면 일어난다"""
-        if self.체력 > 0 or self.부활남음 <= 0:
+        if self.체력 > 0 or self.부활남음 <= 0 or getattr(self, "_부활막힘", False):
             return
         비율, 부활이모지 = self.악세효과["부활목록"][len(self.악세효과["부활목록"]) - self.부활남음]
         self._광폭켜기(목숨=True)
@@ -4784,6 +4882,7 @@ class 전투:
         self._부활하기()          # 적 턴에 쓰러졌으면 먼저 일어나야 펫·스탠드가 이번 턴에 움직인다 (2026-12-03)
         self._펫행동()
         self._과복용끝()
+        self._천상끝()
         self._악세행동()
         self._환경턴()
         for 이름, 비율 in (("출혈", 0.05), ("화상", 0.06)):
