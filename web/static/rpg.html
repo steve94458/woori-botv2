@@ -538,7 +538,7 @@ function renderDungeon(b, 보일로그) {
 
   box.innerHTML = `
     <div class="dungeon-head"><span class="floor">${b.title ? esc(b.title) : `${b.floor % 10 === 0 ? "👑" : "🗼"} ${b.floor}층 · ${esc(b.zone.name)}`}</span>
-      <span class="muted">${b.raid ? `행동 ${Math.min(b.raid.turn, b.raid.limit)}/${b.raid.limit} · 점수 ${b.raid.score.toLocaleString("ko-KR")}${b.raid.practice ? " (연습)" : ""}` : `🪙 ${n(b.gold)} · 처치 ${b.kills}`}${b.combo ? ` · <b style="color:#e67e22">🔥 ${b.combo.count}콤보 +${b.combo.bonus}%</b>` : ""}${b.overdose ? ` · <b style="color:#9b59b6">${esc(b.overdose)}</b>` : ""}</span></div>
+      <span class="muted">${b.raid ? `행동 ${Math.min(b.raid.turn, b.raid.limit)}/${b.raid.limit} · 점수 ${b.raid.score.toLocaleString("ko-KR")}${b.raid.practice ? " (연습)" : ""}` : `🪙 ${n(b.gold)} · 처치 ${b.kills}`}${b.combo ? ` · <b style="color:#e67e22">🔥 ${b.combo.count}콤보 +${b.combo.bonus}%</b>` : ""}${b.overdose ? ` · <b style="color:#9b59b6">${esc(b.overdose)}</b>` : ""}${b.fear ? ` · <b style="color:#5dade2">${esc(b.fear)}</b>` : ""}</span></div>
     ${b.zone ? `<p class="muted" style="margin:-4px 0 8px;font-size:13px">${esc(b.zone.desc)}</p>` : ""}
     ${b.state === "전투" ? `<div class="enemies">${적.map((e, i) => `
       <button class="enemy" data-target="${i}" aria-pressed="${i === S.target}">

@@ -1913,6 +1913,10 @@ def _펫찾기(이름, user_id=None):
 #   "콤보": {"시작": 0.02, "증가": 0.00025, "최대": 0.5} — 보스 아닌 적을 한 방에(처음 맞은 그 공격으로, 이어진 스탠드 즉사 포함) 잡으면
 #     콤보 +1, 공격력 ×(1 + 콤보 × C) (C 는 시작에서 한 방 처치마다 +증가, 보너스는 최대까지 — 셋 다 레벨배율 곱함).
 #     보스 아닌 적이 한 방이 아닌 걸로 죽거나(두 번째 공격·도트 등) 내가 목숨을 잃으면 콤보·C 처음으로 (`전투.콤보`, `_콤보처치`).
+#   "공포": {"시작": 1, "증가": 1/3, "율": 0.002, "최대": 0.3, "회피최대": 0.5, "완화": 0.2} — 무서움(던전마다 시작에서).
+#     새 층(싸움)마다·적을 죽일 때마다 +증가. 무서움 × 율만큼(최대까지) 적이 주는 피해 -·내 공격으로 받는 피해 +(보스 포함),
+#     무서움 × 율(회피최대까지) 확률로 빗나간 내 공격(무기 명중·산데비스탄)을 맞힘. 보스 아닌 적이 처음 맞은 공격에 안 죽으면
+#     무서움 ×(1-완화). 레벨배율 안 곱함 (`전투.공포`, `_공포율`).
 #     전투 화면 제목 끝(디코)·오른쪽 위(웹)에 표시
 #   "시간무시": true — 적의 시간 능력 무시: 적 산데비스탄 회피·더 월드 정지가 안 먹는다 (메이드 인 헤븐 가속은 그대로)
 #   조건 {"층턴": N} — 층(싸움)마다 N번째 턴에 한 번만 (확률 대신. 1이면 층 첫 행동 전 `_스탠드처음`, 2 이상은 N-1번째 턴 끝. 펫이 쓰러져 있었으면 그 뒤 처음 행동 때)
@@ -2000,7 +2004,7 @@ def 스탠드능력검사(a):
     """능력 dict 형식 확인. 문제 있으면 이유 문자열, 괜찮으면 None"""
     상시 = a.get("상시") if isinstance(a, dict) else None
     if not isinstance(a, dict) or not a.get("이름") or not isinstance(a.get("효과", []), list) \
-            or not (a.get("효과") or 상시 or a.get("부활충전") or a.get("악세강화") or a.get("시간무시") or a.get("연속공격") or a.get("광폭") or a.get("콤보")):
+            or not (a.get("효과") or 상시 or a.get("부활충전") or a.get("악세강화") or a.get("시간무시") or a.get("연속공격") or a.get("광폭") or a.get("콤보") or a.get("공포")):
         return "이름과 효과 목록(또는 상시·부활충전)이 필요해요"
     if "부활충전" in a and not (isinstance(a["부활충전"], int) and 1 <= a["부활충전"] <= 3):
         return "부활충전은 1~3 정수"
@@ -2034,6 +2038,13 @@ def 스탠드능력검사(a):
                 and all(isinstance(콤.get(k), (int, float)) and 0 <= 콤.get(k) <= 1 for k in ("시작", "증가", "최대"))
                 and 콤["최대"] > 0):
             return "콤보는 {시작, 증가, 최대} (0~1, 레벨 100에 2배)"
+    if "공포" in a:
+        공 = a["공포"]
+        if not (isinstance(공, dict) and set(공) <= {"시작", "증가", "율", "최대", "회피최대", "완화"}
+                and all(isinstance(v, (int, float)) and v >= 0 for v in 공.values())
+                and 공.get("증가", 1 / 3) <= 5 and 0 < 공.get("율", 0.002) <= 0.05 and 공.get("최대", 0.3) <= 0.9
+                and 공.get("회피최대", 0.5) <= 1 and 공.get("완화", 0.2) <= 1):
+            return "공포는 {시작, 증가 0~5, 율 0~0.05, 최대 0~0.9, 회피최대 0~1, 완화 0~1}"
     if "충전최대" in a and not (isinstance(a["충전최대"], int) and a["충전최대"] >= 1):
         return "충전최대는 1 이상 정수"
     if 상시 is not None:
@@ -2575,6 +2586,8 @@ class 전투:
         if 이름 == "적들":              # 새 싸움(층·비밀공간·레이드…) — 스탠드 '층턴' 조건이 센다
             self.__dict__["층번호"] = self.__dict__.get("층번호", 0) + 1
             self.__dict__["층턴"] = 0
+            if "공포" in self.__dict__:
+                self._공포더하기()
             p = self.__dict__.get("펫")
             if p and p.get("스탠드쿨"):       # 스탠드 능력 쿨도 새 싸움마다 처음부터 (무기 쿨처럼, 2026-12-03)
                 p["스탠드쿨"] = {}
@@ -3035,6 +3048,44 @@ class 전투:
                 s["공격력"] = round(s["공격력"] * (1 + 보너스))
         return s
 
+    # ---------- 스탠드 공포 ----------
+    def _공포능력(self):
+        p = getattr(self, "펫", None)
+        if not p or p["이름"] != "스탠드":
+            return None
+        return next((a for a in p.get("능력들") or [] if a.get("공포")), None)
+
+    def _공포설정(self):
+        """공포 능력 설정 (없으면 None) — 처음 부를 때 무서움을 시작값으로"""
+        a = self._공포능력()
+        if not a:
+            return None
+        if "공포" not in self.__dict__:
+            self.__dict__["공포"] = float(a["공포"].get("시작", 1))
+        return a["공포"]
+
+    def _공포율(self, 키="최대"):
+        """지금 무서움 효과 — 최대: 적 피해 감소·받는 피해 증가, 회피최대: 빗나간 공격을 맞힐 확률"""
+        설 = self._공포설정()
+        if not 설:
+            return 0.0
+        return min(float(설.get(키, 0.3 if 키 == "최대" else 0.5)), self.__dict__["공포"] * float(설.get("율", 0.002)))
+
+    def _공포더하기(self):
+        설 = self._공포설정()
+        if 설:
+            self.__dict__["공포"] += float(설.get("증가", 1 / 3))
+
+    def _공포명중(self):
+        """빗나간 내 공격을 무서움으로 맞히는지"""
+        율 = self._공포율("회피최대")
+        return 율 > 0 and random.random() < 율
+
+    def _공포문구(self):
+        if not self._공포설정():
+            return None
+        return f"😱 무서움 {self.__dict__['공포']:.0f} −{self._공포율() * 100:.0f}%"
+
     # ---------- 스탠드 콤보 ----------
     def _콤보능력(self):
         p = getattr(self, "펫", None)
@@ -3212,7 +3263,7 @@ class 전투:
             self.기록(f"🐞 {e['이름']}에게 닿은 공격이 '0'으로 되돌아갔다")
             return 0
         if 출처 is not None and e.get("산데", {}).get("남은", 0) > 0:
-            if not self._시간무시() and not self.효과.get("필중"):
+            if not self._시간무시() and not self.효과.get("필중") and not self._공포명중():
                 self.기록(f"⏱️ {e['이름']}이(가) 느려진 시간 속에서 가볍게 피했다")
                 return 0
         if 출처 is not None:                     # 콤보: 이 적이 처음 맞은 공격 번호 (가득 찬 체력이 아니었으면 -1)
@@ -3228,6 +3279,8 @@ class 전투:
             피해 *= 0.5
         if 출처 is not None and e["효과"].get("취약"):      # 스탠드 '취약' — 공격 피해만 (도트 빼고)
             피해 *= 1 + e.get("취약배율", 1)
+        if 출처 is not None:                     # 스탠드 '공포' — 겁먹은 적은 더 아프게 맞는다
+            피해 *= 1 + self._공포율()
         피해 = max(1, round(피해))
         if 출처 is not None and e.get("튕기기"):
             if random.random() < 0.3:
@@ -3242,6 +3295,9 @@ class 전투:
             self.체력 = min(self.최대체력, self.체력 + max(1, round(피해 * 로그_강화["흡혈"]["수치"] * self.던전["강화"]["흡혈"])))
         if 치명:
             self.기록(f"💥 치명타! {e['이름']}에게 {피해}")
+        if (e["hp"] > 0 and 출처 is not None and not e["보스"] and e.get("첫타") == getattr(self, "_타격", 0)
+                and "공포" in self.__dict__ and self._공포설정()):      # 한 방에 못 죽임 — 무서움이 조금 풀린다
+            self.__dict__["공포"] *= 1 - float(self._공포설정().get("완화", 0.2))
         if e["hp"] == 0:
             self._처치(e, 출처 or 처치출처)
             self._콤보처치(e, (출처 is not None or 처치출처 == "스탠드")
@@ -3250,6 +3306,7 @@ class 전투:
 
     def _처치(self, e, 출처):
         self.처치수 += 1
+        self._공포더하기()
         _, _, 골드, 경험치 = 층수치(self.층)
         배율 = (5 if e["보스"] else 1) * (자동_효율 if self._자동 else 1) * 하이퍼버닝()[0]
         if self.비밀 and self.비밀 != "보스러시":
@@ -3562,7 +3619,7 @@ class 전투:
     def _단일(self, e, 피해, 출처, 명중, 효과=None, 치명=True):
         if e["hp"] <= 0:
             return
-        if not 명중(e) and not self.효과.get("필중"):
+        if not 명중(e) and not self.효과.get("필중") and not self._공포명중():
             self.기록(f"💨 {e['이름']}이(가) 피했다")
             self._회피즉사(e)
             return
@@ -3716,6 +3773,7 @@ class 전투:
         if self.효과.get("아공간"):
             피해 *= 1 - getattr(self, "아공간감소", 0)
         피해 *= 1 - min(0.9, self._스탠드상시("받는피해"))
+        피해 *= 1 - self._공포율()                  # 스탠드 '공포' — 겁먹은 적은 약하게 친다
         return max(1, round(피해 * random.uniform(0.85, 1.15)))
 
     def _회피확률(self, s):
@@ -5844,6 +5902,9 @@ def 전투화면(b: 전투, 주인, 보일로그=None):
     과 = b._과복용문구() if hasattr(b, "_과복용문구") else None
     if 과:
         제목 += f"  {과}"
+    공 = b._공포문구()
+    if 공:
+        제목 += f"  {공}"
     embed = discord.Embed(
         title=제목,
         description="\n".join((보일로그 if 보일로그 is not None else b.로그)[-8:]) or "…",
