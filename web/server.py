@@ -893,6 +893,7 @@ def _전투정보(b):
                   if b._콤보능력() and getattr(b, "콤보", None) and b.콤보.get("수") else None),
         "overdose": b._과복용문구(),
         "fear": b._공포문구(),
+        "admin": b._투약문구(),
         "newAchievements": b.새업적,
         "newLog": list(b.새로그),
     }
