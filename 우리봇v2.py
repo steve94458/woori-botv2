@@ -974,7 +974,10 @@ async def on_message(message):
         conn.commit()
  
     cursor.execute("SELECT * FROM ai_channels WHERE channel_id = ?", (str(message.channel.id),))
-    if cursor.fetchone() and not message.content.startswith("!") and not message.content.startswith("?"):
+    AI채널임 = cursor.fetchone() and not message.content.startswith("!") and not message.content.startswith("?")
+    if AI채널임 and _AI모델() == "lora":          # !AI모델변경 LoRA — 서버 말투 섞어서 (툴·기억 없음)
+        await _말투AI답(message)
+    elif AI채널임:
         try:
             user_id = str(message.author.id)
  
@@ -2328,7 +2331,43 @@ async def 판별(ctx, 대상: discord.Member = None):
 말투_훑기 = 80            # 지금 채널에서 볼 최근 메시지 수
 말투_글자 = 1300          # 프롬프트에 넣을 대화 최대 글자 (학습 덩어리 1,400자)
 말투_시도 = 4             # 빈 줄·[사진]만 나오면 다시
+말투_빈답 = ("[사진]", "[스티커]", "[링크]")
+말투_섞기이름 = "익명"     # AI 채팅(LoRA)일 때 봇 차례 이름 — 사람 이름이 아니라 여러 사람 말투가 섞여 나옴('우리봇'·'봇'은 숫자·봇 같은 글이 나옴)
 _말투이름표 = None
+
+# AI 채팅 모델 (!AI모델변경, 관리자) — bot_settings 의 ai_model
+AI모델_목록 = {"gemini": "제미나이 3.5 플래시 라이트", "lora": "LoRA (서버 말투 섞기)"}
+cursor.execute("CREATE TABLE IF NOT EXISTS bot_settings (key TEXT PRIMARY KEY, value TEXT)")
+conn.commit()
+
+
+def _AI모델():
+    row = cursor.execute("SELECT value FROM bot_settings WHERE key = 'ai_model'").fetchone()
+    return row[0] if row and row[0] in AI모델_목록 else "gemini"
+
+
+def _AI모델고르기(글):
+    글 = re.sub(r"[\s.\-_]", "", (글 or "").lower())
+    if not 글:
+        return None
+    if 글 in ("lora", "로라", "말투", "서버말투"):
+        return "lora"
+    if 글.startswith(("제미나이", "제미니", "gemini", "플래시", "플래쉬", "flash")):
+        return "gemini"
+    return None
+
+
+async def _말투AI답(message):
+    """AI 채널 LoRA 대답 — 지금 채널 대화(이 봇 글은 '익명' 줄로) 뒤에 '익명:' 을 이어 씀"""
+    async with message.channel.typing():
+        프롬프트 = await _말투프롬프트(message.channel, 말투_섞기이름, 봇포함=True)
+        try:
+            답 = await _말투여러번(프롬프트)
+        except Exception as e:
+            print(f"[{datetime.now()}] LoRA AI 답 실패: {e}")
+            return await message.channel.send("AI가 지금 답을 못 했어요. 잠시 후 다시 해 주세요.")
+    if 답:
+        await message.channel.send(답[:1900], allowed_mentions=discord.AllowedMentions.none())
 
 
 def _말투이름(사용자):
@@ -2343,10 +2382,10 @@ def _말투이름(사용자):
     return _말투이름표.get(str(사용자.id)) or 사용자.global_name or 사용자.name
 
 
-def _말투정리(m):
-    """메시지 → 학습 때와 같은 모양의 한 줄 내용 (못 쓰면 None)"""
+def _말투정리(m, 봇포함=False):
+    """메시지 → 학습 때와 같은 모양의 한 줄 내용 (못 쓰면 None). 봇포함이면 이 봇이 쓴 글도(LoRA AI 채팅 앞 대화)"""
     t = m.content or ""
-    if m.author.bot or m.type not in (discord.MessageType.default, discord.MessageType.reply):
+    if (m.author.bot and not (봇포함 and m.author == bot.user)) or m.type not in (discord.MessageType.default, discord.MessageType.reply):
         return None
     if t[:1] in "!/$?" and t and len(t) < 200:
         return None
@@ -2365,6 +2404,34 @@ def _말투정리(m):
     elif m.attachments:
         t += " [사진]"
     return t or None
+
+
+def _말투줄이름(사용자):
+    return 말투_섞기이름 if 사용자 == bot.user else _말투이름(사용자)
+
+
+async def _말투프롬프트(채널, 이름, before=None, 봇포함=False):
+    줄들, 글자 = [], 0
+    async for m in 채널.history(limit=말투_훑기, before=before):
+        t = _말투정리(m, 봇포함)
+        if t is None:
+            continue
+        줄 = f"{_말투줄이름(m.author)}: {t}"
+        if 글자 + len(줄) > 말투_글자:
+            break
+        줄들.append(줄)
+        글자 += len(줄) + 1
+    줄들.reverse()
+    return f"### 마크 서버 #{채널.name}\n" + "".join(x + "\n" for x in 줄들) + f"{이름}:"
+
+
+async def _말투여러번(프롬프트):
+    답 = ""
+    for _ in range(말투_시도):
+        답 = await _말투생성(프롬프트)
+        if 답 and 답 not in 말투_빈답:
+            return 답
+    return ""
 
 
 async def _말투생성(프롬프트):
@@ -2397,28 +2464,13 @@ async def 말투(ctx, *, 대상: str = None):
             return await ctx.reply("봇 말투는 흉내 못 내요.")
         이름 = _말투이름(멤버) if 멤버 else " ".join(대상.split())[:32]
     async with ctx.typing():
-        줄들, 글자 = [], 0
-        async for m in ctx.channel.history(limit=말투_훑기, before=ctx.message):
-            t = _말투정리(m)
-            if t is None:
-                continue
-            줄 = f"{_말투이름(m.author)}: {t}"
-            if 글자 + len(줄) > 말투_글자:
-                break
-            줄들.append(줄)
-            글자 += len(줄) + 1
-        줄들.reverse()
-        프롬프트 = f"### 마크 서버 #{ctx.channel.name}\n" + "".join(x + "\n" for x in 줄들) + f"{이름}:"
-        답 = ""
+        프롬프트 = await _말투프롬프트(ctx.channel, 이름, before=ctx.message)
         try:
-            for _ in range(말투_시도):
-                답 = await _말투생성(프롬프트)
-                if 답 and 답 not in ("[사진]", "[스티커]", "[링크]"):
-                    break
+            답 = await _말투여러번(프롬프트)
         except Exception as e:
             print(f"말투 실패: {e}")
             return await ctx.reply("AI가 지금 답을 못 했어요. 잠시 후 다시 해 주세요.")
-    if not 답 or 답 in ("[사진]", "[스티커]", "[링크]"):
+    if not 답:
         return await ctx.reply(f"🤖 {이름}: …(할 말이 없대요)", allowed_mentions=discord.AllowedMentions.none())
     await ctx.reply(f"🤖 **{discord.utils.escape_markdown(이름)}** (AI 흉내): {답[:500]}",
                     allowed_mentions=discord.AllowedMentions.none())
@@ -4623,7 +4675,7 @@ DM_명령 = 프롬포트관리_명령 | {"!help", "!픽시브", "!픽시브설�
 # 관리자는 DM 에서 이것도 쓸 수 있다 (명령 이름, 별칭은 bot.get_command 가 풀어줌). 새 관리자 명령은 여기에도 넣는다
 DM_관리자_명령 = {
     "역할지급", "화이트리스트", "킥", "밴", "돈주기", "압류", "채널", "AI채널", "파산", "db확인", "경고", "경고제거",
-    "AI기억비우기", "명령실행", "대출차단해제", "주식제거", "채굴기제거", "시세조정", "유통량",
+    "AI기억비우기", "AI모델변경", "명령실행", "대출차단해제", "주식제거", "채굴기제거", "시세조정", "유통량",
     "주식추가", "채굴기추가", "업종", "배당", "시스템", "마크연동", "서버켜기", "서버끄기",
 }
 
@@ -6531,6 +6583,20 @@ async def 경고제거(ctx, target: 관리멤버=None):
         conn.commit()
         await ctx.reply(f"{target.name}님의 경고 횟수가 최기화되었습니다!")
         print(f"[{datetime.now()} {ctx.author}가 !경고제거] {target.name}의 경고 초기화 완료")
+
+@bot.command(help="(관리자) !AI모델변경 [제미나이 3.5 플래시 라이트/LoRA] — AI 채널 대답 모델 바꾸기. LoRA 는 서버 채팅 말투를 섞어 짧게 답함(툴·기억 없음)")
+@관리자만
+async def AI모델변경(ctx, *, 모델: str = None):
+    지금 = _AI모델()
+    고른 = _AI모델고르기(모델)
+    if 고른 is None:
+        return await ctx.reply(f"지금 AI 모델: **{AI모델_목록[지금]}**\n사용법: `!AI모델변경 [제미나이 3.5 플래시 라이트/LoRA]`")
+    cursor.execute("INSERT INTO bot_settings VALUES ('ai_model', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (고른,))
+    conn.commit()
+    덧 = "\n서버 채팅으로 학습한 말투로 짧게 답해요. 툴(노래·주식·검색 등)과 기억은 안 써요." if 고른 == "lora" else ""
+    await ctx.reply(f"AI 모델: {AI모델_목록[지금]} → **{AI모델_목록[고른]}**{덧}")
+    _로그(ctx, "AI모델변경", 고른)
+
 
 @bot.command()
 @관리자만
