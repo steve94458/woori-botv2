@@ -2319,6 +2319,112 @@ async def 판별(ctx, 대상: discord.Member = None):
     _로그(ctx, "판별", 대상.display_name)
 
 
+# ------------------------------------------------------------
+# 말투 흉내 — 서버 채팅으로 학습한 LoRA(Cloudflare Workers AI)가 그 사람 말투로 다음 채팅 한 줄 (`!말투`, 2026-12-08)
+#   학습·올리기는 `말투학습/`(깃엔 없음). 프롬프트 모양은 학습 데이터와 같게: '### 마크 서버 #채널' + '이름: 내용' 줄들 + '이름:'
+# ------------------------------------------------------------
+말투_LoRA = "woori-talk-1208-1223"
+말투_모델 = "@cf/mistral/mistral-7b-instruct-v0.2-lora"
+말투_훑기 = 80            # 지금 채널에서 볼 최근 메시지 수
+말투_글자 = 1300          # 프롬프트에 넣을 대화 최대 글자 (학습 덩어리 1,400자)
+말투_시도 = 4             # 빈 줄·[사진]만 나오면 다시
+_말투이름표 = None
+
+
+def _말투이름(사용자):
+    """학습 데이터와 같은 이름 — 말투학습/이름.json 으로 바꾼 사람은 그 이름, 아니면 전역 이름"""
+    global _말투이름표
+    if _말투이름표 is None:
+        try:
+            with open(os.path.join(BASE_DIR, "말투학습", "이름.json"), encoding="utf-8") as f:
+                _말투이름표 = json.load(f)
+        except (OSError, ValueError):
+            _말투이름표 = {}
+    return _말투이름표.get(str(사용자.id)) or 사용자.global_name or 사용자.name
+
+
+def _말투정리(m):
+    """메시지 → 학습 때와 같은 모양의 한 줄 내용 (못 쓰면 None)"""
+    t = m.content or ""
+    if m.author.bot or m.type not in (discord.MessageType.default, discord.MessageType.reply):
+        return None
+    if t[:1] in "!/$?" and t and len(t) < 200:
+        return None
+    if len(t) > 600:
+        return None
+    for u in m.mentions:
+        t = re.sub(rf"<@!?{u.id}>", "@" + _말투이름(u), t)
+    t = re.sub(r"<@&\d+>", "@역할", t)
+    t = re.sub(r"<#(\d+)>", lambda x: "#" + getattr(bot.get_channel(int(x[1])), "name", "채널"), t)
+    t = re.sub(r"<a?:(\w+):\d+>", r":\1:", t)
+    t = re.sub(r"<t:\d+(:\w)?>", "[시간]", t)
+    t = re.sub(r"https?://\S+", "[링크]", t)
+    t = " ".join(t.split())
+    if not t:
+        t = "[스티커]" if m.stickers else ("[사진]" if m.attachments else "")
+    elif m.attachments:
+        t += " [사진]"
+    return t or None
+
+
+async def _말투생성(프롬프트):
+    계정, 토큰 = os.environ.get("CF_ACCOUNT_ID", ""), os.environ.get("CF_API_TOKEN", "")
+    if not 계정 or not 토큰:
+        raise RuntimeError("CF 키 없음")
+    async with httpx.AsyncClient(timeout=40) as c:
+        r = await c.post(f"https://api.cloudflare.com/client/v4/accounts/{계정}/ai/run/{말투_모델}",
+                         headers={"Authorization": f"Bearer {토큰}"},
+                         json={"prompt": 프롬프트, "raw": True, "lora": 말투_LoRA, "max_tokens": 80, "temperature": 0.9})
+    j = r.json()
+    if not j.get("success"):
+        raise RuntimeError(str(j.get("errors"))[:300])
+    return (j["result"].get("response") or "").split("\n")[0].strip()
+
+
+@bot.command(help="!말투 [이름/@유저] — 서버 채팅으로 학습한 AI가 이 채널 대화를 보고 그 사람 말투로 다음 채팅 한 줄 (비우면 나)")
+@commands.cooldown(1, 8, commands.BucketType.user)
+async def 말투(ctx, *, 대상: str = None):
+    if ctx.guild is None:
+        return await ctx.reply("말투는 서버 채널에서만 돼요.")
+    if not 대상:
+        이름 = _말투이름(ctx.author)
+    else:
+        m = re.fullmatch(r"<@!?(\d{15,21})>", 대상.strip())
+        멤버 = ctx.guild.get_member(int(m[1])) if m else None
+        if m and 멤버 is None:
+            return await ctx.reply("그 유저를 서버에서 찾지 못했어요.")
+        if 멤버 and 멤버.bot:
+            return await ctx.reply("봇 말투는 흉내 못 내요.")
+        이름 = _말투이름(멤버) if 멤버 else " ".join(대상.split())[:32]
+    async with ctx.typing():
+        줄들, 글자 = [], 0
+        async for m in ctx.channel.history(limit=말투_훑기, before=ctx.message):
+            t = _말투정리(m)
+            if t is None:
+                continue
+            줄 = f"{_말투이름(m.author)}: {t}"
+            if 글자 + len(줄) > 말투_글자:
+                break
+            줄들.append(줄)
+            글자 += len(줄) + 1
+        줄들.reverse()
+        프롬프트 = f"### 마크 서버 #{ctx.channel.name}\n" + "".join(x + "\n" for x in 줄들) + f"{이름}:"
+        답 = ""
+        try:
+            for _ in range(말투_시도):
+                답 = await _말투생성(프롬프트)
+                if 답 and 답 not in ("[사진]", "[스티커]", "[링크]"):
+                    break
+        except Exception as e:
+            print(f"말투 실패: {e}")
+            return await ctx.reply("AI가 지금 답을 못 했어요. 잠시 후 다시 해 주세요.")
+    if not 답 or 답 in ("[사진]", "[스티커]", "[링크]"):
+        return await ctx.reply(f"🤖 {이름}: …(할 말이 없대요)", allowed_mentions=discord.AllowedMentions.none())
+    await ctx.reply(f"🤖 **{discord.utils.escape_markdown(이름)}** (AI 흉내): {답[:500]}",
+                    allowed_mentions=discord.AllowedMentions.none())
+    _로그(ctx, "말투", 이름)
+
+
 def _소개대상(ctx, 글):
     """멘션·ID → (user_id, 멤버 또는 None). 못 읽으면 (None, None)"""
     m = re.fullmatch(r"<@!?(\d{15,21})>|(\d{15,21})", (글 or "").strip())
