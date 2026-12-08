@@ -3769,6 +3769,41 @@ def _bing검색(q, news):
     return 결과
 
 
+타빌리_막힘초 = 3600          # 한도 끝·키 오류면 이만큼 Tavily 를 건너뛰고 네이버·Bing 으로
+_타빌리_막힘 = 0.0
+
+
+def _env값(이름):
+    """봇 폴더 .env 를 바로 읽는다 — 봇이 켜진 뒤 넣은 키도 재시작 없이 쓰게"""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), encoding="utf-8") as f:
+            for 줄 in f:
+                k, _, v = 줄.partition("=")
+                if k.strip() == 이름:
+                    return v.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return ""
+
+
+def _타빌리검색(q, news):
+    """Tavily 검색 API (키는 .env TAVILY_API_KEY — 비어 있으면 안 씀). 결과마다 정리된 본문 일부를 준다"""
+    global _타빌리_막힘
+    키 = os.environ.get("TAVILY_API_KEY", "").strip() or _env값("TAVILY_API_KEY")
+    if not 키 or time.time() < _타빌리_막힘:
+        return []
+    r = httpx.post("https://api.tavily.com/search", headers={"Authorization": f"Bearer {키}"}, timeout=15,
+                   json={"query": q, "topic": "news" if news else "general", "search_depth": "basic",
+                         "max_results": 검색_결과수})
+    if r.status_code in (401, 403, 429, 432, 433):              # 키 오류·한도 끝
+        _타빌리_막힘 = time.time() + 타빌리_막힘초
+        raise RuntimeError(f"Tavily HTTP {r.status_code}")
+    r.raise_for_status()
+    return [(x.get("title") or x.get("url", ""), x.get("url", ""),
+             f"[{urlparse(x.get('url', '')).hostname}] " + " ".join(str(x.get("content") or "").split()))
+            for x in r.json().get("results") or [] if x.get("url")]
+
+
 def 웹검색(query, news=False):
     if BeautifulSoup is None:
         return "검색 기능에 필요한 beautifulsoup4 가 설치되어 있지 않습니다."
@@ -3776,20 +3811,21 @@ def 웹검색(query, news=False):
     if not q:
         return "검색어가 비어 있습니다."
     한글 = bool(re.search(r"[가-힣]", q))
-    순서 = [_네이버검색, _bing검색] if 한글 else [_bing검색, _네이버검색]
+    순서 = [_타빌리검색] + ([_네이버검색, _bing검색] if 한글 else [_bing검색, _네이버검색])
     결과, 오류 = [], None
     for 검색 in 순서:
         try:
             결과 = 검색(q, bool(news))
         except Exception as e:
             오류 = e
+            print(f"[{datetime.now()}] 웹검색 {검색.__name__} 실패: {e}")
             continue
         if len(결과) >= 2:
             break
     if not 결과:
         return f"'{q}' 검색 결과를 찾지 못했습니다." + (f" ({오류})" if 오류 else "")
     return f"'{q}' {'뉴스 ' if news else ''}검색 결과 (오늘 {datetime.now():%Y-%m-%d}):\n" + "\n".join(
-        f"{i}. {t[:120]}\n   {u}\n   {요약[:250]}" for i, (t, u, 요약) in enumerate(결과, 1))
+        f"{i}. {t[:120]}\n   {u}\n   {요약[:400]}" for i, (t, u, 요약) in enumerate(결과, 1))
 
 
 def _공개주소인가(호스트):
