@@ -3897,6 +3897,83 @@ def 웹페이지읽기(url):
 
 
 # ============================================================
+# 서버 채팅 검색 — 봇 폴더 서버채팅.db (말투학습/색인만들기.py 로 만들고, 봇이 새 채팅을 이어 넣음)
+#   스레드툴이라 부를 때마다 읽기 전용 연결을 새로 연다.
+# ============================================================
+서버채팅_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "서버채팅.db")
+서버채팅_최대 = 30           # 한 번에 돌려줄 맞은 줄 수 최대
+서버채팅_앞뒤 = 2            # 맞은 줄마다 같은 채널 앞뒤 몇 줄
+서버채팅_글자 = 7000         # 결과 글 최대
+
+서버채팅검색_선언 = _선언(
+    "search_server_chat",
+    "이 디스코드 서버의 예전 채팅 기록(공개 채널, 2025-08 부터)을 찾는다. '누가 저번에 뭐라 했지', '그거 언제 있었지', "
+    "'○○가 자주 하는 말' 같은 서버 얘기에 쓴다. 맞은 줄마다 날짜·채널·앞뒤 대화가 온다. "
+    "낱말 여러 개는 모두 들어간 줄만. 못 찾으면 낱말을 짧게·다르게 바꿔 다시 찾는다. 채팅을 길게 그대로 옮기지 말고 요약해서 답한다.",
+    {"query": {"type": "string", "description": "찾을 낱말(띄어 쓰면 모두 포함). 사람만 볼 땐 비워도 됨"},
+     "person": {"type": "string", "description": "이 사람이 쓴 것만 (서버 이름 일부)"},
+     "channel": {"type": "string", "description": "이 채널만 (채널 이름 일부)"},
+     "order": {"type": "string", "enum": ["new", "old"], "description": "new 최근 것부터(기본), old 처음 것부터 ('언제 처음' 질문)"},
+     "limit": {"type": "integer", "description": f"맞은 줄 수 (기본 12, 최대 {서버채팅_최대})"}},
+)
+
+
+def 서버채팅검색(query="", person="", channel="", order="new", limit=12):
+    if not os.path.exists(서버채팅_DB):
+        return "서버 채팅 색인이 아직 없습니다."
+    낱말 = [w for w in str(query or "").split() if w][:6]
+    person, channel = str(person or "").strip(), str(channel or "").strip()
+    if not 낱말 and not person:
+        return "query 나 person 중 하나는 있어야 합니다."
+    limit = max(1, min(int(limit or 12), 서버채팅_최대))
+    조건, 값 = [], []
+    for w in 낱말:
+        조건.append("c.content LIKE ? ESCAPE '\\'")
+        값.append("%" + re.sub(r"([%_\\])", r"\\\1", w) + "%")
+    if person:
+        조건.append("c.name LIKE ?")
+        값.append(f"%{person}%")
+    if channel:
+        조건.append("ch.name LIKE ?")
+        값.append(f"%{channel}%")
+    db = sqlite3.connect(f"file:{서버채팅_DB}?mode=ro", uri=True, timeout=10)
+    try:
+        어디 = " AND ".join(조건)
+        총 = db.execute(f"SELECT count(*) FROM chat c JOIN channels ch USING(channel_id) WHERE {어디}", 값).fetchone()[0]
+        if not 총:
+            return "맞는 채팅이 없습니다. 낱말을 줄이거나 바꿔 보세요."
+        맞음 = db.execute(f"SELECT c.id, c.channel_id, ch.name FROM chat c JOIN channels ch USING(channel_id) WHERE {어디} "
+                        f"ORDER BY c.id {'ASC' if order == 'old' else 'DESC'} LIMIT ?", 값 + [limit]).fetchall()
+        from datetime import timezone
+        KST = timezone(timedelta(hours=9))
+        덩어리, 본 = [], set()
+        for mid, cid, 채널이름 in 맞음:
+            if mid in 본:
+                continue
+            앞 = db.execute("SELECT id, name, t, content FROM chat WHERE channel_id = ? AND id < ? ORDER BY id DESC LIMIT ?",
+                           (cid, mid, 서버채팅_앞뒤)).fetchall()[::-1]
+            뒤 = db.execute("SELECT id, name, t, content FROM chat WHERE channel_id = ? AND id >= ? ORDER BY id LIMIT ?",
+                           (cid, mid, 서버채팅_앞뒤 + 1)).fetchall()
+            줄들 = []
+            for i, 누구, t, 말 in 앞 + 뒤:
+                if i in 본:
+                    continue
+                본.add(i)
+                줄들.append(f"{'▶' if i == mid else ' '} {누구}: {말[:300]}")
+            날 = datetime.fromisoformat(뒤[0][2]).astimezone(KST).strftime("%Y-%m-%d %H:%M")
+            덩어리.append(f"[{날} #{채널이름}]\n" + "\n".join(줄들))
+        글 = f"맞은 줄 {총}개 중 {len(맞음)}개 ({'처음' if order == 'old' else '최근'}부터, ▶ = 맞은 줄)\n\n"
+        for d in 덩어리:
+            if len(글) + len(d) > 서버채팅_글자:
+                글 += "…(더 있음, 낱말을 좁혀 보세요)"
+                break
+            글 += d + "\n\n"
+        return 글.strip()
+    finally:
+        db.close()
+
+
+# ============================================================
 # AI 프롬프트 — 대화하는 유저 본인의 AI 성격·말투를 바꾼다 (!AI프롬포트 와 같은 칸)
 # ============================================================
 
@@ -4593,7 +4670,7 @@ def 내_레버리지(user_id):
     TRPG정보_선언, TRPG시트_선언, TRPG생성_선언, TRPG판정_선언, TRPG공격_선언,
     TRPG피해_선언, TRPG_NPC_선언, TRPG이니시_선언, TRPG치료_선언,
     TRPG과거_선언, TRPG사이버_선언, TRPG넷_선언, TRPG운전_선언, TRPG격투_선언, TRPG연동_선언,
-    웹검색_선언, 웹페이지_선언, AI프롬프트_선언,
+    웹검색_선언, 웹페이지_선언, AI프롬프트_선언, 서버채팅검색_선언,
 ]
 
 # user_id 를 봇이 직접 주입해야 하는 함수들
@@ -4664,6 +4741,7 @@ USER_ID_필요 = {
     "trpg_lifepath": TRPG과거, "trpg_cyber": TRPG사이버, "trpg_net": TRPG넷,
     "trpg_drive": TRPG운전, "trpg_melee": TRPG격투, "trpg_link": TRPG연동,
     "web_search": 웹검색, "read_webpage": 웹페이지읽기, "ai_prompt": AI프롬프트,
+    "search_server_chat": 서버채팅검색,
 }
 
 # TRPG 는 RPG 점검 스위치와 따로 논다

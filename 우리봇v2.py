@@ -942,7 +942,7 @@ AI_최대툴횟수 = 5                                              # 한 메시
 AI_툴예고 = re.compile(r"(검색|찾아|찾기|알아|조회|확인|호출|불러|읽어|열어|틀어|넣어|재생|받아|다운)[^\n.!?~]{0,10}?"
                      r"(볼게|볼께|볼게요|겠|드릴|할게|할께|줄게|줄께|올게|올께)|툴[을를]?\s*(호출|쓸|사용)")
 AI_툴재촉 = "(시스템: 방금 툴을 쓰겠다고만 하고 실제로 부르지 않았다. 말하지 말고 지금 바로 알맞은 툴을 호출해라.)"
-스레드툴 = {"download_song", "search_pixiv", "web_search", "read_webpage",
+스레드툴 = {"download_song", "search_pixiv", "web_search", "read_webpage", "search_server_chat",
           "mc_player_info", "mc_online_players", "mc_all_players", "mc_player_inventory", "mc_link_account", "get_mc_server_status"}   # DB 를 안 쓰고 오래 걸리는 툴
 
 
@@ -963,6 +963,11 @@ async def on_message(message):
             if 명령 and 명령.name in DM_관리자_명령 and _관리자_유저(message.author):
                 await bot.process_commands(message)
         return
+
+    try:
+        _채팅색인넣기(message)
+    except Exception as e:
+        print(f"[{datetime.now()}] 채팅 색인 넣기 실패: {e}")
  
     cursor.execute("SELECT * FROM allowed_channels")
     channels = cursor.fetchall()
@@ -1014,6 +1019,9 @@ async def on_message(message):
                 if 기억라벨:
                     프롬프트 += (f" 이 사용자의 장기 기억 라벨: {기억라벨}. 내용은 여기 없으니 지금 대화에 필요한 라벨이 있으면"
                               f" recall 툴에 그 번호(memory_ids)를 넣어 열어 보고 답해라. 필요 없으면 열지 마라.")
+                프롬프트 += _서버요약글()
+                if _AI모델() == "style":
+                    프롬프트 += _말투예시글()
  
                 AI설정 = types.GenerateContentConfig(
                     system_instruction=프롬프트,
@@ -1144,6 +1152,8 @@ async def on_ready():
     채굴기_새로고침()
     코인시세갱신.start()
     RPG.시작(bot)                       # 재시작 전 RPG 전투도 여기서 되살린다
+    if not 서버요약갱신.is_running():
+        서버요약갱신.start()
     try:
         await 음악복원()               # 재시작 전 음악방송을 같은 자리부터 이어서 튼다
     except Exception as e:
@@ -2336,7 +2346,8 @@ async def 판별(ctx, 대상: discord.Member = None):
 _말투이름표 = None
 
 # AI 채팅 모델 (!AI모델변경, 관리자) — bot_settings 의 ai_model
-AI모델_목록 = {"gemini": "제미나이 3.5 플래시 라이트", "lora": "LoRA (서버 말투 섞기)"}
+AI모델_목록 = {"gemini": "제미나이 3.5 플래시 라이트", "style": "제미나이 + 서버 말투", "lora": "LoRA (서버 채팅 학습 모델)"}
+AI모델_사용법 = "`!AI모델변경 [제미나이 3.5 플래시 라이트/서버말투/LoRA]`"
 cursor.execute("CREATE TABLE IF NOT EXISTS bot_settings (key TEXT PRIMARY KEY, value TEXT)")
 conn.commit()
 
@@ -2347,11 +2358,13 @@ def _AI모델():
 
 
 def _AI모델고르기(글):
-    글 = re.sub(r"[\s.\-_]", "", (글 or "").lower())
+    글 = re.sub(r"[\s.\-_+]", "", (글 or "").lower())
     if not 글:
         return None
-    if 글 in ("lora", "로라", "말투", "서버말투"):
+    if 글 in ("lora", "로라"):
         return "lora"
+    if "말투" in 글 or 글 in ("style", "스타일"):
+        return "style"
     if 글.startswith(("제미나이", "제미니", "gemini", "플래시", "플래쉬", "flash")):
         return "gemini"
     return None
@@ -2370,6 +2383,192 @@ async def _말투AI답(message):
         await message.channel.send(답[:1900], allowed_mentions=discord.AllowedMentions.none())
 
 
+# ------------------------------------------------------------
+# 서버 채팅 색인·요약집 (2026-12-08) — 봇 폴더 서버채팅.db(`말투학습/색인만들기.py`), 서버요약.json(`말투학습/요약만들기.py`)
+#   색인: channels 표 채널의 사람 채팅을 on_message 가 바로 넣고(명령어·봇·excluded 빼고, 링크·번호·메일 가림), 지우면 빼고 고치면 고침,
+#         켤 때 꺼져 있던 동안 것을 따라잡음. AI 툴 search_server_chat(tools.py `서버채팅검색`)이 읽는다.
+#   요약집: AI 채팅 시스템 프롬프트에 늘 붙임. `서버요약갱신`이 `서버요약_주기일`마다 새 채팅만 보고 고친다.
+#   서버말투 모드(!AI모델변경 서버말투): 색인에서 무작위 대화 토막을 뽑아 말투 예시로 붙임.
+# ------------------------------------------------------------
+채팅색인_DB = os.path.join(BASE_DIR, "서버채팅.db")
+서버요약_파일 = os.path.join(BASE_DIR, "서버요약.json")
+서버요약_주기일 = 7
+서버요약_새글최대 = 300_000      # 갱신 때 Gemini 에 넘길 새 채팅 글자 (넘으면 최근 것만)
+서버요약_모델 = ("gemini-3.5-flash", "gemini-3.5-flash-lite")
+말투예시_토막 = 4                 # 서버말투 모드 예시 대화 토막 수
+말투예시_줄 = 14                  # 토막마다 줄 수
+채팅색인_따라잡기최대 = 5000      # 켤 때 채널마다 따라잡을 최대 메시지
+_색인 = None
+_색인채널, _색인빼기 = set(), set()
+_서버요약캐시 = (None, None)
+_색인따라잡음 = False
+
+
+def _색인열기():
+    global _색인, _색인채널, _색인빼기
+    if _색인 is None and os.path.exists(채팅색인_DB):
+        _색인 = sqlite3.connect(채팅색인_DB, timeout=5)
+        _색인.execute("PRAGMA journal_mode=WAL")
+        _색인채널 = {r[0] for r in _색인.execute("SELECT channel_id FROM channels")}
+        _색인빼기 = {r[0] for r in _색인.execute("SELECT uid FROM excluded")}
+    return _색인
+
+
+def _채팅색인넣기(m, 커밋=True):
+    db = _색인열기()
+    if db is None or m.guild is None or str(m.channel.id) not in _색인채널 or str(m.author.id) in _색인빼기:
+        return
+    t = _말투정리(m, 최대=1500)
+    if t is None:
+        return
+    db.execute("INSERT OR REPLACE INTO chat VALUES (?, ?, ?, ?, ?, ?)",
+               (m.id, str(m.channel.id), str(m.author.id), _말투이름(m.author), m.created_at.isoformat(), t))
+    if 커밋:
+        db.commit()
+
+
+@bot.listen("on_raw_message_delete")
+async def _채팅색인삭제(p):
+    db = _색인열기()
+    if db is not None and str(p.channel_id) in _색인채널:
+        db.execute("DELETE FROM chat WHERE id = ?", (p.message_id,))
+        db.commit()
+
+
+@bot.listen("on_raw_bulk_message_delete")
+async def _채팅색인여럿삭제(p):
+    db = _색인열기()
+    if db is not None and str(p.channel_id) in _색인채널:
+        db.executemany("DELETE FROM chat WHERE id = ?", [(i,) for i in p.message_ids])
+        db.commit()
+
+
+@bot.listen("on_raw_message_edit")
+async def _채팅색인수정(p):
+    db = _색인열기()
+    m = getattr(p, "message", None)
+    if db is None or m is None or str(p.channel_id) not in _색인채널:
+        return
+    if db.execute("SELECT 1 FROM chat WHERE id = ?", (p.message_id,)).fetchone():
+        db.execute("DELETE FROM chat WHERE id = ?", (p.message_id,))
+        _채팅색인넣기(m, 커밋=False)
+        db.commit()
+
+
+@bot.listen("on_ready")
+async def _채팅색인따라잡기():
+    """봇이 꺼져 있던 동안 올라온 채팅을 채널마다 넣는다 (켤 때 한 번)"""
+    global _색인따라잡음
+    db = _색인열기()
+    if db is None or _색인따라잡음:
+        return
+    _색인따라잡음 = True
+    합 = 0
+    for cid in list(_색인채널):
+        채널 = bot.get_channel(int(cid))
+        if 채널 is None:
+            continue
+        끝 = db.execute("SELECT max(id) FROM chat WHERE channel_id = ?", (cid,)).fetchone()[0]
+        try:
+            async for m in 채널.history(limit=채팅색인_따라잡기최대, after=discord.Object(끝) if 끝 else None, oldest_first=True):
+                _채팅색인넣기(m, 커밋=False)
+                합 += 1
+        except discord.HTTPException as e:
+            print(f"[{datetime.now()}] 채팅 색인 따라잡기 실패 #{채널}: {e}")
+        db.commit()
+    print(f"[{datetime.now()}] 채팅 색인 따라잡기: 메시지 {합}개 봄")
+
+
+def _서버요약():
+    global _서버요약캐시
+    try:
+        mt = os.path.getmtime(서버요약_파일)
+    except OSError:
+        return None
+    if _서버요약캐시[0] != mt:
+        try:
+            with open(서버요약_파일, encoding="utf-8") as f:
+                _서버요약캐시 = (mt, json.load(f))
+        except (OSError, ValueError):
+            return None
+    return _서버요약캐시[1]
+
+
+def _서버요약글():
+    요약 = _서버요약()
+    if not 요약 or not 요약.get("text"):
+        return ""
+    return ("\n\n[이 디스코드 서버 요약집 — 배경지식이다. 사람·밈·옛날 일 얘기가 나오면 참고하되 통째로 읊지 말고, "
+            "사람을 비하하거나 민감한 걸 추측하지 마라. 더 자세한 옛 채팅이 필요하면 search_server_chat 툴로 찾아라.]\n" + 요약["text"])
+
+
+def _말투예시글():
+    db = _색인열기()
+    if db is None:
+        return ""
+    처음, 끝 = db.execute("SELECT min(id), max(id) FROM chat").fetchone()
+    if not 처음:
+        return ""
+    토막들 = []
+    for _ in range(말투예시_토막 * 3):
+        if len(토막들) >= 말투예시_토막:
+            break
+        row = db.execute("SELECT id, channel_id FROM chat WHERE id >= ? ORDER BY id LIMIT 1", (random.randint(처음, 끝),)).fetchone()
+        if not row:
+            continue
+        줄들 = [f"{n}: {c}" for n, c in db.execute(
+            "SELECT name, content FROM chat WHERE channel_id = ? AND id >= ? ORDER BY id LIMIT ?", (row[1], row[0], 말투예시_줄 * 2))
+            if len(c) <= 150][:말투예시_줄]
+        if len(줄들) >= 6:
+            토막들.append("\n".join(줄들))
+    if not 토막들:
+        return ""
+    return ("\n\n[서버 말투 모드] 아래는 이 서버 사람들 실제 채팅 몇 토막이다. 너도 이 사람들처럼 써라: 짧게 끊어서, 반말, "
+            "ㅋㅋ·ㅇㅇ·ㄹㅇ 같은 줄임말, 맞춤법 덜 신경 쓴 채팅체. 특정 한 사람 흉내가 아니라 여러 말투가 섞인 이 서버 사람처럼. "
+            "예시 내용을 그대로 베끼거나 예시 얘기를 꺼내지는 마라. 툴 결과 같은 정보는 정확하게 전하되 말투만 이렇게, 길게 늘어놓지 마라.\n"
+            + "\n---\n".join(토막들))
+
+
+@tasks.loop(hours=6)
+async def 서버요약갱신():
+    요약, db = _서버요약(), _색인열기()
+    if not 요약 or db is None:
+        return
+    if time.time() - datetime.fromisoformat(요약["at"]).timestamp() < 서버요약_주기일 * 86400:
+        return
+    채널 = dict(db.execute("SELECT channel_id, name FROM channels"))
+    끝 = db.execute("SELECT max(id) FROM chat").fetchone()[0] or 요약["until_id"]
+    덩어리 = []
+    for cid, 이름 in 채널.items():
+        줄들 = [f"{n}: {c[:300]}" for n, c in db.execute(
+            "SELECT name, content FROM chat WHERE channel_id = ? AND id > ? AND id <= ? ORDER BY id", (cid, 요약["until_id"], 끝))]
+        if 줄들:
+            덩어리.append(f"[#{이름}]\n" + "\n".join(줄들))
+    새글 = "\n\n".join(덩어리)[-서버요약_새글최대:]
+    새요약 = 요약["text"]
+    if len(새글) > 2000:
+        글 = ("아래는 한 마인크래프트 디스코드 서버의 '서버 요약집'과, 그 뒤 일주일 동안 올라온 새 채팅이야. 새 채팅을 반영해서 요약집을 고쳐 써 줘. "
+             "같은 형식(## 서버 소개 / ## 사람 / ## 밈·유행어 / ## 있었던 일 / ## 분위기·말투), 한국어 5000자 이내. 새 사람·새 밈·새 사건은 넣고, "
+             f"오래된 건 줄여도 돼. 있었던 일엔 날짜(오늘 {datetime.now():%Y-%m-%d} 기준 지난 일주일). "
+             "규칙: 전화번호·주소·학교 이름·실명·외모·건강·가족·성적 지향·종교·정치 같은 민감한 건 절대 적지 마. 비하·놀림 말고 친구끼리 웃으며 볼 수 있게. "
+             "근거 없는 추측 금지.\n\n# 지금 요약집\n" + 요약["text"] + "\n\n# 새 채팅\n" + 새글)
+        새요약 = None
+        for 모델 in 서버요약_모델:
+            try:
+                응답 = await asyncio.get_running_loop().run_in_executor(None, lambda: 제미나이요청(model=모델, contents=글))
+                새요약 = (응답.text or "").strip() or None
+            except Exception as e:
+                print(f"[{datetime.now()}] 서버 요약 갱신 {모델} 실패: {e}")
+            if 새요약:
+                break
+        if not 새요약:
+            return                       # 6시간 뒤 다시
+    with open(서버요약_파일, "w", encoding="utf-8") as f:
+        json.dump({"text": 새요약, "until_id": 끝, "at": datetime.now().astimezone().isoformat(timespec="seconds")},
+                  f, ensure_ascii=False, indent=1)
+    print(f"[{datetime.now()}] 서버 요약집 갱신 ({len(새글):,}자 반영)")
+
+
 def _말투이름(사용자):
     """학습 데이터와 같은 이름 — 말투학습/이름.json 으로 바꾼 사람은 그 이름, 아니면 전역 이름"""
     global _말투이름표
@@ -2382,14 +2581,14 @@ def _말투이름(사용자):
     return _말투이름표.get(str(사용자.id)) or 사용자.global_name or 사용자.name
 
 
-def _말투정리(m, 봇포함=False):
+def _말투정리(m, 봇포함=False, 최대=600):
     """메시지 → 학습 때와 같은 모양의 한 줄 내용 (못 쓰면 None). 봇포함이면 이 봇이 쓴 글도(LoRA AI 채팅 앞 대화)"""
     t = m.content or ""
     if (m.author.bot and not (봇포함 and m.author == bot.user)) or m.type not in (discord.MessageType.default, discord.MessageType.reply):
         return None
     if t[:1] in "!/$?" and t and len(t) < 200:
         return None
-    if len(t) > 600:
+    if len(t) > 최대:
         return None
     for u in m.mentions:
         t = re.sub(rf"<@!?{u.id}>", "@" + _말투이름(u), t)
@@ -2398,6 +2597,8 @@ def _말투정리(m, 봇포함=False):
     t = re.sub(r"<a?:(\w+):\d+>", r":\1:", t)
     t = re.sub(r"<t:\d+(:\w)?>", "[시간]", t)
     t = re.sub(r"https?://\S+", "[링크]", t)
+    t = re.sub(r"01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}", "[번호]", t)
+    t = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+", "[메일]", t)
     t = " ".join(t.split())
     if not t:
         t = "[스티커]" if m.stickers else ("[사진]" if m.attachments else "")
@@ -6584,16 +6785,17 @@ async def 경고제거(ctx, target: 관리멤버=None):
         await ctx.reply(f"{target.name}님의 경고 횟수가 최기화되었습니다!")
         print(f"[{datetime.now()} {ctx.author}가 !경고제거] {target.name}의 경고 초기화 완료")
 
-@bot.command(help="(관리자) !AI모델변경 [제미나이 3.5 플래시 라이트/LoRA] — AI 채널 대답 모델 바꾸기. LoRA 는 서버 채팅 말투를 섞어 짧게 답함(툴·기억 없음)")
+@bot.command(help="(관리자) !AI모델변경 [제미나이 3.5 플래시 라이트/서버말투/LoRA] — AI 채널 대답 모델 바꾸기. 서버말투 = 제미나이가 서버 말투를 섞어 답함, LoRA = 서버 채팅 학습 모델(툴·기억 없음)")
 @관리자만
 async def AI모델변경(ctx, *, 모델: str = None):
     지금 = _AI모델()
     고른 = _AI모델고르기(모델)
     if 고른 is None:
-        return await ctx.reply(f"지금 AI 모델: **{AI모델_목록[지금]}**\n사용법: `!AI모델변경 [제미나이 3.5 플래시 라이트/LoRA]`")
+        return await ctx.reply(f"지금 AI 모델: **{AI모델_목록[지금]}**\n사용법: {AI모델_사용법}")
     cursor.execute("INSERT INTO bot_settings VALUES ('ai_model', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (고른,))
     conn.commit()
-    덧 = "\n서버 채팅으로 학습한 말투로 짧게 답해요. 툴(노래·주식·검색 등)과 기억은 안 써요." if 고른 == "lora" else ""
+    덧 = {"lora": "\n서버 채팅으로 학습한 말투로 짧게 답해요. 툴(노래·주식·검색 등)과 기억은 안 써요.",
+          "style": "\n제미나이가 서버 채팅 예시를 보고 서버 사람들 말투를 섞어 답해요. 툴·기억은 그대로 써요."}.get(고른, "")
     await ctx.reply(f"AI 모델: {AI모델_목록[지금]} → **{AI모델_목록[고른]}**{덧}")
     _로그(ctx, "AI모델변경", 고른)
 
