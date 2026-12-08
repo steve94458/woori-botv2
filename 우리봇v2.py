@@ -936,6 +936,7 @@ def _AI가볼그림(첨부):
         return None
 
 
+AI_최대첨부그림 = 10                                           # AI 채팅에 한 메시지로 보낼 수 있는 그림 수 (디코 첨부 최대 10)
 AI_최대툴횟수 = 5                                              # 한 메시지에서 툴을 이어 부를 수 있는 횟수
 # 툴을 부르겠다고 말만 하고 안 부른 답 — 한 번 더, 이번엔 툴을 꼭 부르게(ANY) 시킨다 (flash-lite 가 자주 그럼, 2026-12-08)
 AI_툴예고 = re.compile(r"(검색|찾아|찾기|알아|조회|확인|호출|불러|읽어|열어|틀어|넣어|재생|받아|다운)[^\n.!?~]{0,10}?"
@@ -985,17 +986,18 @@ async def on_message(message):
                 첨부파일 = None
  
                 # ===== 1. 메시지 준비 =====
-                if message.attachments:
-                    이미지 = message.attachments[0]
-                    이미지데이터 = await loop.run_in_executor(None, lambda: httpx.get(이미지.url).content)
- 
-                    새메시지 = types.Content(role="user", parts=[
-                        types.Part(inline_data=types.Blob(
-                            mime_type=이미지.content_type,
-                            data=이미지데이터
-                        )),
-                        types.Part(text=message.content or "이 이미지 설명해줘")
-                    ])
+                그림들 = [a for a in message.attachments
+                        if (a.content_type or "").startswith("image/")
+                        or a.filename.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".gif"))][:AI_최대첨부그림]
+                if 그림들:                       # 그림 여러 장 — 전엔 첫 장만 보냈음 (2026-12-08)
+                    조각들 = []
+                    for a in 그림들:
+                        데이터 = await a.read()
+                        줄인것 = await loop.run_in_executor(None, _AI가볼그림, {"filename": a.filename, "data": 데이터})
+                        mime, 데이터 = 줄인것 or (a.content_type or "image/png", 데이터)
+                        조각들.append(types.Part(inline_data=types.Blob(mime_type=mime, data=데이터)))
+                    글 = message.content or ("이 이미지 설명해줘" if len(그림들) == 1 else f"이 이미지 {len(그림들)}장 설명해줘")
+                    새메시지 = types.Content(role="user", parts=조각들 + [types.Part(text=글)])
                 else:
                     새메시지 = types.Content(role="user", parts=[types.Part(text=message.content)])
  
