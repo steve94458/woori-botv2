@@ -25,6 +25,7 @@ import math
 import RPG
 import inspect
 import TRPG
+import 백업 as 백업모듈   # bot.db 등 매일 백업 (cron 이 돌리고 봇은 !백업·실패 알림)
 import 주식 as 주식모듈   # 주가 엔진·ETF·차트·레버리지·배당/예약 주문 (!주식 명령과 이름이 겹쳐서 별명)
 import sys
 import json
@@ -1154,6 +1155,8 @@ async def on_ready():
     RPG.시작(bot)                       # 재시작 전 RPG 전투도 여기서 되살린다
     if not 서버요약갱신.is_running():
         서버요약갱신.start()
+    if not 백업감시.is_running():
+        백업감시.start()
     try:
         await 음악복원()               # 재시작 전 음악방송을 같은 자리부터 이어서 튼다
     except Exception as e:
@@ -4876,7 +4879,7 @@ DM_명령 = 프롬포트관리_명령 | {"!help", "!픽시브", "!픽시브설�
 # 관리자는 DM 에서 이것도 쓸 수 있다 (명령 이름, 별칭은 bot.get_command 가 풀어줌). 새 관리자 명령은 여기에도 넣는다
 DM_관리자_명령 = {
     "역할지급", "화이트리스트", "킥", "밴", "돈주기", "압류", "채널", "AI채널", "파산", "db확인", "경고", "경고제거",
-    "AI기억비우기", "AI모델변경", "명령실행", "대출차단해제", "주식제거", "채굴기제거", "시세조정", "유통량",
+    "AI기억비우기", "AI모델변경", "백업", "명령실행", "대출차단해제", "주식제거", "채굴기제거", "시세조정", "유통량",
     "주식추가", "채굴기추가", "업종", "배당", "시스템", "마크연동", "서버켜기", "서버끄기",
 }
 
@@ -6798,6 +6801,62 @@ async def AI모델변경(ctx, *, 모델: str = None):
           "style": "\n제미나이가 서버 채팅 예시를 보고 서버 사람들 말투를 섞어 답해요. 툴·기억은 그대로 써요."}.get(고른, "")
     await ctx.reply(f"AI 모델: {AI모델_목록[지금]} → **{AI모델_목록[고른]}**{덧}")
     _로그(ctx, "AI모델변경", 고른)
+
+
+# ---------- 백업 (백업.py — cron 이 매일 04:30 에 돌림) ----------
+백업_늦음시간 = 30          # 마지막 성공이 이보다 오래되면(시간) 관리자 DM
+_백업알림한 = set()
+
+
+@tasks.loop(hours=1)
+async def 백업감시():
+    상태 = 백업모듈.상태읽기()
+    문제 = None
+    if 상태.get("last_error"):
+        문제 = ("오류", 상태["last_error"])
+    elif 상태.get("last_ok"):
+        if datetime.now() - datetime.fromisoformat(상태["last_ok"]) > timedelta(hours=백업_늦음시간):
+            문제 = ("늦음", 상태["last_ok"])
+    else:
+        문제 = ("없음", "")
+    if 문제 and 문제 not in _백업알림한:
+        _백업알림한.add(문제)
+        글 = {"오류": f"마지막 백업이 실패했어요: `{문제[1][:300]}`",
+             "늦음": f"마지막 성공한 백업이 {문제[1]} 이에요 ({백업_늦음시간}시간 넘음 — cron 확인 필요)",
+             "없음": "백업 기록이 없어요"}[문제[0]]
+        print(f"[{datetime.now()}] 백업 경고: {글}")
+        await _서버감시알림("💾 **백업 경고**\n" + 글 + "\n`!백업 지금` 으로 바로 돌려 볼 수 있어요.")
+
+
+@백업감시.before_loop
+async def _백업감시준비():
+    await bot.wait_until_ready()
+
+
+@bot.command(help="봇 데이터 백업 상태를 봅니다 (관리자). !백업 지금 / !백업 목록")
+@관리자만
+async def 백업(ctx, 할일: str = ""):
+    if 할일 == "지금":
+        msg = await ctx.reply("💾 백업 중…")
+        try:
+            요약 = await asyncio.get_event_loop().run_in_executor(None, 백업모듈.백업하기)
+        except Exception as e:
+            await msg.edit(content=f"❌ 백업 실패: `{type(e).__name__}: {str(e)[:300]}`")
+            return
+        _백업알림한.clear()
+        await msg.edit(content="✅ " + 요약)
+        _로그(ctx, "백업", "지금")
+        return
+    if 할일 == "목록":
+        목록 = 백업모듈.목록()
+        await ctx.reply("```\n" + ("\n".join(목록[-40:]) or "백업 없음") + "\n```")
+        return
+    상태 = 백업모듈.상태읽기()
+    글 = 상태.get("last_ok_text") or "아직 성공한 백업이 없어요"
+    if 상태.get("last_error"):
+        글 += f"\n\n⚠️ 마지막 실패: `{상태['last_error'][:300]}`"
+    글 += f"\n\n매일 04:30 자동 · 매일 {백업모듈.남길_매일}개 · 매주 {백업모듈.남길_매주}개 · 매달 {백업모듈.남길_매달}개 보관\n`!백업 지금` · `!백업 목록`"
+    await ctx.reply("💾 **백업**\n" + 글)
 
 
 @bot.command()
