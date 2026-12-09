@@ -940,9 +940,25 @@ def _AI가볼그림(첨부):
 AI_최대첨부그림 = 10                                           # AI 채팅에 한 메시지로 보낼 수 있는 그림 수 (디코 첨부 최대 10)
 AI_최대툴횟수 = 5                                              # 한 메시지에서 툴을 이어 부를 수 있는 횟수
 # 툴을 부르겠다고 말만 하고 안 부른 답 — 한 번 더, 이번엔 툴을 꼭 부르게(ANY) 시킨다 (flash-lite 가 자주 그럼, 2026-12-08)
-AI_툴예고 = re.compile(r"(검색|찾아|찾기|알아|조회|확인|호출|불러|읽어|열어|틀어|넣어|재생|받아|다운)[^\n.!?~]{0,10}?"
-                     r"(볼게|볼께|볼게요|겠|드릴|할게|할께|줄게|줄께|올게|올께)|툴[을를]?\s*(호출|쓸|사용)")
-AI_툴재촉 = "(시스템: 방금 툴을 쓰겠다고만 하고 실제로 부르지 않았다. 말하지 말고 지금 바로 알맞은 툴을 호출해라.)"
+AI_툴예고 = re.compile(r"(검색|찾아|찾기|알아|조회|확인|호출|불러|읽어|열어|틀어|넣어|재생|받아|다운|가져|보여|뽑아|뒤져|살펴|꺼내)"
+                     r"[^\n.!?~]{0,10}?(볼게|볼께|겠|드릴|할게|할께|줄게|줄께|올게|올께|테니)|툴[을를]?\s*(호출|쓸|사용)")
+# 이번 메시지에서 툴을 하나도 안 불렀는데 가져왔다고 하는 답 (2026-12-09 — '타비 일러스트 가져왔지롱' 하고 그림 없음)
+AI_툴거짓말 = re.compile(r"(가져|찾아|받아|뽑아)\s?왔|틀어\s?(놨|드렸)|(검색|찾아)\s?(해\s?)?봤")
+_AI가짜호출식 = None
+
+
+def AI_가짜호출():
+    """툴 이름(...)을 글로 쓴 것 — 'search_pixiv(query=...)'처럼 진짜 호출 대신 글에 적음 (2026-12-09)"""
+    global _AI가짜호출식
+    if _AI가짜호출식 is None:
+        이름들 = sorted((d.name for d in tools.모든_선언), key=len, reverse=True)
+        _AI가짜호출식 = re.compile(r"[\[`(]*\b(?:default_api\.)?(?:" + "|".join(map(re.escape, 이름들)) + r")\s*\([^\n]*?\)[\]`)]*")
+    return _AI가짜호출식
+
+
+AI_툴재촉 = ("(시스템: 방금 툴을 쓰겠다고만 하거나, 툴 이름을 글로 적거나, 부르지도 않고 가져왔다고 했다. 툴은 글로 쓰는 게 아니라"
+           " 함수 호출로 불러야 실제로 돈다. 말하지 말고 지금 바로 알맞은 툴을 함수 호출로 불러라.)")
+AI_재촉최대 = 2                                                # 한 메시지에서 다시 시키는 횟수
 스레드툴 = {"download_song", "search_pixiv", "web_search", "read_webpage", "search_server_chat",
           "mc_player_info", "mc_online_players", "mc_all_players", "mc_player_inventory", "mc_link_account", "get_mc_server_status"}   # DB 를 안 쓰고 오래 걸리는 툴
 
@@ -1044,9 +1060,10 @@ async def on_message(message):
                         model="gemini-3.5-flash-lite", config=설정, contents=내용)
 
                 내용 = 대화기록[user_id][-10:] + [새메시지]
-                재촉함 = False
+                재촉수 = 0
+                툴씀 = False
                 설정 = AI설정
-                for _ in range(AI_최대툴횟수 + 2):
+                for _ in range(AI_최대툴횟수 + AI_재촉최대 + 1):
                     response = await loop.run_in_executor(None, _요청, 내용, 설정)
                     설정 = AI설정
                     통합AI토큰 += response.usage_metadata.total_token_count or 0
@@ -1055,13 +1072,16 @@ async def on_message(message):
                              if getattr(part, "function_call", None)]
                     if not 호출들:
                         글 = "".join(part.text or "" for part in (후보.parts if 후보 and 후보.parts else []))
-                        if 재촉함 or not AI_툴예고.search(글):
+                        왜 = ("툴 이름을 글로 씀" if AI_가짜호출().search(글) else "툴 예고만 함" if AI_툴예고.search(글)
+                             else "안 부르고 가져왔다고 함" if not 툴씀 and AI_툴거짓말.search(글) else None)
+                        if not 왜 or 재촉수 >= AI_재촉최대:
                             break
-                        재촉함 = True                      # 예고만 하고 안 부름 — 이번엔 툴을 꼭 부르게
-                        print(f"[{datetime.now()}] AI 툴 예고만 함 — 다시 시킴: {글[:80]!r}")
+                        재촉수 += 1                        # 이번엔 툴을 꼭 부르게(ANY)
+                        print(f"[{datetime.now()}] AI {왜} — 다시 시킴: {글[:80]!r}")
                         내용 = 내용 + [후보, types.Content(role="user", parts=[types.Part(text=AI_툴재촉)])]
                         설정 = 꼭부름설정
                         continue
+                    툴씀 = True
                     응답들 = []
                     for 호출 in 호출들:
                         print(f"[{datetime.now()}] AI 함수 호출: {호출.name} {dict(호출.args or {})}")
@@ -1085,7 +1105,7 @@ async def on_message(message):
 
             # ===== 4. 응답 전송 =====
             try:
-                응답텍스트 = (response.text or "").strip() or "(응답이 비어있습니다)"
+                응답텍스트 = AI_가짜호출().sub("", response.text or "").strip() or "(응답이 비어있습니다)"
             except ValueError:
                 응답텍스트 = "(응답이 비어있습니다)"
  
