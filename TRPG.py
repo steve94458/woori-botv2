@@ -1893,6 +1893,8 @@ def RPG연동생성(user_id, 역할, 이름=None, 라이프패스=True):
 
 def 골드환전(user_id, 방향, 수량):
     """RPG 골드 ↔ TRPG 유로달러"""
+    if _RPG().환전_막기:
+        return False, _RPG().환전_막힘문구
     c = 캐릭터(user_id)
     if c is None:
         return False, "TRPG 캐릭터가 없습니다."

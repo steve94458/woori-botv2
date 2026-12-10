@@ -1974,6 +1974,8 @@ async def 로켓환전(request: Request):
     _쓰기요청_확인(request)
     uid = str(_로그인유저(request)["id"])
     _속도제한(("rocket-ex", uid), 2)
+    if RPG.환전_막기:
+        raise HTTPException(status_code=403, detail=RPG.환전_막힘문구)
     b = await request.json()
     try:
         x = int(b.get("sw"))
@@ -2028,6 +2030,8 @@ async def 로켓구매(request: Request):
     _쓰기요청_확인(request)
     uid = str(_로그인유저(request)["id"])
     _속도제한(("rocket-buy", uid), 2)
+    if RPG.환전_막기:
+        raise HTTPException(status_code=403, detail=RPG.환전_막힘문구)
     b = await request.json()
     try:
         x = int(b.get("sw"))

@@ -2383,7 +2383,7 @@ def 총자산(user_id):
     try:
         cursor.execute("SELECT COALESCE(gold, 0) FROM rpg_characters WHERE user_id = ?", (user_id,))
         row = cursor.fetchone()
-        if row:
+        if row and not _rpg().환전_막기:            # 환전이 막혀 있으면 골드는 돈으로 못 바꾸니 안 셈
             골드 = int(row[0]) * 골드_환율
     except sqlite3.OperationalError:
         pass
