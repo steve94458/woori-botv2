@@ -1938,6 +1938,8 @@ def _펫찾기(이름, user_id=None):
 #           오염도 100%에서 매 턴 오염감소씩. 맞은 적은 매 턴(층 시작 포함) 투여피해 더 (보스 ×0.5)
 #     보라: 그 적(방패 깨짐)은 못 움직이고 어떤 피해도 안 받음, 매 턴 끝 최대 × 보라깎기씩 깎이며 그때마다 내 최대체력·공격력 +보라강화
 #           (던전 끝까지, 보라최대까지 — `전투.투약강화`). 1% 남으면 층수 × 보라골드 골드(처치 골드와 같은 배율)를 주고 죽음
+#   "반격": {"확률": 1/7, "배율": 3} (능력, 레벨배율 없음) — 적 공격에 맞을 때마다(보스 기술 포함) 확률로 그 적에게 받은 피해 × 배율을 돌려줌 (`_피해받기`, 2026-12-10)
+#   "성장": {"율": 0.0001, "최대": 0.3} (능력, 레벨배율 없음) — 매 턴 끝 공격력·방어력·최대체력 +율, 던전 끝까지 최대까지 (`전투.스탠드성장`, `_스탠드성장턴`)
 #   "시간무시": true — 적의 시간 능력 무시: 적 산데비스탄 회피·더 월드 정지가 안 먹는다 (메이드 인 헤븐 가속은 그대로)
 #   조건 {"층턴": N} — 층(싸움)마다 N번째 턴에 한 번만 (확률 대신. 1이면 층 첫 행동 전 `_스탠드처음`, 2 이상은 N-1번째 턴 끝. 펫이 쓰러져 있었으면 그 뒤 처음 행동 때)
 #   조건 {"정지중": true} — 스탠드의 "시간정지" 구속이 걸린 턴마다 (걸린 그 턴 포함, 구속 턴 수만큼)
@@ -2024,7 +2026,7 @@ def 스탠드능력검사(a):
     """능력 dict 형식 확인. 문제 있으면 이유 문자열, 괜찮으면 None"""
     상시 = a.get("상시") if isinstance(a, dict) else None
     if not isinstance(a, dict) or not a.get("이름") or not isinstance(a.get("효과", []), list) \
-            or not (a.get("효과") or 상시 or a.get("부활충전") or a.get("악세강화") or a.get("시간무시") or a.get("연속공격") or a.get("광폭") or a.get("콤보") or a.get("공포") or a.get("천상") or a.get("투약")):
+            or not (a.get("효과") or 상시 or a.get("부활충전") or a.get("악세강화") or a.get("시간무시") or a.get("연속공격") or a.get("광폭") or a.get("콤보") or a.get("공포") or a.get("천상") or a.get("투약") or a.get("반격") or a.get("성장")):
         return "이름과 효과 목록(또는 상시·부활충전)이 필요해요"
     if "부활충전" in a and not (isinstance(a["부활충전"], int) and 1 <= a["부활충전"] <= 3):
         return "부활충전은 1~3 정수"
@@ -2072,6 +2074,14 @@ def 스탠드능력검사(a):
                 and all(isinstance(v, (int, float)) and 0 <= v <= 한도[k] for k, v in 투.items())
                 and 투.get("보라깎기", 0.11) > 0 and 투.get("오염감소", 0.05) > 0):
             return f"투약은 {{{', '.join(f'{k} 0~{v}' for k, v in 한도.items())}}} (보라깎기·오염감소 0 초과)"
+    if "반격" in a:
+        반 = a["반격"]
+        if not (isinstance(반, dict) and set(반) <= {"확률", "배율"} and 0 < 반.get("확률", 0) <= 1 and 0 < 반.get("배율", 0) <= 10):
+            return "반격은 {확률 0~1, 배율 0~10}"
+    if "성장" in a:
+        성 = a["성장"]
+        if not (isinstance(성, dict) and set(성) <= {"율", "최대"} and 0 < 성.get("율", 0) <= 0.01 and 0 < 성.get("최대", 0) <= 1):
+            return "성장은 {율 0~0.01, 최대 0~1}"
     if "공포" in a:
         공 = a["공포"]
         if not (isinstance(공, dict) and set(공) <= {"시작", "증가", "율", "최대", "회피최대", "완화"}
@@ -3067,6 +3077,12 @@ class 전투:
             s["무기피해"] *= 1 + 강
             s["공격력"] = round(s["공격력"] * (1 + 강))
             s["최대체력"] = round(s["최대체력"] * (1 + 강))
+        성 = getattr(self, "스탠드성장", 0)
+        if 성:                                   # 스탠드 '성장' — 던전 끝까지
+            s["무기피해"] *= 1 + 성
+            s["공격력"] = round(s["공격력"] * (1 + 성))
+            s["최대체력"] = round(s["최대체력"] * (1 + 성))
+            s["방어력"] = s["방어력"] * (1 + 성)
         if getattr(self, "효과", {}).get("스탠드강화"):
             배 = getattr(self, "스탠드강화배율", 1.0)
             s["무기피해"] *= 배
@@ -3868,6 +3884,11 @@ class 전투:
         self.체력 -= 실제
         if 실제 > 0:
             self._광폭켜기()
+        반 = self._스탠드능력값("반격")
+        e = getattr(self, "_지금적", None)
+        if 반 and 피해 > 0 and e is not None and e["hp"] > 0 and random.random() < 반["확률"]:
+            준 = self._적에게(e, 피해 * 반["배율"], None, 치명가능=False, 처치출처="스탠드")
+            self.기록(f"   ↳ 🌌 아우라가 {e['이름']}에게 {round(준 or 0):,} 피해를 되돌려 줬다")
         if self.효과.get("생명주입") and self.체력 > 0 and 실제 >= self.최대체력 * 생명주입_쇼크:
             self.체력 = 0
             self.기록("🐞 감각이 폭주한 몸이 고통을 견디지 못했다… 쇼크사!")
@@ -4581,10 +4602,32 @@ class 전투:
                 self.기록(f"🟡 {y['이름']}이(가) 결국 쓰러졌다")
         self._보류출력()
 
-    def _투약문구(self):
-        if not self._투약설정():
+    def _스탠드능력값(self, 키):
+        """데리고 있는 스탠드 능력 중 그 키가 있는 첫 값 (없으면 None)"""
+        p = getattr(self, "펫", None)
+        if not p or p["이름"] != "스탠드":
             return None
+        return next((a[키] for a in p.get("능력들") or [] if a.get(키)), None)
+
+    def _스탠드성장턴(self):
+        설 = self._스탠드능력값("성장")
+        if not 설 or self.체력 <= 0:
+            return
+        전 = getattr(self, "스탠드성장", 0)
+        새 = min(설["최대"], round(전 + 설["율"], 8))
+        if 새 > 전:
+            옛최대 = self.능력()["최대체력"]
+            self.스탠드성장 = 새
+            늘 = self.능력()["최대체력"] - 옛최대
+            self.최대체력 += 늘
+            self.체력 += 늘
+
+    def _투약문구(self):
         글 = []
+        if getattr(self, "스탠드성장", 0):
+            글.append(f"🌌 +{self.스탠드성장 * 100:.2f}%")
+        if not self._투약설정():
+            return "  ".join(글) or None
         오 = getattr(self, "오염", None)
         if 오 and 오["도"] > 0 and self.층 <= 오["끝층"]:
             글.append(f"☣️ 오염 {오['도'] * 100:.0f}%")
@@ -5080,6 +5123,7 @@ class 전투:
         self._과복용끝()
         self._천상끝()
         self._투약턴()
+        self._스탠드성장턴()
         self._악세행동()
         self._환경턴()
         for 이름, 비율 in (("출혈", 0.05), ("화상", 0.06)):
