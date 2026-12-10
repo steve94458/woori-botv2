@@ -1870,7 +1870,17 @@ def 로켓불러오기(request: Request):
     if not user:
         return {"ok": True, "loggedIn": False, "data": None}
     행 = _조회("SELECT data FROM rocket_saves WHERE user_id = ?", (str(user["id"]),))
-    return {"ok": True, "loggedIn": True, "name": user["name"], "data": json.loads(행[0][0]) if 행 else None}
+    return {"ok": True, "loggedIn": True, "name": user["name"], "data": json.loads(행[0][0]) if 행 else None,
+            "season": _시즌()}
+
+
+def _시즌():
+    """일순(일순.py)마다 +1 — 로켓 브라우저가 일순 전에 열어 둔 창·localStorage 의 옛 저장을 다시 올리지 못하게"""
+    행 = _조회("SELECT value FROM bot_settings WHERE key = 'season'")
+    try:
+        return int(행[0][0]) if 행 else 0
+    except (TypeError, ValueError):
+        return 0
 
 
 @app.post("/api/rocket/save")
@@ -1888,6 +1898,8 @@ async def 로켓저장(request: Request):
             raise ValueError
     except Exception:
         raise HTTPException(status_code=400, detail="잘못된 저장 데이터예요.")
+    if int(몸.get("season") or 0) != _시즌():
+        raise HTTPException(status_code=409, detail="season")       # 일순 전 저장 — 브라우저가 새로고침
     try:
         새 = float(data.get("sw", 0))
         if not math.isfinite(새):

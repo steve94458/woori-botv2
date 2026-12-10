@@ -1178,6 +1178,10 @@ async def on_ready():
     if not 백업감시.is_running():
         백업감시.start()
     try:
+        await _일순결과알림()
+    except Exception as e:
+        print(f"[{datetime.now()}] 일순 결과 알림 오류: {e}")
+    try:
         await 음악복원()               # 재시작 전 음악방송을 같은 자리부터 이어서 튼다
     except Exception as e:
         print(f"[{datetime.now()}] 음악방송 복원 오류: {e}")
@@ -4899,7 +4903,7 @@ DM_명령 = 프롬포트관리_명령 | {"!help", "!픽시브", "!픽시브설�
 # 관리자는 DM 에서 이것도 쓸 수 있다 (명령 이름, 별칭은 bot.get_command 가 풀어줌). 새 관리자 명령은 여기에도 넣는다
 DM_관리자_명령 = {
     "역할지급", "화이트리스트", "킥", "밴", "돈주기", "압류", "채널", "AI채널", "파산", "db확인", "경고", "경고제거",
-    "AI기억비우기", "AI모델변경", "백업", "명령실행", "대출차단해제", "주식제거", "채굴기제거", "시세조정", "유통량",
+    "AI기억비우기", "AI모델변경", "백업", "일순", "명령실행", "대출차단해제", "주식제거", "채굴기제거", "시세조정", "유통량",
     "주식추가", "채굴기추가", "업종", "배당", "시스템", "마크연동", "서버켜기", "서버끄기",
 }
 
@@ -6877,6 +6881,102 @@ async def 백업(ctx, 할일: str = ""):
         글 += f"\n\n⚠️ 마지막 실패: `{상태['last_error'][:300]}`"
     글 += f"\n\n매일 04:30 자동 · 매일 {백업모듈.남길_매일}개 · 매주 {백업모듈.남길_매주}개 · 매달 {백업모듈.남길_매달}개 보관\n`!백업 지금` · `!백업 목록`"
     await ctx.reply("💾 **백업**\n" + 글)
+
+
+# ---------- 일순 (일순.py — 봇과 떨어진 프로세스가 bot·web 을 멈추고 백업 → 초기화 → 다시 켬) ----------
+import 일순 as 일순모듈
+일순_확인글 = "일순"                # 모달에 이 글자를 그대로 쳐야 실행
+
+
+class 일순확인창(discord.ui.Modal, title="일순 — 되돌릴 수 없어요"):
+    글 = discord.ui.TextInput(label=f"실행하려면 '{일순_확인글}' 이라고 입력", max_length=10)
+
+    def __init__(self, 뷰):
+        super().__init__()
+        self.뷰 = 뷰
+
+    async def on_submit(self, interaction):
+        if self.글.value.strip() != 일순_확인글:
+            await interaction.response.send_message("입력이 달라서 취소했어요.", ephemeral=True)
+            return
+        if self.뷰.시작함:
+            await interaction.response.send_message("이미 시작했어요.", ephemeral=True)
+            return
+        self.뷰.시작함 = True
+        self.뷰.stop()
+        await interaction.response.edit_message(
+            content="🌀 **일순 시작** — 봇·웹을 멈추고 백업한 뒤 초기화해요. 1~2분 뒤 봇이 다시 켜지면 결과를 여기 올릴게요.",
+            embed=None, view=None)
+        print(f"[{datetime.now()}] 일순 시작 — {interaction.user} ({interaction.user.id})")
+        일순모듈.따로실행(interaction.channel_id, interaction.user.id)
+
+
+class 일순뷰(discord.ui.View):
+    def __init__(self, 주인):
+        super().__init__(timeout=120)
+        self.주인 = 주인
+        self.시작함 = False
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.주인:
+            await interaction.response.send_message("명령어를 친 관리자만 누를 수 있어요.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="일순", style=discord.ButtonStyle.danger, emoji="🌀")
+    async def 실행(self, interaction, button):
+        await interaction.response.send_modal(일순확인창(self))
+
+    @discord.ui.button(label="취소", style=discord.ButtonStyle.secondary)
+    async def 취소(self, interaction, button):
+        self.stop()
+        await interaction.response.edit_message(content="취소했어요.", embed=None, view=None)
+
+
+@bot.command(help="일순: 돈·주식·RPG·로켓 등 돈과 관련된 유저 데이터를 전부 초기화하고 주가를 시작가로 (관리자, 확인 2번)")
+@관리자만
+async def 일순(ctx):
+    줄 = 일순모듈.미리보기(cursor)
+    embed = discord.Embed(title="🌀 일순 — 모든 유저 데이터 초기화", color=0xAA0000,
+                          description="\n".join(줄) + "\n\n**남는 것:** AI 대화·기억·프롬프트, 라노벨, TRPG, 소개글, 마크 연동, 경고, 채널 설정"
+                                      "\n실행 직전에 자동 백업(`~/backups/woori-bot/reset/`). 봇·웹이 1~2분 꺼져요.")
+    await ctx.reply(embed=embed, view=일순뷰(ctx.author.id))
+    _로그(ctx, "일순", "확인창")
+
+
+async def _일순결과알림():
+    """일순.py 가 남긴 결과를 그 채널에 올리고 지운다 (on_ready)"""
+    p = 일순모듈.결과_파일
+    if not os.path.exists(p):
+        return
+    try:
+        with open(p, encoding="utf-8") as f:
+            결과 = json.load(f)
+        os.remove(p)
+    except (OSError, ValueError):
+        return
+    if 결과.get("ok"):
+        글 = (f"🌀 **일순 완료** ({결과.get('sec', '?')}초) — 모든 유저 데이터가 초기화되고 주가가 처음으로 돌아갔어요.\n"
+             f"백업: `{결과.get('backup')}`")
+    else:
+        글 = f"❌ **일순 실패** — 데이터는 그대로예요(초기화는 한 번에 처리돼서 반만 지워지지 않아요).\n`{str(결과.get('error'))[:500]}`"
+    print(f"[{datetime.now()}] 일순 결과: {결과}")
+    채널 = bot.get_channel(int(결과["channel"])) if 결과.get("channel") else None
+    if 채널 is None and 결과.get("channel"):
+        try:
+            채널 = await bot.fetch_channel(int(결과["channel"]))
+        except discord.HTTPException:
+            채널 = None
+    if 채널 is None and 결과.get("user"):
+        try:
+            채널 = await bot.fetch_user(int(결과["user"]))
+        except discord.HTTPException:
+            채널 = None
+    if 채널:
+        try:
+            await 채널.send(글)
+        except discord.HTTPException as e:
+            print(f"[{datetime.now()}] 일순 결과 못 보냄: {e}")
 
 
 @bot.command()

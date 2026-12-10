@@ -2844,7 +2844,7 @@ function defaultSave() {
   };
 }
 let S = defaultSave();
-let loggedIn = false, saveTimer = null, saving = false;
+let loggedIn = false, saveTimer = null, saving = false, season = 0, seasonGone = false;
 
 async function loadSave() {
   let local = null;
@@ -2854,9 +2854,12 @@ async function loadSave() {
     const j = await r.json();
     loggedIn = !!j.loggedIn;
     $("loginBox").innerHTML = loggedIn ? `<span class="muted">${esc(j.name)}</span>` : `<a class="login" href="login">디스코드 로그인</a>`;
-    if (j.data) { S = Object.assign(defaultSave(), j.data); return; }
+    season = j.season || 0;
+    if (j.data) { S = Object.assign(defaultSave(), j.data); S.season = season; return; }
+    if (loggedIn && local && (local.season || 0) !== season) local = null;   // 일순 전 저장은 버림
   } catch (e) { $("loginBox").innerHTML = `<span class="muted">오프라인</span>`; }
   if (local) S = Object.assign(defaultSave(), local);
+  S.season = season;
 }
 function save(now) {
   try { S.rec = S.rec || {}; S.rec.inc = Math.round(incomeRate({ raw: true })); } catch (e) { /* 처음 불러오기 전 */ }
@@ -2866,15 +2869,23 @@ function save(now) {
   saveTimer = setTimeout(pushSave, now ? 0 : 2500);
 }
 async function pushSave() {
+  if (seasonGone) return false;
   if (saving || swBusy) { save(); return false; }
   saving = true;
   clearTimeout(saveTimer);
   let ok = false;
   try {
     const r = await fetch("api/rocket/save", { method: "POST", credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-Requested-With": "uri-web" }, body: JSON.stringify({ data: S }) });
+      headers: { "Content-Type": "application/json", "X-Requested-With": "uri-web" }, body: JSON.stringify({ data: S, season }) });
     const j = await r.json().catch(() => null);
     ok = r.ok;
+    if (r.status === 409) {               // 서버가 일순(초기화)됨 — 이 창의 옛 저장은 버리고 새로 시작
+      seasonGone = true;
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 막힘 */ }
+      alert("서버가 일순(초기화)되어 로켓 진행도 처음부터 시작해요.");
+      location.reload();
+      return false;
+    }
     if (j && Array.isArray(j.partsAdded) && j.partsAdded.length) {      // 관리자가 넣어 준 부품
       const got = j.partsAdded.filter((id) => PARTS[id] && !S.owned.includes(id));
       if (got.length) { S.owned.push(...got); toast(`🎁 부품을 받았어요: ${got.map((id) => PARTS[id].name).join(", ")}`); sfx.reward(); renderShop(); renderPalette(); }
@@ -6617,7 +6628,7 @@ $("cargoBtn").onclick = () => { sfx.click(); sellOre("station"); };
 $("launchBtn").onclick = startFlight;
 window.addEventListener("resize", () => { if (!$("tab-build").hidden) drawBuild(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) { if (F) S.time = F.t; save(true); } else tickIncome(); });
-window.addEventListener("pagehide", () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 막힘 */ } });
+window.addEventListener("pagehide", () => { if (seasonGone) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 막힘 */ } });
 
 (async () => {
   sndButton();
