@@ -2442,8 +2442,13 @@ def 펫이름설정(user_id, 종류, 새이름):
     return True, {"종류": n, "이름": 새이름}
 
 
-def 펫강화(user_id, 이름, 종류):
-    """종류: 체력 / 능력"""
+def _펫강화비용(현재, n):
+    """현재 레벨에서 n 번 올리는 간식 합 — 한 번은 10 × 다음 레벨"""
+    return 10 * (n * 현재 + n * (n + 1) // 2)
+
+
+def 펫강화(user_id, 이름, 종류, 횟수=1):
+    """종류: 체력 / 능력. 횟수: 숫자 또는 '전부'(간식이 되는 만큼, 최대 레벨까지) — 2026-12-11 한 번에 여러 레벨"""
     if 전투중(user_id):
         return False, "전투 중에는 펫을 키울 수 없습니다."
     n = _펫찾기(이름, user_id)
@@ -2458,16 +2463,34 @@ def 펫강화(user_id, 이름, 종류):
     현재 = 펫정보["체력lv" if 종류 == "체력" else "능력lv"]
     if 현재 >= 펫_최대레벨:
         return False, f"{n}의 {종류}은(는) 이미 최대({펫_최대레벨})입니다."
-    비용 = 10 * (현재 + 1)
     관리 = 관리자인가(user_id)
-    if not 관리 and 간식(user_id) < 비용:
-        return False, f"간식이 부족합니다. {종류} Lv.{현재 + 1}에 {비용:,}개 필요 (보유 {간식(user_id):,})"
-    if not 관리:
-        cursor.execute("UPDATE rpg_characters SET snacks = snacks - ? WHERE user_id = ?", (비용, user_id))
+    보유 = 간식(user_id)
+    남은 = 펫_최대레벨 - 현재
+    if str(횟수).strip() in ("전부", "다", "최대", "all", "max"):
+        k = 남은
+        while k > 0 and not 관리 and _펫강화비용(현재, k) > 보유:
+            k -= 1
+        if k <= 0:
+            return False, f"간식이 부족합니다. {종류} Lv.{현재 + 1}에 {_펫강화비용(현재, 1):,}개 필요 (보유 {보유:,})"
+    else:
+        try:
+            k = int(str(횟수).replace(",", "").strip())
+        except (TypeError, ValueError):
+            return False, "횟수는 숫자나 `전부`로 적어주세요."
+        if k < 1:
+            return False, "1번 이상 올려야 합니다."
+        if k > 남은:
+            return False, f"{n}의 {종류}은(는) 최대 {펫_최대레벨}까지라 {남은}번만 더 올릴 수 있어요."
+    비용 = 0 if 관리 else _펫강화비용(현재, k)
+    if 비용:
+        cursor.execute("UPDATE rpg_characters SET snacks = snacks - ? WHERE user_id = ? AND snacks >= ?", (비용, user_id, 비용))
+        if cursor.rowcount == 0:
+            conn.rollback()
+            return False, f"간식이 부족합니다. {종류} Lv.{현재 + k}까지 {비용:,}개 필요 (보유 {보유:,})"
     컬럼 = "hp_lv" if 종류 == "체력" else "skill_lv"
-    cursor.execute(f"UPDATE rpg_pets SET {컬럼} = {컬럼} + 1 WHERE user_id = ? AND pet = ?", (user_id, n))
+    cursor.execute(f"UPDATE rpg_pets SET {컬럼} = {컬럼} + ? WHERE user_id = ? AND pet = ?", (k, user_id, n))
     conn.commit()
-    return True, {"이름": n, "종류": 종류, "레벨": 현재 + 1, "비용": 0 if 관리 else 비용, "간식": 간식(user_id)}
+    return True, {"이름": n, "종류": 종류, "레벨": 현재 + k, "횟수": k, "비용": 비용, "간식": 간식(user_id)}
 
 
 # ============================================================
@@ -7708,12 +7731,16 @@ async def _명령어(ctx, 용도=None, 인자=(), 원문=None):
             return
         if 하위 == "강화":
             if len(인자) < 3:
-                await ctx.reply("사용법: `!RPG 펫 강화 [이름] [체력/능력]`")
+                await ctx.reply("사용법: `!RPG 펫 강화 [이름] [체력/능력] [횟수/전부]` (횟수 비우면 1번)")
                 return
-            성공, r = 펫강화(uid, " ".join(인자[1:-1]), 인자[-1])
+            끝 = 인자[-1].replace(",", "")
+            if len(인자) >= 4 and (끝.isdigit() or 끝 in ("전부", "다", "최대")):
+                성공, r = 펫강화(uid, " ".join(인자[1:-2]), 인자[-2], 끝)
+            else:
+                성공, r = 펫강화(uid, " ".join(인자[1:-1]), 인자[-1])
             if 성공:
-                await ctx.reply(f"{펫[r['이름']]['이모지']} {r['이름']} {r['종류']} Lv.{r['레벨']}! "
-                                f"(간식 {r['비용']:,}개 사용)")
+                await ctx.reply(f"{펫[r['이름']]['이모지']} {r['이름']} {r['종류']} Lv.{r['레벨']}!"
+                                + (f" (+{r['횟수']})" if r["횟수"] > 1 else "") + f" (간식 {r['비용']:,}개 사용)")
             else:
                 await ctx.reply(r)
             return

@@ -1120,7 +1120,7 @@ async def RPG펫(action: str, request: Request):
         elif action == "equip":
             성공, r = RPG.펫장착(uid, 이름 or None)
         elif action == "upgrade":
-            성공, r = RPG.펫강화(uid, 이름, 몸.get("kind", ""))
+            성공, r = RPG.펫강화(uid, 이름, 몸.get("kind", ""), 몸.get("count", 1))
         elif action == "rename":
             성공, r = RPG.펫이름설정(uid, 이름, str(몸.get("nickname", "")))
         else:

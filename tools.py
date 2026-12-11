@@ -2464,7 +2464,8 @@ RPG펫_선언 = _선언(
     "upgrade(간식으로 체력 또는 능력 레벨업), weapon(펫에게 쥐어줄 무기 설정, 비우면 맨손).",
     {"action": {"type": "string", "description": "info / buy / equip / unequip / upgrade / weapon"},
      "name": {"type": "string", "description": "펫 이름(강아지·고양이·돼지) 또는 weapon 일 때 무기 이름"},
-     "kind": {"type": "string", "description": "upgrade 일 때 '체력' 또는 '능력'"}}, ("action",),
+     "kind": {"type": "string", "description": "upgrade 일 때 '체력' 또는 '능력'"},
+     "count": {"type": "string", "description": "upgrade 일 때 올릴 횟수(숫자, 비우면 1) 또는 '전부'(간식이 되는 만큼)"}}, ("action",),
 )
 RPG업적_선언 = _선언("rpg_achievements", "RPG 업적 목록과 달성 여부, 보상을 본다.")
 RPG도감_선언 = _선언(
@@ -2565,7 +2566,7 @@ def RPG환전(user_id, direction, amount):
     return r if not ok else f"{r['개수']:,}골드 ↔ {r['금액']:,}원 환전 완료. 골드 {r['골드']:,}, 현금 {r['현금']:,}원"
 
 
-def RPG펫(user_id, action, name=None, kind=None):
+def RPG펫(user_id, action, name=None, kind=None, count=None):
     R = _rpg()
     a = str(action).lower()
     if a == "info":
@@ -2590,8 +2591,8 @@ def RPG펫(user_id, action, name=None, kind=None):
         ok, r = R.펫장착(user_id, None if a == "unequip" else name)
         return ("펫을 해제했습니다." if r is None else f"{r}을(를) 장착했습니다.") if ok else r
     if a == "upgrade":
-        ok, r = R.펫강화(user_id, name or "", kind or "")
-        return f"{r['이름']} {r['종류']} Lv.{r['레벨']} (간식 {r['비용']} 사용)" if ok else r
+        ok, r = R.펫강화(user_id, name or "", kind or "", count or 1)
+        return f"{r['이름']} {r['종류']} Lv.{r['레벨']} (+{r['횟수']}, 간식 {r['비용']} 사용)" if ok else r
     if a == "weapon":
         ok, r = R.펫무기설정(user_id, name)
         return (f"펫이 {r}을(를) 듭니다." if r else "펫이 맨손으로 싸웁니다.") if ok else r

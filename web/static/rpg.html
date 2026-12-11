@@ -389,7 +389,9 @@ function renderPets() {
           ${p.name === "스탠드" ? `<span class="muted">간식을 안 먹고 전투 경험치로 자라요</span>` : `
           <button class="btn small" data-pet="rename" data-name="${esc(p.name)}" data-nick="${esc(p.nickname)}">✏️ 이름</button>
           <button class="btn small primary" data-pet="upgrade" data-name="${esc(p.name)}" data-kind="체력" ${p.hpLv >= 99 ? "disabled" : ""}>체력 +1 (🦴${n(p.hpCost)})</button>
-          <button class="btn small primary" data-pet="upgrade" data-name="${esc(p.name)}" data-kind="능력" ${p.skillLv >= 99 ? "disabled" : ""}>능력 +1 (🦴${n(p.skillCost)})</button>`}`
+          <button class="btn small primary" data-pet="upgrade" data-name="${esc(p.name)}" data-kind="능력" ${p.skillLv >= 99 ? "disabled" : ""}>능력 +1 (🦴${n(p.skillCost)})</button>
+          <button class="btn small" data-pet="upgrade" data-many="1" data-name="${esc(p.name)}" data-kind="체력" data-lv="${p.hpLv}" ${p.hpLv >= 99 ? "disabled" : ""}>체력 +N</button>
+          <button class="btn small" data-pet="upgrade" data-many="1" data-name="${esc(p.name)}" data-kind="능력" data-lv="${p.skillLv}" ${p.skillLv >= 99 ? "disabled" : ""}>능력 +N</button>`}`
         : `<button class="btn small primary" data-pet="buy" data-name="${esc(p.name)}">데려오기</button>`}</div>
       </div>`).join("") + standCard(me.stand);
 }
@@ -449,17 +451,23 @@ $("#pets").addEventListener("click", (e) => {
     return;
   }
   const b = e.target.closest("button[data-pet]"); if (!b) return;
-  let 새이름;
+  let 새이름, count = 1;
+  if (b.dataset.many) {
+    const lv = +b.dataset.lv, 비용 = (k) => 10 * (k * lv + k * (k + 1) / 2);
+    const 답 = prompt(`${b.dataset.name} ${b.dataset.kind} 몇 번 올릴까요? (지금 Lv.${lv}, 최대 99 · 숫자 또는 "전부")\n예: 10번이면 🦴${n(비용(Math.min(10, 99 - lv)))}`, "전부");
+    if (답 === null || !답.trim()) return;
+    count = 답.trim();
+  }
   if (b.dataset.pet === "rename") {
     새이름 = prompt(`${b.dataset.name}의 새 이름 (1~12자, 비우면 원래 이름으로)`, b.dataset.nick);
     if (새이름 === null) return;
   }
   run(async () => {
-    const r = await api(`api/rpg/pet/${b.dataset.pet}`, { name: b.dataset.name, kind: b.dataset.kind, nickname: 새이름 ?? "" });
+    const r = await api(`api/rpg/pet/${b.dataset.pet}`, { name: b.dataset.name, kind: b.dataset.kind, count, nickname: 새이름 ?? "" });
     if (b.dataset.pet === "rename") { toast(`✏️ 이제 이름은 ${r.result.이름}!`); await load(); return; }
     const x = r.result;
     if (b.dataset.pet === "buy") toast(`🐾 ${x.이름}을(를) 데려왔어요!`);
-    else if (b.dataset.pet === "upgrade") toast(`${x.이름} ${x.종류} Lv.${x.레벨}!`);
+    else if (b.dataset.pet === "upgrade") toast(`${x.이름} ${x.종류} Lv.${x.레벨}!${x.횟수 > 1 ? ` (+${x.횟수}, 🦴${n(x.비용)})` : ""}`);
     await load();
   });
 });
