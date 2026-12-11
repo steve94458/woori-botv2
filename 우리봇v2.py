@@ -30,6 +30,7 @@ import sys
 import json
 import signal
 import threading
+import collections
 import subprocess
 import urllib.error
 import urllib.parse
@@ -4223,6 +4224,170 @@ def _음악파일지우기(파일):
         pass
 
 
+# ── 소리 보내기 안정화 (2026-12-12) ─────────────────────────────────────────
+# 노래가 느려졌다 빨라졌다 하던 원인: discord.py 는 20ms 마다 패킷 하나를 보내는데, 보내는 스레드가 GIL·CPU 때문에
+# 잠깐 막혔다 풀리면 밀린 패킷을 한꺼번에 몰아 보낸다(`delay = max(0, …)`) → 디스코드 앱이 몰린 소리를 빨리 감고,
+# 끊긴 동안은 늘여서 버팀. 그래서
+#  1) `음악플레이어` — 2틱(40ms) 넘게 늦으면 몰아 보내지 않고 지금부터 다시 20ms 간격으로 (빨리 감기 없음)
+#  2) `미리읽은소리` — ffmpeg Opus 패킷을 다른 스레드가 `음악_미리읽기초` 만큼 앞서 램에 쌓아 둠(Ogg 파싱도 그 스레드),
+#     보내는 스레드는 꺼내기만. 다음 곡은 지금 곡이 시작될 때 미리 만들어 둠(`_다음곡준비`)
+#  3) 곡이 끝나면 '늦음' 통계를 음악 로그에 (`음악_늦음기록` 넘게 늦은 건 시각도) — 원인 찾기용
+음악_미리읽기초 = 60
+음악_늦음기록 = 0.1
+
+
+class 미리읽은소리(discord.AudioSource):
+    def __init__(self, 파일, 시작위치=0.0):
+        앞 = f"-ss {시작위치:.2f}" if 시작위치 > 0.5 else None
+        self.파일, self.시작위치 = 파일, 시작위치
+        self._원본 = discord.FFmpegOpusAudio(파일, before_options=앞)
+        self._큐 = collections.deque()
+        self._조건 = threading.Condition()
+        self._다읽음 = False
+        self._닫힘 = False
+        threading.Thread(target=self._읽기, daemon=True, name="음악미리읽기").start()
+
+    def _읽기(self):
+        한도 = int(음악_미리읽기초 * 50)
+        try:
+            while not self._닫힘:
+                with self._조건:
+                    while len(self._큐) >= 한도 and not self._닫힘:
+                        self._조건.wait(0.5)
+                if self._닫힘:
+                    break
+                패킷 = self._원본.read()
+                if not 패킷:
+                    break
+                with self._조건:
+                    self._큐.append(패킷)
+                    self._조건.notify_all()
+        except Exception as e:
+            _음악로그(f"미리 읽기 오류 {os.path.basename(self.파일)}: {e}")
+        finally:
+            with self._조건:
+                self._다읽음 = True
+                self._조건.notify_all()
+
+    def read(self):
+        with self._조건:
+            while not self._큐 and not self._다읽음:     # 아직 못 읽었으면 기다림 (빈 값을 주면 곡이 끝난 걸로 침)
+                self._조건.wait(0.2)
+            if not self._큐:
+                return b""
+            패킷 = self._큐.popleft()
+            self._조건.notify_all()
+            return 패킷
+
+    def is_opus(self):
+        return True
+
+    def cleanup(self):
+        self._닫힘 = True
+        with self._조건:
+            self._조건.notify_all()
+        try:
+            self._원본.cleanup()
+        except Exception:
+            pass
+
+
+class 음악플레이어(discord.player.AudioPlayer):
+    """discord.py 2.7.1 AudioPlayer._do_run 그대로 + 늦으면 몰아 보내지 않기 + 늦음 통계"""
+    def _do_run(self):
+        self.loops = 0
+        self._start = time.perf_counter()
+        client = self.client
+        play_audio = client.send_audio_packet
+        self._speak(discord.SpeakingState.voice)
+        늦음횟수, 최대늦음, 기록 = 0, 0.0, []
+        시작벽시계 = time.time()
+        while not self._end.is_set():
+            if not self._resumed.is_set():
+                self.send_silence()
+                self._resumed.wait()
+                self.loops = 0                      # 멈췄다 다시 하면 기준을 지금으로 (원래는 몰아 보냄)
+                self._start = time.perf_counter()
+                continue
+            data = self.source.read()
+            if not data:
+                if self._current_error is None:
+                    오류 = getattr(self.source, "_current_error", None)
+                    if 오류:
+                        self._current_error = 오류
+                self.stop()
+                break
+            if not client.is_connected():
+                if not client.wait_until_connected(client.timeout) or self._end.is_set():
+                    return
+                self._speak(discord.SpeakingState.voice)
+                self.loops = 0
+                self._start = time.perf_counter()
+            play_audio(data, encode=not self.source.is_opus())
+            self.loops += 1
+            지금 = time.perf_counter()
+            다음 = self._start + self.DELAY * self.loops
+            늦음 = 지금 - 다음
+            if 늦음 > self.DELAY * 2:               # 40ms 넘게 늦음 → 몰아 보내지 말고 지금부터 다시
+                늦음횟수 += 1
+                최대늦음 = max(최대늦음, 늦음)
+                if 늦음 >= 음악_늦음기록 and len(기록) < 20:
+                    기록.append(f"{time.strftime('%H:%M:%S')} {늦음 * 1000:.0f}ms")
+                self._start = 지금 - self.DELAY * self.loops
+                다음 = 지금
+            time.sleep(max(0.0, 다음 + self.DELAY - time.perf_counter()))
+        if client.is_connected():
+            self.send_silence()
+        if self.loops > 50:
+            _음악로그(f"소리 보내기: {self.loops * self.DELAY:.0f}초 중 40ms 넘게 늦음 {늦음횟수}번(최대 {최대늦음 * 1000:.0f}ms)"
+                     + (" · " + ", ".join(기록) if 기록 else ""))
+
+
+if discord.__version__ == "2.7.1":                 # 다른 버전이면 _do_run 이 달라졌을 수 있어 원래 것을 씀
+    discord.voice_client.AudioPlayer = 음악플레이어
+else:
+    print(f"[음악] discord.py {discord.__version__} — 음악플레이어 패치 안 함 (2.7.1 기준)")
+
+_다음소리 = None                                 # (곡, 미리읽은소리) — 다음 곡을 미리 만들어 둔 것
+
+
+def _다음곡준비():
+    """지금 곡 다음 곡의 소리를 미리 만들어 램에 쌓기 시작 (파일이 이미 있을 때만)"""
+    global _다음소리
+    with _음악잠금:
+        다음 = 음악대기열[1] if len(음악대기열) > 1 else None
+        옛 = _다음소리
+        if 옛 is not None and 다음 is not None and 옛[0] is 다음:
+            return
+        _다음소리 = None
+    if 옛 is not None:
+        옛[1].cleanup()
+    if 다음 is None or not os.path.exists(다음["파일"]):
+        return
+    try:
+        소리 = 미리읽은소리(다음["파일"])
+    except Exception as e:
+        _음악로그(f"다음 곡 미리 준비 실패 {다음['이름']}: {e}")
+        return
+    with _음악잠금:
+        if _다음소리 is None:
+            _다음소리 = (다음, 소리)
+            return
+    소리.cleanup()
+
+
+def _곡소리(곡, 시작위치):
+    """미리 만들어 둔 게 이 곡이면 그걸, 아니면 새로"""
+    global _다음소리
+    with _음악잠금:
+        옛, _다음소리 = _다음소리, None
+    if 옛 is not None:
+        if 옛[0] is 곡 and 시작위치 <= 0.5:
+            return 옛[1]
+        옛[1].cleanup()
+    return 미리읽은소리(곡["파일"], 시작위치)
+
+
 def 다음곡재생(vc, 시작위치=0.0):
     with _음악잠금:
         if _음악끝내는중 or not 음악대기열 or vc is None or not vc.is_connected():
@@ -4258,11 +4423,13 @@ def 다음곡재생(vc, 시작위치=0.0):
         다음곡재생(vc)
 
     try:
-        앞 = f"-ss {시작위치:.2f}" if 시작위치 > 0.5 else None
-        # Opus 인코딩은 ffmpeg 가 한다 — PCM 으로 받아 파이썬 스레드에서 인코딩하면 GIL 을 더 자주 놓고 다시 잡느라 더 밀림
-        vc.play(discord.FFmpegOpusAudio(곡["파일"], before_options=앞), after=재생완료)
+        앞 = 시작위치 > 0.5
+        # Opus 인코딩은 ffmpeg 가 한다 — PCM 으로 받아 파이썬 스레드에서 인코딩하면 GIL 을 더 자주 놓고 다시 잡느라 더 밀림.
+        # 패킷은 미리읽은소리가 램에 앞서 쌓아 두고, 다음 곡은 지금 곡을 틀자마자 미리 만든다
+        vc.play(_곡소리(곡, 시작위치), after=재생완료)
         _음악재생상태.update(곡=곡, 시작=time.time() - (시작위치 if 앞 else 0.0), 멈춤=None, 스킵=False)
         _음악저장()
+        threading.Thread(target=_다음곡준비, daemon=True, name="다음곡준비").start()
     except Exception as e:
         _음악로그(f"재생 실패 {곡['이름']}: {e}")
         with _음악잠금:
@@ -4484,8 +4651,12 @@ def 음악스킵(guild):
 
 
 def 음악재생중단(guild):
+    global _다음소리
     with _음악잠금:
         음악대기열.clear()
+        옛, _다음소리 = _다음소리, None
+    if 옛 is not None:
+        옛[1].cleanup()
     _음악저장()
     vc = guild.voice_client
     if vc is not None:
