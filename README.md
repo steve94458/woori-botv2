@@ -87,7 +87,7 @@ RPG.py             무한 던전 RPG 엔진 (봇·웹·AI 공용)
 시장자료.json       주가 엔진이 쓰는 실제 시장 통계
 시장자료_수집.py     시장자료.json 을 다시 만드는 스크립트 (네이버 금융 3년치)
 web/server.py      우리거래소 웹 서버 (FastAPI)
-web/static/        웹 화면 (index · rpg · rocket · novel · traffic)
+web/static/        웹 화면 (index · rpg · rocket · novel · traffic, errors/ 오류 페이지 — web/오류페이지.py 가 만듦)
 ```
 
 ---

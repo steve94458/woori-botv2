@@ -122,6 +122,21 @@ app.add_middleware(
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+from starlette.exceptions import HTTPException as _StarletteHTTPException  # noqa: E402
+from fastapi.exception_handlers import http_exception_handler as _기본오류처리  # noqa: E402
+
+
+@app.exception_handler(_StarletteHTTPException)
+async def _오류페이지(request: Request, exc: _StarletteHTTPException):
+    """API·정적 파일이 아닌 없는 주소를 브라우저로 열면 404 페이지(web/오류페이지.py 가 만든 것), 나머지는 원래대로 JSON"""
+    경로 = request.url.path
+    if (exc.status_code == 404 and request.method == "GET" and not 경로.startswith(("/api/", "/static/"))
+            and "text/html" in request.headers.get("accept", "")):
+        파일 = os.path.join(STATIC_DIR, "errors", "404.html")
+        if os.path.exists(파일):
+            return FileResponse(파일, status_code=404, headers={"Cache-Control": "no-store"})
+    return await _기본오류처리(request, exc)
+
 
 def _로그인유저(request: Request):
     user = request.session.get("user")

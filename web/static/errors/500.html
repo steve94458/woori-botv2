@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>500 · 서버에서 문제가 생겼어요</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛠️</text></svg>">
+<style>
+:root {
+  --bg: #EDF0F4; --surface: #FFFFFF; --ink: #18202E; --ink-2: #4A5465; --muted: #8A93A3; --line: #E1E5EB;
+  --accent: #2767D9; --accent-ink: #FFFFFF; --soft: #E9F0FC; --code: #C9D0DB;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0F141C; --surface: #171E29; --ink: #E8ECF2; --ink-2: #AEB6C3; --muted: #7A8494; --line: #263040;
+    --accent: #5B8EF0; --accent-ink: #0F141C; --soft: #1C2A44; --code: #2A3546;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  -webkit-font-smoothing: antialiased; display: grid; place-items: center; padding: 24px 16px;
+}
+main {
+  width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 20px; padding: 36px 28px 28px; text-align: center;
+}
+.code {
+  font-size: 88px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; color: var(--code);
+  font-variant-numeric: tabular-nums; position: relative; margin: 0 0 4px;
+}
+.emoji { font-size: 44px; display: block; margin: -30px auto 14px; position: relative; }
+h1 { font-size: 21px; margin: 0 0 8px; letter-spacing: -0.02em; }
+p { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.6; word-break: keep-all; }
+.retry { margin-top: 14px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { height: 4px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 8px auto 0; max-width: 200px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1s linear; }
+nav { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
+a, button {
+  font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer;
+  padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
+a.main, button.main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+a:hover, button:hover { background: var(--soft); }
+a.main:hover, button.main:hover { filter: brightness(1.08); background: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+small { display: block; margin-top: 20px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="code">500</div>
+  <span class="emoji" aria-hidden="true">🛠️</span>
+  <h1>서버에서 문제가 생겼어요</h1>
+  <p>잠시 뒤 다시 시도해 주세요. 계속되면 관리자에게 알려 주세요.</p>
+  
+  <nav>
+    <button class="main" type="button" onclick="location.reload()">다시 시도</button>
+    <a href="/stock/">우리거래소</a>
+    <a href="/">홈</a>
+  </nav>
+  <small>example.com</small>
+</main>
+
+</body>
+</html>
