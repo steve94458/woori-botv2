@@ -1,9 +1,9 @@
 # 일순(시즌 초기화). 봇 `!일순`(관리자, 버튼 + 입력 확인)이 이 파일을 봇과 따로 떨어진 프로세스로 돌린다:
 #   pm2 stop bot web → 백업(백업.py + ~/backups/woori-bot/reset/시각/ 하드링크) → 초기화 → pm2 start bot web → 결과를 `결과_파일`에.
 #   봇이 켜지면 on_ready 가 결과를 그 채널에 올린다.
-# 지우는 것: 돈·주식 보유·대출·채굴·레버리지·주문·세금·배당·블랙잭·홀덤·복권·허세·칭호, RPG 전부, 로켓 전부.
+# 지우는 것: 돈·주식 보유·대출·채굴·레버리지·주문·세금·배당·블랙잭·복권·허세·칭호, RPG 전부, 로켓 전부.
 #   주식·ETF 가격은 `시작가`로, 차트·엔진 상태는 처음부터 (코인은 업비트 시세라 그대로).
-# 남기는 것: AI 대화·기억·프롬프트, 라노벨, TRPG, 소개글, 마크 연동, 경고, 채널 설정, 이름, 상장된 종목 목록, 채굴기 목록.
+# 남기는 것: AI 대화·기억·프롬프트, 라노벨, 소개글, 마크 연동, 경고, 채널 설정, 이름, 상장된 종목 목록, 채굴기 목록.
 # 손으로: venv/bin/python 일순.py 미리보기 / venv/bin/python 일순.py 실행 [채널id] [실행자id]
 import json
 import os
@@ -23,7 +23,7 @@ DB = os.path.join(봇폴더, "bot.db")
 # 표를 통째로 비운다
 비울_경제 = ["portfolio", "loans", "mining_balance", "user_rigs", "leverage_positions", "leverage_history",
           "stock_orders", "stock_tax", "stock_dividend_pay", "stock_dividend_days", "stock_dividends",
-          "blackjack_games", "blackjack_stats", "holdem_seats", "holdem_stats", "lottery_tickets", "lottery_draws",
+          "blackjack_games", "blackjack_stats", "lottery_tickets", "lottery_draws",
           "flex_items", "flex_spent", "user_titles", "user_title_now"]
 비울_RPG = ["rpg_characters", "rpg_inventory", "rpg_accessories", "rpg_pets", "rpg_stands", "rpg_stand_requests",
           "rpg_achievements", "rpg_counters", "rpg_history", "rpg_battles", "rpg_duels", "rpg_dungeon_records",
@@ -59,7 +59,7 @@ def 미리보기(c):
         f"💰 돈 가진 유저 {_개수(c, 'users', 돈조건)}명 → 0원 (출석도 처음부터)",
         f"📈 주식 보유 {_개수(c, 'portfolio')}줄 · 대출 {_개수(c, 'loans')} · 레버리지 {_개수(c, 'leverage_positions')}개(기록 {_개수(c, 'leverage_history')}) · 예약 주문 {_개수(c, 'stock_orders')}",
         f"⛏️ 채굴 {_개수(c, 'mining_balance')}명 · 채굴기 보유 {_개수(c, 'user_rigs')}줄",
-        f"🎰 블랙잭·홀덤 기록, 복권 {_개수(c, 'lottery_tickets')}장, 허세 물건·칭호 {_개수(c, 'user_titles')}개, 세금·배당 기록",
+        f"🎰 블랙잭 기록, 복권 {_개수(c, 'lottery_tickets')}장, 허세 물건·칭호 {_개수(c, 'user_titles')}개, 세금·배당 기록",
         f"⚔️ RPG 전부 — 캐릭터 {_개수(c, 'rpg_characters')} · 스탠드 {_개수(c, 'rpg_stands')} · 펫 {_개수(c, 'rpg_pets')} · 업적 {_개수(c, 'rpg_achievements')} · 기록·레이드",
         f"🚀 로켓 전부 — 저장 {_개수(c, 'rocket_saves')} · 행성 소유 {_개수(c, 'rocket_planets')} · 공유 설계 {_개수(c, 'rocket_shared')}",
         f"📊 주식·ETF {_개수(c, 'stocks', 'WHERE is_premium IN (0, 1)')}종목 → 전부 {시작가:,}원, 차트·엔진 상태 처음부터 (코인 그대로)",

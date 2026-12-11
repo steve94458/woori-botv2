@@ -24,7 +24,6 @@ import traceback
 import math
 import RPG
 import inspect
-import TRPG
 import 백업 as 백업모듈   # bot.db 등 매일 백업 (cron 이 돌리고 봇은 !백업·실패 알림)
 import 주식 as 주식모듈   # 주가 엔진·ETF·차트·레버리지·배당/예약 주문 (!주식 명령과 이름이 겹쳐서 별명)
 import sys
@@ -5929,10 +5928,6 @@ async def 채굴기추가(ctx, 코드: str = None, 이름: str = None, 가격: s
  
     await ctx.send(embed=embed, view=채굴기등록확인(uid, 코드, 이름, 가격값, 해시, 와트, 설명))
 
-@bot.command(name="TRPG", aliases=["trpg", "티알피지"])
-async def TRPG명령(ctx, 용도: str = None, *인자):
-    await TRPG.명령어(ctx, 용도, 인자)
-
 @bot.command(help="[관리자] 경제·RPG 시스템을 켜고 끕니다. 사용법: !시스템 [경제/RPG] [켜기/끄기]")
 async def 시스템(ctx, 이름: str = None, 동작: str = None):
     표시 = lambda 켜짐: "🟢 켜짐" if 켜짐 else "🔴 꺼짐 (점검 중)"
@@ -6938,7 +6933,7 @@ class 일순뷰(discord.ui.View):
 async def 일순(ctx):
     줄 = 일순모듈.미리보기(cursor)
     embed = discord.Embed(title="🌀 일순 — 모든 유저 데이터 초기화", color=0xAA0000,
-                          description="\n".join(줄) + "\n\n**남는 것:** AI 대화·기억·프롬프트, 라노벨, TRPG, 소개글, 마크 연동, 경고, 채널 설정"
+                          description="\n".join(줄) + "\n\n**남는 것:** AI 대화·기억·프롬프트, 라노벨, 소개글, 마크 연동, 경고, 채널 설정"
                                       "\n실행 직전에 자동 백업(`~/backups/woori-bot/reset/`). 봇·웹이 1~2분 꺼져요.")
     await ctx.reply(embed=embed, view=일순뷰(ctx.author.id))
     _로그(ctx, "일순", "확인창")
