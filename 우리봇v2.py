@@ -2271,9 +2271,12 @@ bot.add_listener(_소설_준비, "on_ready")
 
 # ------------------------------------------------------------
 # 판별기 — 채팅을 보고 AI가 재미로 어떤 사람인지 분석 (`!판별`, 2026-11-28)
-#   기본은 자기 자신. 남을 보려면 그 사람이 수락 버튼을 눌러야 한다. 지금 채널의 공개 채팅만 보고, 결과는 저장하지 않는다.
+#   기본은 자기 자신. 남을 보려면 그 사람이 수락 버튼을 눌러야 한다. 결과는 저장하지 않는다.
+#   2026-12-11: 지금 채널 → 서버의 모든 공개 채널(@everyone 이 읽을 수 있는 글 채널). 서버채팅.db 색인에 있는 채널은 색인에서
+#   (전체 기록), 나머지는 채널마다 최근 `판별_채널훑기`개를 `판별_동시`개씩 훑는다. 다 모아 최근 `판별_최대`개.
 # ------------------------------------------------------------
-판별_훑기 = 1500         # 지금 채널에서 거슬러 올라가 볼 메시지 수
+판별_채널훑기 = 400       # 색인에 없는 채널은 채널마다 최근 이만큼 훑음
+판별_동시 = 6
 판별_최대 = 80           # AI에 넘길 그 사람 채팅 수
 판별_최소 = 10           # 이보다 적으면 판별 안 함
 판별_수락초 = 120
@@ -2304,17 +2307,46 @@ class 판별수락(discord.ui.View):
         self.stop()
 
 
-async def _판별채팅(채널, 대상):
-    모음 = []
-    async for m in 채널.history(limit=판별_훑기):
-        if m.author.id == 대상.id and m.content and not m.content.startswith("!"):
-            모음.append(m.content[:200])
-            if len(모음) >= 판별_최대:
-                break
-    return 모음[::-1]
+def _판별공개(c):
+    """@everyone 이 읽을 수 있고 봇도 기록을 읽을 수 있는 채널만 (비공개 채널 글이 결과에 새지 않게)"""
+    모두, 나 = c.permissions_for(c.guild.default_role), c.permissions_for(c.guild.me)
+    return 모두.view_channel and 모두.read_message_history and 나.view_channel and 나.read_message_history
 
 
-@bot.command(help="!판별 [@유저] — 이 채널 채팅을 보고 AI가 재미로 어떤 사람인지 판별 (남은 그 사람이 수락해야 함, 저장 안 함)")
+async def _판별채팅(서버, 대상):
+    """(최근 채팅 글 목록(오래된 것부터), 글이 나온 채널 수)"""
+    공개 = [c for c in 서버.text_channels if _판별공개(c)]
+    모음 = []                                    # (시각 iso, 채널 id, 글)
+    색인됨 = set()
+    db = _색인열기()
+    if db is not None and str(대상.id) not in _색인빼기:
+        색인됨 = {c.id for c in 공개 if str(c.id) in _색인채널}
+        if 색인됨:
+            자리 = ",".join("?" * len(색인됨))
+            모음 += [(t, int(ch), 글) for t, ch, 글 in db.execute(
+                f"SELECT t, channel_id, content FROM chat WHERE uid = ? AND channel_id IN ({자리}) ORDER BY id DESC LIMIT ?",
+                (str(대상.id), *map(str, 색인됨), 판별_최대))]
+    막음 = asyncio.Semaphore(판별_동시)
+
+    async def 훑기(c):
+        out = []
+        async with 막음:
+            try:
+                async for m in c.history(limit=판별_채널훑기):
+                    if m.author.id == 대상.id and m.content and not m.content.startswith("!"):
+                        out.append((m.created_at.isoformat(), c.id, m.content))
+            except discord.HTTPException:
+                pass
+        return out
+
+    for r in await asyncio.gather(*(훑기(c) for c in 공개 if c.id not in 색인됨)):
+        모음 += r
+    모음.sort()
+    모음 = 모음[-판별_최대:]
+    return [글[:200] for _, _, 글 in 모음], len({ch for _, ch, _ in 모음})
+
+
+@bot.command(help="!판별 [@유저] — 서버 모든 공개 채널 채팅을 보고 AI가 재미로 어떤 사람인지 판별 (남은 그 사람이 수락해야 함, 저장 안 함)")
 @commands.cooldown(1, 30, commands.BucketType.user)
 async def 판별(ctx, 대상: discord.Member = None):
     if ctx.guild is None:
@@ -2326,7 +2358,7 @@ async def 판별(ctx, 대상: discord.Member = None):
         return
     if 대상.id != ctx.author.id:
         뷰 = 판별수락(대상)
-        await ctx.send(f"{대상.mention} {ctx.author.display_name}님이 판별을 요청했어요. 이 채널에서 쓴 채팅을 AI가 보고 재미로 분석해요 "
+        await ctx.send(f"{대상.mention} {ctx.author.display_name}님이 판별을 요청했어요. 이 서버 공개 채널들에 쓴 채팅을 AI가 보고 재미로 분석해요 "
                        f"(저장 안 함). 수락할래요? ({판별_수락초}초)", view=뷰,
                        allowed_mentions=discord.AllowedMentions(users=[대상]))
         await 뷰.wait()
@@ -2335,11 +2367,11 @@ async def 판별(ctx, 대상: discord.Member = None):
                 await ctx.send(f"⌛ {대상.display_name}님이 답이 없어서 판별을 안 했어요.")
             return
     async with ctx.typing():
-        채팅 = await _판별채팅(ctx.channel, 대상)
+        채팅, 채널수 = await _판별채팅(ctx.guild, 대상)
         if len(채팅) < 판별_최소:
-            await ctx.reply(f"{대상.display_name}님 채팅이 이 채널에 너무 적어요 ({len(채팅)}개, {판별_최소}개 넘어야 해요).")
+            await ctx.reply(f"{대상.display_name}님 채팅이 이 서버에 너무 적어요 ({len(채팅)}개, {판별_최소}개 넘어야 해요).")
             return
-        글 = (f"아래는 디스코드 유저 '{대상.display_name}'가 한 채널에 쓴 최근 채팅 {len(채팅)}개야. "
+        글 = (f"아래는 디스코드 유저 '{대상.display_name}'가 서버 여러 채널에 쓴 최근 채팅 {len(채팅)}개야. "
              "친구끼리 웃자고 보는 거니까 이 사람이 어떤 사람인지 가볍고 다정하게 판별해 줘. 형식은 딱 이렇게:\n"
              "🎌 오타쿠력: N% — (한 줄 이유)\n🎯 관심사: (3개)\n💬 말투: (한 줄)\n🧩 한 줄 요약: (한 줄)\n"
              "규칙: 외모·몸·건강·성적 지향·종교·정치·가족·사는 곳 같은 민감한 건 절대 추측하지 마. 욕·비하·놀림 금지. "
@@ -2353,7 +2385,7 @@ async def 판별(ctx, 대상: discord.Member = None):
             await ctx.reply(제미나이_바쁨)
             return
     embed = discord.Embed(title=f"🔎 {대상.display_name} 판별 결과", description=결과[:1500] or "판별 실패", color=0xE91E63)
-    embed.set_footer(text=f"이 채널 채팅 {len(채팅)}개 기준 · 재미로 보는 거예요 · 저장 안 함")
+    embed.set_footer(text=f"채널 {채널수}개 채팅 {len(채팅)}개 기준 · 재미로 보는 거예요 · 저장 안 함")
     await ctx.reply(embed=embed)
     _로그(ctx, "판별", 대상.display_name)
 
