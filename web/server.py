@@ -127,6 +127,7 @@ def _로그인유저(request: Request):
     user = request.session.get("user")
     if not user:
         raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
+    _IP기록(request, user["id"])
     return user
 
 
@@ -345,10 +346,12 @@ def 내정보(request: Request):
         return {"loggedIn": False}
 
     uid = user["id"]
+    _IP기록(request, uid)
     현금 = db(tools._get_money, uid) or 0
     사토시 = db(tools._사토시잔액, uid)
     return {
         "loggedIn": True,
+        "admin": _소설관리자(uid),
         "systems": _시스템상태(),
         "id": uid,
         "name": user["name"],
@@ -2622,3 +2625,341 @@ async def 로켓챌린지기록(request: Request):
     행 = _로켓챌린지순위(n, c["score"])
     rank = next((i + 1 for i, (u, _, _) in enumerate(행) if u == uid), None)
     return {"ok": True, "score": score, "best": best, "improved": 좋아짐, "rank": rank, "reward": c["reward"] if r is None else 0}
+
+
+# ============================================================
+# 웹 트래픽 (2026-12-11, 관리자만) — nginx 접속 로그(/var/log/nginx/access.log*, 14일치)를 읽어 시간·사이트별로 모은다.
+# 웹 프로세스가 adm 그룹이라 읽힘. 지난 로그 파일이 바뀌면(하루 한 번 돌림) 다 다시 읽고, 아니면 지금 파일의 새 줄만.
+# 로그인한 사람의 IP 는 `_로그인유저`·`/api/me` 가 `web_ip_seen` 에 적어 둬서 IP 옆에 디코 이름을 붙인다.
+# ============================================================
+import glob as _glob
+import gzip as _gzip
+import calendar as _calendar
+from collections import Counter, deque
+
+트래픽_로그 = "/var/log/nginx/access.log"
+트래픽_새로읽기초 = 10                # 그 안에 또 물으면 모아 둔 것 그대로
+트래픽_최근개수 = 3000                # 최근 요청 목록·'지금 접속' 계산용
+트래픽_접속중초 = 300
+_트래픽줄 = re.compile(r'(\S+) \S+ \S+ \[(\d\d)/(\w{3})/(\d{4}):(\d\d):(\d\d):(\d\d) ([+-]\d{4})\] '
+                    r'"(\S+) (\S+)[^"]*" (\d{3}) (\d+|-) "([^"]*)" "([^"]*)"')
+_트래픽달 = {m: i for i, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], 1)}
+_트래픽봇UA = re.compile(r"bot|crawl|spider|slurp|curl|wget|python|go-http|httpx|aiohttp|java/|libwww|scan|zgrab|masscan|"
+                     r"nmap|nikto|sqlmap|okhttp|headless|phantom|axios|node-fetch|postman|facebookexternalhit|"
+                     r"preview|monitor|uptime|censys|shodan|expanse|nuclei|^-$|^$", re.I)
+_트래픽찔러보기 = re.compile(r"\.(php|asp|aspx|jsp|cgi|env|git|svn|bak|sql|ini|yml|yaml|xml|config|DS_Store)\b|"
+                       r"wp-|wordpress|phpmyadmin|/cgi-bin|/\.well-known/(?!acme)|/actuator|/vendor/|/boaform|"
+                       r"/HNAP|/owa|/remote|/console|/manager|/solr|/druid|/geoserver|/sdk|/mcp\b|/sse\b|/@vite", re.I)
+_트래픽정적 = re.compile(r"\.(js|css|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|map|mp3|mp4|json|txt|zip|epub)$", re.I)
+_트래픽주입 = re.compile(r"sleep\s*\(|sysdate\(|select\s*\(|select(%20|\+)|union(\s|%20|\+)+(all|select)|<script|%3cscript|"
+                     r"\.\./|\.\.%2f|%2e%2e|/etc/passwd|\$\{jndi|waitfor(%20|\s)delay|benchmark\(|xor\(", re.I)
+_트래픽사이트 = [("/stock", "거래소"), ("/mcserver", "마크 대시보드"), ("/files", "파일"), ("/bot", "봇")]
+
+
+def _트래픽칸():
+    # 사람 쪽은 전부 IP 를 붙여 센다 — 나중에 스캐너로 밝혀진 IP 는 물을 때 봇 쪽으로 옮기려고
+    return {"bot": 0, "bbytes": 0, "be4": 0, "be5": 0, "bstatus": Counter(), "botips": Counter(), "probe": Counter(),
+            "ipn": Counter(), "ipb": Counter(), "ippv": Counter(), "ipe4": Counter(), "ipe5": Counter(),
+            "status": Counter(), "pages": Counter(), "api": Counter(), "apierr": Counter(), "refs": Counter(), "dev": Counter()}
+
+
+_트래픽기억 = {}                       # UA·경로 판별 결과 (같은 게 계속 나옴 — 없으면 줄마다 정규식이라 14일치에 7초)
+
+
+def _트래픽기억값(키, 함수, 값):
+    r = _트래픽기억.get((키, 값))
+    if r is None:
+        if len(_트래픽기억) > 50000:
+            _트래픽기억.clear()
+        r = _트래픽기억[(키, 값)] = 함수(값)
+    return r
+
+
+def _트래픽경로(p):
+    """쿼리 빼고 숫자·긴 토큰은 {n}·{id} 로 — 같은 API 를 한 줄로 셈"""
+    p = p.split("?", 1)[0].split("#", 1)[0] or "/"
+    return _트래픽기억값("경로", _트래픽경로정리, p)
+
+
+def _트래픽경로정리(p):
+    if len(p) > 120:
+        p = p[:120] + "…"
+    조각 = []
+    for s in p.split("/"):
+        if s.isdigit():
+            s = "{n}"
+        elif len(s) >= 20 and re.fullmatch(r"[A-Za-z0-9_\-]+", s):
+            s = "{id}"
+        조각.append(s)
+    return "/".join(조각)
+
+
+def _트래픽기기(ua):
+    u = ua.lower()
+    폰 = "모바일" if ("mobile" in u or "android" in u or "iphone" in u) else ("태블릿" if "ipad" in u or "tablet" in u else "PC")
+    if "samsungbrowser" in u:
+        b = "삼성 인터넷"
+    elif "whale" in u:
+        b = "웨일"
+    elif "kakaotalk" in u:
+        b = "카카오톡"
+    elif "discord" in u:
+        b = "디스코드"
+    elif "edg/" in u:
+        b = "엣지"
+    elif "opr/" in u or "opera" in u:
+        b = "오페라"
+    elif "firefox" in u or "fxios" in u:
+        b = "파이어폭스"
+    elif "crios" in u or "chrome" in u:
+        b = "크롬"
+    elif "safari" in u:
+        b = "사파리"
+    else:
+        b = "기타"
+    return f"{폰} · {b}"
+
+
+def _트래픽분석(m):
+    """정규식 결과 → (시각, ip, 사이트, 메서드, 경로, 상태, 바이트, 외부 유입, 기기, 봇, 강함)
+    강함 = 찔러보기·주입 시도 — 그 IP 는 스캐너로 보고 다른 요청(평범한 크롬처럼 보여도)도 다 봇으로 친다"""
+    ip, dd, mon, yy, hh, mi, ss, tz, 메서드, 원경로, 상태, 크기, ref, ua = m.groups()
+    t = _calendar.timegm((int(yy), _트래픽달.get(mon, 1), int(dd), int(hh), int(mi), int(ss)))
+    t -= (int(tz[1:3]) * 3600 + int(tz[3:5]) * 60) * (1 if tz[0] == "+" else -1)
+    상태 = int(상태)
+    크기 = 0 if 크기 == "-" else int(크기)
+    경로 = _트래픽경로(원경로)
+    사이트, 찔러봄 = _트래픽기억값("사이트", _트래픽사이트찾기, 경로)
+    if 사이트 is None:
+        사이트 = "홈" if 경로.startswith("/") and 상태 < 400 else "기타"
+    봇 = bool(찔러봄 or _트래픽기억값("봇UA", lambda u: bool(_트래픽봇UA.search(u)), ua)
+             or 메서드 not in ("GET", "POST", "HEAD", "OPTIONS", "PUT", "DELETE", "PATCH") or 사이트 == "기타")
+    강함 = bool(찔러봄 or _트래픽주입.search(원경로) or (ref and ref != "-" and _트래픽주입.search(ref)))
+    봇 = 봇 or 강함
+    유입 = ""
+    if ref and ref != "-":
+        호스트 = re.sub(r"^https?://", "", ref).split("/", 1)[0].lower()
+        if 호스트 and "example.com" not in 호스트:
+            유입 = 호스트[:60]
+    return t, ip, 사이트, 메서드, 경로, 상태, 크기, 유입, ("봇·스캐너" if 봇 else _트래픽기억값("기기", _트래픽기기, ua)), 봇, 강함
+
+
+def _트래픽사이트찾기(경로):
+    사이트 = next((이름 for 앞, 이름 in _트래픽사이트 if 경로 == 앞 or 경로.startswith(앞 + "/")), None)
+    return 사이트, bool(_트래픽찔러보기.search(경로) or not 경로.startswith("/"))
+
+
+class _트래픽모음:
+    def __init__(self):
+        self.락 = threading.Lock()
+        self.칸 = {}                  # (시각//3600*3600, 사이트) → _트래픽칸()
+        self.최근 = deque(maxlen=트래픽_최근개수)
+        self.스캐너 = {}              # 찔러보기·주입을 한 IP → 처음 본 시각
+        self.마지막 = {}              # IP → 마지막 요청 시각
+        self.옛서명 = None
+        self.지금 = None              # (inode, 읽은 바이트)
+        self.읽은때 = 0
+
+    def _넣기(self, r):
+        t, ip, 사이트, 메서드, 경로, 상태, 크기, 유입, 기기, 봇, 강함 = r
+        self.마지막[ip] = t
+        if 강함 and ip not in self.스캐너:
+            self.스캐너[ip] = t
+        c = self.칸.get((t // 3600 * 3600, 사이트))
+        if c is None:
+            c = self.칸[(t // 3600 * 3600, 사이트)] = _트래픽칸()
+        if 봇:
+            c["bot"] += 1
+            c["bbytes"] += 크기
+            c["bstatus"][상태] += 1
+            c["be5" if 상태 >= 500 else "be4"] += 상태 >= 400
+            c["botips"][ip] += 1
+            c["probe"][f"{메서드} {경로}"[:100]] += 1
+            return
+        c["ipn"][ip] += 1
+        c["ipb"][ip] += 크기
+        c["status"][(ip, 상태)] += 1
+        if 상태 >= 400:
+            c["ipe5" if 상태 >= 500 else "ipe4"][ip] += 1
+        c["dev"][(ip, 기기)] += 1
+        if 유입:
+            c["refs"][(ip, 유입)] += 1
+        if "/api/" in 경로:
+            c["api"][(ip, f"{메서드} {경로}")] += 1
+            if 상태 >= 400:
+                c["apierr"][(ip, f"{메서드} {경로}")] += 1
+        elif (메서드 == "GET" and 상태 in (200, 304) and "/static/" not in 경로 and "/cover" not in 경로
+              and not _트래픽정적.search(경로)):
+            c["ippv"][ip] += 1
+            c["pages"][(ip, 경로)] += 1
+
+    def _파일읽기(self, 파일, 부터=0, 최근=False):
+        여는 = _gzip.open if 파일.endswith(".gz") else open
+        with 여는(파일, "rb") as f:
+            if 부터:
+                f.seek(부터)
+            for 줄 in f:
+                if not 줄.endswith(b"\n"):          # nginx 가 아직 쓰는 줄 — 다음에
+                    break
+                부터 += len(줄)
+                m = _트래픽줄.match(줄.decode("utf-8", "replace"))
+                if not m:
+                    continue
+                r = _트래픽분석(m)
+                self._넣기(r)
+                if 최근:
+                    self.최근.append(r)
+        return 부터
+
+    def 새로읽기(self):
+        with self.락:
+            if time.time() - self.읽은때 < 트래픽_새로읽기초:
+                return
+            옛파일 = sorted((p for p in _glob.glob(트래픽_로그 + ".*") if re.search(r"\.\d+(\.gz)?$", p)),
+                         key=lambda p: -int(re.search(r"\.(\d+)", p[len(트래픽_로그):]).group(1)))
+            서명 = tuple((p, os.stat(p).st_size, os.stat(p).st_mtime) for p in 옛파일)
+            지금st = os.stat(트래픽_로그)
+            if 서명 != self.옛서명 or not self.지금 or self.지금[0] != 지금st.st_ino or 지금st.st_size < self.지금[1]:
+                self.칸, self.최근, self.스캐너, self.마지막 = {}, deque(maxlen=트래픽_최근개수), {}, {}
+                for p in 옛파일:                    # 오래된 것부터 — 최근 목록이 시간 순으로 쌓이게
+                    self._파일읽기(p, 최근=not p.endswith(".gz"))
+                self.옛서명 = 서명
+                self.지금 = (지금st.st_ino, 0)
+            self.지금 = (self.지금[0], self._파일읽기(트래픽_로그, self.지금[1], 최근=True))
+            self.읽은때 = time.time()
+
+
+_트래픽 = _트래픽모음()
+threading.Thread(target=lambda: _트래픽.새로읽기() if os.path.exists(트래픽_로그) else None, daemon=True).start()  # 첫 화면 2초 안 기다리게
+_IP기록때 = {}
+
+
+def _IP기록(request: Request, uid):
+    """로그인한 사람이 어느 IP 로 들어왔는지 — 같은 (IP, 사람)은 10분에 한 번만 쓴다"""
+    try:
+        ip = request.client.host if request.client else None
+        if not ip:
+            return
+        지금 = time.time()
+        if 지금 - _IP기록때.get((ip, uid), 0) < 600:
+            return
+        _IP기록때[(ip, uid)] = 지금
+    except Exception:
+        return
+
+    def 쓰기():          # 부른 쪽이 _db락 을 쥐고 있어도 안 막히게 따로
+        try:
+            _실행("INSERT INTO web_ip_seen (ip, user_id, first, last) VALUES (?, ?, ?, ?) "
+                 "ON CONFLICT(ip, user_id) DO UPDATE SET last = excluded.last", (ip, str(uid), 지금, 지금))
+        except Exception as e:
+            print("IP 기록 실패:", e, flush=True)
+    threading.Thread(target=쓰기, daemon=True).start()
+
+
+_실행("CREATE TABLE IF NOT EXISTS web_ip_seen (ip TEXT, user_id TEXT, first REAL, last REAL, PRIMARY KEY (ip, user_id))")
+
+
+def _트래픽관리자(request: Request):
+    user = _로그인유저(request)
+    if not _소설관리자(user["id"]):
+        raise HTTPException(status_code=403, detail="관리자만 볼 수 있어요.")
+    return user
+
+
+@app.get("/traffic")
+def 트래픽화면():
+    return FileResponse(os.path.join(STATIC_DIR, "traffic.html"), headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/traffic")
+def 트래픽조회(request: Request, days: float = Query(1, ge=0.04, le=15), site: str = Query("")):
+    _트래픽관리자(request)
+    try:
+        _트래픽.새로읽기()
+    except OSError as e:
+        raise HTTPException(status_code=500, detail=f"로그를 못 읽었어요: {e}")
+    지금 = time.time()
+    시작 = 지금 - days * 86400
+    칸길이 = 3600 if days <= 2 else (3 * 3600 if days <= 7 else 6 * 3600)
+    시차 = time.localtime().tm_gmtoff              # 3·6시간 칸을 한국 시각 0시에 맞춤
+    with _트래픽.락:
+        칸들 = [(k, v) for k, v in _트래픽.칸.items() if k[0] + 3600 > 시작]
+        최근 = list(_트래픽.최근)
+        스캐너 = dict(_트래픽.스캐너)
+        마지막때 = dict(_트래픽.마지막)
+        로그처음 = min((k[0] for k in _트래픽.칸), default=None)
+    사람 = lambda ip: ip not in 스캐너  # noqa: E731
+    합 = {k: Counter() for k in ("status", "pages", "api", "apierr", "refs", "dev", "botips", "probe", "ips")}
+    수 = Counter()
+    시간칸 = {}
+    사이트별, 사이트사람 = Counter(), Counter()
+    for (h, s), c in 칸들:
+        사람수 = sum(n for ip, n in c["ipn"].items() if 사람(ip))
+        전체 = c["bot"] + sum(c["ipn"].values())
+        사이트별[s] += 전체
+        사이트사람[s] += 사람수
+        if site and s != site:
+            continue
+        b = 시간칸.setdefault((h + 시차) // 칸길이 * 칸길이 - 시차, {"human": 0, "bot": 0, "pv": 0, "ips": set()})
+        b["human"] += 사람수
+        b["bot"] += 전체 - 사람수
+        수["n"] += 전체
+        수["human"] += 사람수
+        수["bytes"] += c["bbytes"] + sum(c["ipb"].values())
+        수["e4"] += c["be4"] + sum(c["ipe4"].values())
+        수["e5"] += c["be5"] + sum(c["ipe5"].values())
+        합["probe"].update(c["probe"])
+        합["botips"].update(c["botips"])
+        합["status"].update(c["bstatus"])
+        for ip, n in c["ipn"].items():
+            if 사람(ip):
+                합["ips"][ip] += n
+                b["ips"].add(ip)
+            else:
+                합["botips"][ip] += n
+        for ip, n in c["ippv"].items():
+            if 사람(ip):
+                수["pv"] += n
+                b["pv"] += n
+        for (ip, x), n in c["status"].items():
+            합["status"][x] += n
+        for k in ("pages", "api", "apierr", "refs", "dev"):
+            for (ip, x), n in c[k].items():
+                if 사람(ip):
+                    합[k][x if k != "dev" else (ip, x)] += n
+    첫칸 = int((시작 + 시차) // 칸길이 * 칸길이 - 시차)
+    시계열 = []
+    for t in range(첫칸, int(지금) + 1, 칸길이):
+        b = 시간칸.get(t)
+        시계열.append({"t": t, "human": b["human"] if b else 0, "bot": b["bot"] if b else 0,
+                     "pv": b["pv"] if b else 0, "visitors": len(b["ips"]) if b else 0})
+    기기 = Counter(d for (_, d) in 합["dev"])          # (IP, 기기) 한 쌍을 한 사람으로
+    봇인가 = lambda r: r[9] or r[1] in 스캐너  # noqa: E731
+    접속중ip = {r[1] for r in 최근 if not 봇인가(r) and r[0] >= 지금 - 트래픽_접속중초 and (not site or r[2] == site)}
+    ip목록 = [ip for ip, _ in 합["ips"].most_common(20)]
+    최근거른 = [r for r in reversed(최근) if not site or r[2] == site][:300]
+    이름 = {}
+    찾을 = list(set(ip목록) | 접속중ip | {r[1] for r in 최근거른[:80]})
+    if 찾을:
+        행 = _조회(f"SELECT s.ip, COALESCE(u.name, s.user_id) FROM web_ip_seen s LEFT JOIN users u ON u.user_id = s.user_id "
+                  f"WHERE s.ip IN ({','.join('?' * len(찾을))}) ORDER BY s.last DESC", 찾을)
+        for ip, n in 행:
+            if n not in 이름.setdefault(ip, []):
+                이름[ip].append(n)
+    상위 = lambda c, n=15: [[k, v] for k, v in c.most_common(n)]  # noqa: E731
+    return {
+        "now": 지금, "days": days, "site": site, "bucket": 칸길이, "logFrom": 로그처음,
+        "total": {"requests": 수["n"], "human": 수["human"], "bot": 수["n"] - 수["human"], "pageviews": 수["pv"],
+                  "visitors": len(합["ips"]), "bytes": 수["bytes"], "e4": 수["e4"], "e5": 수["e5"],
+                  "online": len(접속중ip), "onlineNames": sorted({이름[ip][0] for ip in 접속중ip if 이름.get(ip)}),
+                  "scanners": sum(1 for ip in 스캐너 if 합["botips"].get(ip))},
+        "series": 시계열,
+        "sites": [[s, 사이트별[s], 사이트사람[s]] for s, _ in 사이트별.most_common()],
+        "pages": 상위(합["pages"]), "api": [[k, v, 합["apierr"].get(k, 0)] for k, v in 합["api"].most_common(15)],
+        "status": sorted([[k, v] for k, v in 합["status"].items()]), "refs": 상위(합["refs"], 10),
+        "devices": 상위(기기, 10), "probes": 상위(합["probe"], 12),
+        "ips": [{"ip": ip, "n": n, "names": 이름.get(ip, []), "last": 마지막때.get(ip)} for ip, n in 합["ips"].most_common(20)],
+        "botips": [{"ip": ip, "n": n, "scanner": ip in 스캐너, "last": 마지막때.get(ip)} for ip, n in 합["botips"].most_common(10)],
+        "recent": [{"t": r[0], "ip": r[1], "site": r[2], "method": r[3], "path": r[4], "status": r[5], "bytes": r[6],
+                    "dev": "봇·스캐너" if 봇인가(r) else r[8], "bot": 봇인가(r), "names": 이름.get(r[1], [])} for r in 최근거른[:80]],
+    }
