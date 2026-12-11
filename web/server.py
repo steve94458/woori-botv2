@@ -1219,7 +1219,10 @@ async def RPG생성(request: Request):
 async def RPG스탯(request: Request):
     uid, 몸 = await _rpg요청(request)
     with _db락:
-        성공, r = RPG.포인트사용(uid, 몸.get("stat"), 몸.get("n", 1))
+        if isinstance(몸.get("stats"), dict):
+            성공, r = RPG.포인트일괄(uid, 몸["stats"])
+        else:
+            성공, r = RPG.포인트사용(uid, 몸.get("stat"), 몸.get("n", 1))
     return _결과(성공, "ok" if 성공 else r)
 
 

@@ -61,6 +61,10 @@ h2 { margin: 0 0 12px; font-size: 17px; letter-spacing: -0.02em; }
 .stat button { border: 0; background: var(--violet); color: #fff; border-radius: 8px; width: 30px; height: 30px; font-weight: 800; }
 .stat button:disabled { background: var(--line); color: var(--muted); }
 .points { margin-top: 10px; font-weight: 700; color: var(--violet); }
+.bulk { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.bulk label { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
+.bulk input { width: 56px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: right; background: var(--bg); color: inherit; }
+.bulk button { border: 0; background: var(--violet); color: #fff; border-radius: 8px; padding: 7px 12px; font-weight: 700; }
 
 /* ---------- 던전 ---------- */
 .dungeon-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; }
@@ -276,9 +280,18 @@ function renderChar() {
       <div class="stat"><div><small>${STAT_ICON[k]} ${k} ${c.stats[k]}/${statMax}</small><b>${eff[k]}</b></div>
         <button data-stat="${k}" aria-label="${k} 올리기" ${c.points <= 0 || c.stats[k] >= statMax ? "disabled" : ""}>+</button></div>`).join("")}
     </div>
-    ${c.points ? `<div class="points">✨ 스킬포인트 ${c.points}</div>` : ""}`;
+    ${c.points ? `<div class="points">✨ 스킬포인트 ${c.points}</div>
+    <div class="bulk">${Object.keys(STAT_ICON).map((k) => `<label>${STAT_ICON[k]} ${k}<input type="number" inputmode="numeric" min="0" max="${Math.min(c.points, statMax - c.stats[k])}" placeholder="0" data-bulk="${k}" ${c.stats[k] >= statMax ? "disabled" : ""}></label>`).join("")}
+      <button id="bulkGo">🔢 한 번에 올리기</button></div>` : ""}`;
 }
 $("#char").addEventListener("click", (e) => {
+  if (e.target.closest("#bulkGo")) {
+    const stats = {};
+    document.querySelectorAll("#char input[data-bulk]").forEach((i) => { const v = parseInt(i.value, 10); if (v > 0) stats[i.dataset.bulk] = v; });
+    if (!Object.keys(stats).length) return toast("올릴 포인트를 적어 주세요.");
+    run(async () => { await api("api/rpg/stat", { stats }); await load(); });
+    return;
+  }
   const b = e.target.closest("button[data-stat]"); if (!b) return;
   run(async () => { await api("api/rpg/stat", { stat: b.dataset.stat, n: 1 }); await load(); });
 });

@@ -1136,6 +1136,49 @@ def 포인트사용(user_id, 능력, 수량=1):
     return True, 캐릭터(user_id)
 
 
+def 포인트일괄(user_id, 배분):
+    """{능력치(별칭 가능): 수량} 또는 [(능력치, 수량), …] 을 한 번에 올린다. 하나라도 안 되면 아무것도 안 올림 (2026-12-11)"""
+    c = 캐릭터(user_id)
+    if c is None:
+        return False, "캐릭터가 없습니다. `!RPG 생성 [이름]` 으로 먼저 만들어주세요."
+    올림 = {}
+    for 능력, 수량 in (배분.items() if isinstance(배분, dict) else 배분 or []):
+        키 = 능력치_별칭.get(str(능력).strip().lower()) or 능력치_별칭.get(str(능력).strip())
+        if 키 is None:
+            return False, f"'{능력}' 은(는) 없는 능력치입니다. (힘 / 체력 / 속도 / 지능)"
+        try:
+            수량 = int(str(수량 if 수량 not in (None, "") else 0).replace(",", "").strip())
+        except (TypeError, ValueError):
+            return False, "포인트는 숫자로 입력해주세요."
+        if 수량 < 0:
+            return False, "포인트는 0 이상이어야 합니다."
+        if 수량:
+            올림[키] = 올림.get(키, 0) + 수량
+    합 = sum(올림.values())
+    if 합 <= 0:
+        return False, "올릴 포인트를 적어주세요."
+    if 합 > c["points"]:
+        return False, f"스킬포인트가 부족합니다. 합계 {합} / 남은 포인트 {c['points']}"
+    넘침 = [f"{키} {능력치_최대 - c[키]}" for 키, q in 올림.items() if c[키] + q > 능력치_최대]
+    if 넘침:
+        return False, f"능력치는 최대 {능력치_최대}까지예요. 더 올릴 수 있는 만큼: " + " · ".join(넘침)
+    설정 = ", ".join(f"{능력치[키][2]} = {능력치[키][2]} + ?" for 키 in 올림)
+    cursor.execute(f"UPDATE rpg_characters SET {설정}, skill_points = skill_points - ? WHERE user_id = ? AND skill_points >= ?",
+                   (*올림.values(), 합, user_id, 합))
+    if cursor.rowcount == 0:
+        conn.rollback()
+        return False, "그 사이 포인트가 바뀌었어요. 다시 해주세요."
+    conn.commit()
+    return True, 캐릭터(user_id)
+
+
+def 스탯배분글(글):
+    """'힘 5 체력 3' · '힘5 체력=3' · '힘:5, 속도 2' → [(능력, 수량글), …] — 수량 없으면 1, '전부' 가능"""
+    return [(m.group(1), m.group(2) or "1")
+            for m in re.finditer(r"([가-힣A-Za-z]+)\s*[=:]?\s*(\d+(?:,\d{3})*|전부|다|all)?", 글)
+            if m.group(1) not in ("전부", "다", "all")]
+
+
 # ============================================================
 # 가방 / 골드 / 카운터
 # ============================================================
@@ -6166,12 +6209,23 @@ class 스탯버튼(discord.ui.View):
             버튼 = discord.ui.Button(label=f"{한글} ({효과[키]})", emoji=이모지, style=discord.ButtonStyle.secondary)
             버튼.callback = self._콜백(키)
             self.add_item(버튼)
+        self.한번에 = discord.ui.Button(label="숫자로 한 번에", emoji="🔢", style=discord.ButtonStyle.primary)
+        self.한번에.callback = self._한번에
+        self.add_item(self.한번에)
         self._버튼상태()
 
     def _버튼상태(self):
         c = 캐릭터(str(self.주인.id))
         for 키, item in zip(능력치, self.children):
             item.disabled = not c or c["points"] <= 0 or c[키] >= 능력치_최대
+        self.한번에.disabled = not c or c["points"] <= 0
+
+    async def _한번에(self, interaction):
+        c = 캐릭터(str(self.주인.id))
+        if not c or c["points"] <= 0:
+            await interaction.response.send_message("남은 스킬포인트가 없어요.", ephemeral=True)
+            return
+        await interaction.response.send_modal(스탯입력창(self, c))
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.주인.id:
@@ -6188,6 +6242,28 @@ class 스탯버튼(discord.ui.View):
             self._버튼상태()
             await interaction.response.edit_message(embed=캐릭터카드(결과, self.주인), view=self)
         return 콜백
+
+
+class 스탯입력창(discord.ui.Modal):
+    """🔢 숫자로 한 번에 — 능력치마다 올릴 포인트 (비우면 0)"""
+    def __init__(self, 뷰, c):
+        super().__init__(title=f"스탯 올리기 (남은 포인트 {c['points']})", timeout=300)
+        self.뷰 = 뷰
+        self.칸 = {}
+        for 키, (한글, 이모지, _) in 능력치.items():
+            남음 = 능력치_최대 - c[키]
+            칸 = discord.ui.TextInput(label=f"{이모지} {한글} (지금 {c[키]}/{능력치_최대})", required=False, max_length=4,
+                                     placeholder="0" if 남음 > 0 else "이미 최대", default=None)
+            self.칸[키] = 칸
+            self.add_item(칸)
+
+    async def on_submit(self, interaction):
+        성공, 결과 = 포인트일괄(str(self.뷰.주인.id), {키: 칸.value for 키, 칸 in self.칸.items()})
+        if not 성공:
+            await interaction.response.send_message(결과, ephemeral=True)
+            return
+        self.뷰._버튼상태()
+        await interaction.response.edit_message(embed=캐릭터카드(결과, self.뷰.주인), view=self.뷰 if 결과["points"] else None)
 
 
 def 업적보상문구(n):
@@ -7327,7 +7403,7 @@ def 업적화면(user_id, 주인):
 
 도움말 = (
     "**RPG 명령어**\n"
-    "`!RPG 생성 [이름]` · `!RPG 정보` · `!RPG 스탯 [능력] [포인트]`\n"
+    "`!RPG 생성 [이름]` · `!RPG 정보` · `!RPG 스탯 [능력] [포인트]` (여러 개: `힘 5 체력 3`)\n"
     "`!RPG 던전` — 무한 던전 입장 (시작할 층을 고를 수 있어요 · `!RPG 던전 31` 로 바로 입장)\n"
     "`!RPG 구역` — 층마다 바뀌는 구역·환경 효과 · `!RPG 레이드` — 서버 전체가 같이 잡는 주간 보스\n"
     "`!RPG 일일` — 매일 바뀌는 10층 던전 · `!RPG 로그라이크` — 맨몸으로 강화를 골라 오르기 · `!RPG 보스러시` — 보스 연속전\n"
@@ -7415,10 +7491,18 @@ async def _명령어(ctx, 용도=None, 인자=(), 원문=None):
         return
 
     if 용도 in ("스탯", "스텟", "능력치"):
-        if not 인자:
-            await ctx.reply("사용법: `!RPG 스탯 [힘/체력/속도/지능] [포인트]`  (포인트에 `전부` 가능)")
+        쌍 = 스탯배분글(" ".join(인자))
+        if not 쌍:
+            await ctx.reply("사용법: `!RPG 스탯 [힘/체력/속도/지능] [포인트]`  (포인트에 `전부` 가능)\n"
+                            "한 번에: `!RPG 스탯 힘 5 체력 3 속도 2 지능 1`")
             return
-        성공, 결과 = 포인트사용(uid, 인자[0], 인자[1] if len(인자) > 1 else 1)
+        if len(쌍) == 1:
+            성공, 결과 = 포인트사용(uid, 쌍[0][0], 쌍[0][1])
+        elif any(q in ("전부", "다", "all") for _, q in 쌍):
+            await ctx.reply("`전부`는 능력치 하나만 올릴 때 쓸 수 있어요. 여러 개는 숫자로 적어주세요.")
+            return
+        else:
+            성공, 결과 = 포인트일괄(uid, 쌍)
         if not 성공:
             await ctx.reply(결과)
             return
