@@ -580,8 +580,52 @@ def _rcon실행(명령):
             pass
 
 
+# 베드락(2026-12-11): Velocity + Geyser + Floodgate 로 들어오는 베드락 사람은 이름이 '.게이머태그'(띄어쓰기 → _),
+# UUID 는 Floodgate 가 XUID 로 만든 것(00000000-0000-0000-xxxx-…). 마크 서버가 오프라인 모드라 `whitelist add .이름`은 엉뚱한
+# UUID 가 되므로, XUID 를 GeyserMC 공개 API 로 찾아 whitelist.json 에 직접 넣고 `whitelist reload`. API 는 Geyser 서버에
+# 한 번이라도 들어와 본 사람만 알아서, 못 찾으면 '한 번 접속 시도 → 다시 승인'으로 안내한다.
+베드락_포트 = 19132
+
+
+class 베드락못찾음(Exception):
+    pass
+
+
+def _베드락화리추가(닉):
+    """'.게이머태그' 를 whitelist.json 에 Floodgate UUID 로 넣는다 (스레드에서). 돌려주는 값은 결과 글"""
+    게이머태그 = 닉[1:].replace("_", " ")
+    import uuid
+    주소 = "https://api.geysermc.org/v2/xbox/xuid/" + urllib.parse.quote(게이머태그, safe="")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(주소, headers={"User-Agent": "woori-bot"}), timeout=10) as r:
+            xuid = json.load(r).get("xuid")
+    except urllib.error.HTTPError:            # 캐시에 없으면 404
+        xuid = None
+    if not xuid:
+        raise 베드락못찾음(게이머태그)
+    uid = str(uuid.UUID(int=int(xuid)))       # Floodgate UUID = (0, XUID)
+    파일 = os.path.join(마크서버폴더, "whitelist.json")
+    try:
+        with open(파일, encoding="utf-8") as f:
+            목록 = json.load(f)
+    except FileNotFoundError:
+        목록 = []
+    if not any(x.get("uuid") == uid for x in 목록):
+        목록.append({"uuid": uid, "name": 닉})
+        임시 = 파일 + ".tmp"
+        with open(임시, "w", encoding="utf-8") as f:
+            json.dump(목록, f, ensure_ascii=False, indent=2)
+        os.replace(임시, 파일)
+    if 마크서버켜짐():
+        try:
+            return f"whitelist.json 에 넣음 ({uid}) · " + _rcon실행("whitelist reload")
+        except Exception as e:
+            return f"whitelist.json 에 넣음 ({uid}) · 다시 읽기 실패({e}) — 서버를 다시 켜면 적용"
+    return f"whitelist.json 에 넣음 ({uid}) · 서버가 꺼져 있어 다음에 켤 때 적용"
+
+
 class 화리승인(discord.ui.DynamicItem[discord.ui.Button],
-              template=r"wl:(?P<act>ok|no):(?P<uid>\d+):(?P<nick>[A-Za-z0-9_]{3,16})"):
+              template=r"wl:(?P<act>ok|no):(?P<uid>\d+):(?P<nick>\.?[A-Za-z0-9_]{1,16})"):
     """관리자 DM 의 승인/거절 버튼. 봇을 재시작해도 눌린다"""
     def __init__(self, act, uid, nick):
         super().__init__(discord.ui.Button(
@@ -610,8 +654,17 @@ class 화리승인(discord.ui.DynamicItem[discord.ui.Button],
             print(f"[{datetime.now()} {interaction.user}가 화이트리스트 거절] {self.nick}")
             return
         await interaction.response.defer()
+        베드락 = self.nick.startswith(".")
         try:
-            결과 = await asyncio.get_running_loop().run_in_executor(None, _rcon실행, f"whitelist add {self.nick}")
+            if 베드락:
+                결과 = await asyncio.get_running_loop().run_in_executor(None, _베드락화리추가, self.nick)
+            else:
+                결과 = await asyncio.get_running_loop().run_in_executor(None, _rcon실행, f"whitelist add {self.nick}")
+        except 베드락못찾음 as e:
+            await interaction.followup.send(
+                f"베드락 `{e}` 의 Xbox 번호를 아직 못 찾았어요. 그 사람이 서버(`example.com` 포트 {베드락_포트})에 "
+                f"한 번 접속을 시도하게 한 뒤(화이트리스트라 튕겨도 됨) 몇 분 뒤 승인을 다시 눌러주세요.")
+            return
         except Exception as e:
             await interaction.followup.send(f"서버에 연결하지 못했습니다: {e}\n서버가 켜졌을 때 다시 눌러주세요.")
             return
@@ -627,7 +680,8 @@ class 화리승인(discord.ui.DynamicItem[discord.ui.Button],
         await interaction.message.edit(content=interaction.message.content + f"\n✅ **승인함** — {결과}{역할결과}", view=None)
         try:
             await (member or await bot.fetch_user(self.uid)).send(
-                f"화이트리스트 등록 완료! 마인크래프트 `{self.nick}` 으로 접속할 수 있어요. `!서버주소` 로 주소를 확인하세요.")
+                f"화이트리스트 등록 완료! 마인크래프트 {'베드락 `' + self.nick[1:].replace('_', ' ') + '`' if 베드락 else '`' + self.nick + '`'}"
+                f" 으로 접속할 수 있어요. `!서버주소` 로 주소를 확인하세요.")
         except discord.HTTPException:
             pass
         마크연결(self.uid, self.nick, 덮어쓰기=True)     # 승인한 닉 = 그 사람 마크 계정
@@ -636,14 +690,20 @@ class 화리승인(discord.ui.DynamicItem[discord.ui.Button],
 
 class 화이트리스트모달(discord.ui.Modal, title="화이트리스트 추가 요청"):
     nickname = discord.ui.TextInput(
-        label="마인크래프트 닉네임을 입력하세요",
-        placeholder="주의! 허위 요청시 화이트 리스트 신청이 영구적으로 막힐 수 있습니다.",
+        label="마크 닉네임 (베드락은 앞에 . + Xbox 게이머태그)",
+        placeholder="자바: Steve / 베드락: .Steve Gamer — 허위 요청시 신청이 영구적으로 막힐 수 있습니다.",
         required=True
     )
     async def on_submit(self, interaction: discord.Interaction):
         닉 = self.nickname.value.strip()
-        if not (3 <= len(닉) <= 16) or not all(c.isascii() and (c.isalnum() or c == "_") for c in 닉):
-            await interaction.response.send_message("마인크래프트 닉네임은 영문·숫자·_ 3~16자예요. 다시 신청해주세요.", ephemeral=True)
+        if 닉.startswith("."):          # 베드락 — Floodgate 이름 규칙: '.' + 게이머태그(띄어쓰기 → _), 16자까지
+            태그 = 닉[1:].strip()
+            if not (1 <= len(태그) <= 15) or not all(c.isascii() and (c.isalnum() or c == " ") for c in 태그):
+                await interaction.response.send_message("베드락은 `.` 뒤에 Xbox 게이머태그(영문·숫자·띄어쓰기 15자까지)를 적어주세요.", ephemeral=True)
+                return
+            닉 = ("." + 태그.replace(" ", "_"))[:16]
+        elif not (3 <= len(닉) <= 16) or not all(c.isascii() and (c.isalnum() or c == "_") for c in 닉):
+            await interaction.response.send_message("마인크래프트 닉네임은 영문·숫자·_ 3~16자예요. 베드락이면 앞에 `.`을 붙여주세요.", ephemeral=True)
             return
         관리자 = await bot.fetch_user(100000000000000020)
         뷰 = discord.ui.View(timeout=None)
@@ -6684,7 +6744,8 @@ async def _복권준비():
 @bot.command()
 @commands.has_role("화이트리스트등록유저")
 async def 서버주소(ctx):
-    await ctx.reply("현재 저희 마크 서버의 가장 최신 주소는 **example.com**, 버전은 1.21.1입니다.")
+    await ctx.reply("현재 저희 마크 서버의 가장 최신 주소는 **example.com**, 버전은 1.21.1입니다.\n"
+                    f"📱 베드락(폰·콘솔·윈도우 앱): 주소 **example.com** 포트 **{베드락_포트}** (최신 버전 앱)")
     print(f"[{datetime.now()} {ctx.author}가 !서버주소 명령어 사용]")
 
 
