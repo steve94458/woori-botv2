@@ -6457,6 +6457,9 @@ def _마크db():
 _마크db().close()
 
 
+마크닉_정규식 = r"\.[A-Za-z0-9_]{1,15}|[A-Za-z0-9_]{1,16}"   # 자바 닉 또는 베드락(Floodgate) '.게이머태그' (2026-12-12)
+
+
 def 마크연결된닉(user_id):
     with _마크db() as c:
         r = c.execute("SELECT mc_name FROM mc_links WHERE user_id = ?", (str(user_id),)).fetchone()
@@ -6525,7 +6528,7 @@ def 마크정보화면(p, 주인=None):
     r, m = p.get("rpg") or {}, p.get("minecraft") or {}
     온라인 = p.get("online")
     색 = 0x2ECC71 if 온라인 else 0x7F8C8D
-    e = discord.Embed(title=f"⛏️ {p.get('name') or p['uuid']}", color=색,
+    e = discord.Embed(title=f"⛏️ {p.get('name') or p['uuid']}" + (" 📱 베드락" if str(p.get("name") or "").startswith(".") else ""), color=색,
                       description=("🟢 접속 중" if 온라인 else "⚫ 오프라인 (마지막 저장 기준)")
                       + (f" · <@{주인}>" if 주인 else ""))
     e.set_thumbnail(url=f"https://mc-heads.net/avatar/{p['uuid']}/64")
@@ -6670,8 +6673,8 @@ async def 마크정보_명령(ctx, *, 대상: str = None):
         닉 = 마크연결된닉(ctx.author.id)
         if not 닉:
             return await ctx.reply("연결된 마크 닉이 없어요. `!마크연동 [닉네임]` 으로 먼저 연결하거나 `!마크정보 [닉네임]` 으로 찾아보세요.")
-    if not re.fullmatch(r"[A-Za-z0-9_]{1,16}|[0-9a-fA-F-]{36}", 닉):
-        return await ctx.reply("마크 닉네임은 영문·숫자·_ 16자 이내예요.")
+    if not re.fullmatch(마크닉_정규식 + r"|[0-9a-fA-F-]{36}", 닉):
+        return await ctx.reply("마크 닉네임은 영문·숫자·_ 16자 이내예요. 베드락은 `.게이머태그`.")
     async with ctx.typing():
         try:
             p = await asyncio.get_running_loop().run_in_executor(None, 마크정보조회, 닉)
@@ -6705,8 +6708,8 @@ async def 마크연동(ctx, *, 내용: str = None):
         _로그(ctx, "마크연동", f"{대상} 해제")
         return await ctx.reply("연결을 끊었어요." if ok else "연결된 닉이 없어요.")
     닉 = 내용.split()[0]
-    if not re.fullmatch(r"[A-Za-z0-9_]{1,16}", 닉):
-        return await ctx.reply("마크 닉네임은 영문·숫자·_ 16자 이내예요.")
+    if not re.fullmatch(마크닉_정규식, 닉):
+        return await ctx.reply("마크 닉네임은 영문·숫자·_ 16자 이내예요. 베드락은 `.게이머태그`(띄어쓰기는 _).")
     async with ctx.typing():
         try:
             p = await asyncio.get_running_loop().run_in_executor(None, 마크정보조회, 닉)

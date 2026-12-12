@@ -3596,7 +3596,7 @@ def _마크닉찾기(user_id, player):
         return 닉, None
     player = str(player).strip().lstrip("@")
     숫자 = re.sub(r"\D", "", player)
-    if not (숫자 and len(숫자) >= 15) and re.fullmatch(r"[A-Za-z0-9_]{1,16}", player):
+    if not (숫자 and len(숫자) >= 15) and re.fullmatch(r"\.[A-Za-z0-9_]{1,15}|[A-Za-z0-9_]{1,16}", player):   # 베드락 '.게이머태그' 도
         return player, None
     찾음 = _마크멤버찾기(player)
     if len(찾음) > 1:
@@ -3863,8 +3863,8 @@ def 마크연동툴(user_id, action="check", name=None):
     if action == "unlink":
         return "연결을 끊었습니다." if M.마크연결해제(user_id) else "연결된 닉이 없었습니다."
     닉 = str(name or "").strip()
-    if not re.fullmatch(r"[A-Za-z0-9_]{1,16}", 닉):
-        return "마크 닉네임은 영문·숫자·_ 16자 이내입니다. 닉네임을 정확히 알려달라고 하세요."
+    if not re.fullmatch(r"\.[A-Za-z0-9_]{1,15}|[A-Za-z0-9_]{1,16}", 닉):
+        return "마크 닉네임은 영문·숫자·_ 16자 이내(베드락은 '.게이머태그')입니다. 닉네임을 정확히 알려달라고 하세요."
     try:
         p = M.마크api().player(닉, inventory=False)
     except Exception as e:
