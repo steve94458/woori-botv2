@@ -27,6 +27,8 @@ MAXW = 64                     # 칸 번호 = y * MAXW + x (구역을 넓혀도 �
 과부하피해_분당 = 10.0        # 송전 한도를 100% 넘으면 분당 10%
 전선값 = 1_000
 파이프값 = 2_000
+컨베이어값 = 1_500
+분류기값 = 50_000
 이벤트최대 = 40
 
 # ---------------------------------------------------------------- 건물
@@ -43,6 +45,13 @@ DEFS = {
     "sun2":   dict(cat="gen", name="태양광 단지", w=2, h=2, price=380_000, kw=80, src="sun", heat=12, P=20, Tmax=85),
     "bio1":   dict(cat="gen", name="햄스터 쳇바퀴", w=1, h=1, price=45_000, kw=2, src="food", use=0.5, heat=1.5, P=3, Tmax=60, desc="밥을 먹어야 돈다"),
     "bio2":   dict(cat="gen", name="소 메탄 발전기", w=2, h=2, price=1_200_000, kw=50, src="food", use=10, heat=25, P=20, Tmax=70),
+    "bio3":   dict(cat="gen", name="씨근풀", w=1, h=1, price=160_000, kw=15, src="phos", use=1, heat=3, P=5, Tmax=70, desc="인광석을 먹고 자람"),
+    "bio4":   dict(cat="gen", name="씨근풀 군락", w=2, h=2, price=2_500_000, kw=200, src="phos", use=12, heat=40, P=30, Tmax=70),
+    "geo":    dict(cat="gen", name="지열 발전기", w=2, h=2, price=3_500_000, kw=120, src=None, heat=60, P=40, Tmax=120, desc="늘 같은 출력, 꽤 뜨거움"),
+    "tide":   dict(cat="gen", name="조력 발전기", w=2, h=2, price=3_200_000, kw=200, src="tide", heat=10, P=20, Tmax=90, desc="밀물·썰물 (약 12시간 25분 주기)"),
+    "sun3":   dict(cat="gen", name="궤도 태양광 수신기", w=3, h=3, price=25_000_000, kw=5_000, src="sun", heat=300, P=400, Tmax=110),
+    "h2cell": dict(cat="gen", name="수소 연료전지", w=1, h=1, price=900_000, kw=40, src="h2", use=4, heat=5, P=8, Tmax=90, desc="수소를 씀, 거의 안 뜨거움"),
+    "coal":   dict(cat="gen", name="석탄 발전소", w=3, h=3, price=60_000_000, kw=3_000, src="coal", use=900, heat=1_500, P=400, Tmax=200, desc="싸지만 아주 뜨거움"),
     "fuel1":  dict(cat="gen", name="디젤 발전기", w=1, h=1, price=500_000, kw=25, src="fuel", use=2.5, heat=20, P=10, Tmax=110, desc="연료를 태움, 뜨거움"),
     "fuel2":  dict(cat="gen", name="가스 터빈", w=2, h=2, price=12_000_000, kw=600, src="fuel", use=60, heat=400, P=150, Tmax=150),
     "nuke":   dict(cat="gen", name="소형 원자로", w=3, h=3, price=600_000_000, kw=20_000, src="nfuel", use=2, heat=6_000, P=500, Tmax=400, pipeOnly=True,
@@ -50,6 +59,9 @@ DEFS = {
     "fusion": dict(cat="gen", name="핵융합로", w=4, h=4, price=35_000_000_000, kw=1_000_000, src="nfuel", use=20, heat=250_000, P=10_000, Tmax=600, pipeOnly=True,
                    desc="냉각 필요 — 배관 냉각만 들음"),
     # 송전
+    "pole2":  dict(cat="trans", name="철탑", w=1, h=1, price=60_000, cap=150, wired=True, hk=0.015, P=5, Tmax=85, desc="전선으로 이어야 함"),
+    "relay":  dict(cat="trans", name="중계 송전탑", w=1, h=1, price=2_500_000, cap=500, radius=2, hk=0.01, P=8, Tmax=90, desc="반경 2칸 자동 연결"),
+    "sub2":   dict(cat="trans", name="초고압 변전소", w=3, h=3, price=120_000_000, cap=200_000, wired=True, hk=0.002, P=500, Tmax=110, desc="전선으로 이어야 함"),
     "pole":   dict(cat="trans", name="전봇대", w=1, h=1, price=15_000, cap=30, wired=True, hk=0.02, P=3, Tmax=80, desc="전선으로 이어야 함"),
     "xfmr":   dict(cat="trans", name="변압기", w=1, h=1, price=300_000, cap=500, wired=True, hk=0.01, P=8, Tmax=90, desc="전선으로 이어야 함"),
     "sub":    dict(cat="trans", name="변전소", w=2, h=2, price=8_000_000, cap=20_000, wired=True, hk=0.005, P=150, Tmax=100, desc="전선으로 이어야 함"),
@@ -59,21 +71,37 @@ DEFS = {
     "bat1":   dict(cat="bat", name="납축전지", w=1, h=1, price=30_000, cap=20, loss=0.5, heat=0.2, P=2, Tmax=60),
     "bat2":   dict(cat="bat", name="리튬 배터리", w=1, h=1, price=400_000, cap=200, loss=0.2, heat=0.5, P=3, Tmax=60),
     "bat3":   dict(cat="bat", name="대형 ESS", w=2, h=2, price=8_000_000, cap=5_000, loss=0.1, heat=2, P=8, Tmax=60),
+    "bat5":   dict(cat="bat", name="플라이휠", w=1, h=1, price=20_000, cap=50, loss=2.0, heat=0.5, P=2, Tmax=70, desc="싸지만 빨리 샘"),
+    "bat6":   dict(cat="bat", name="양수 발전 저수지", w=3, h=3, price=40_000_000, cap=50_000, loss=0.02, heat=1, P=10, Tmax=60),
+    "bat7":   dict(cat="bat", name="초전도 자기 저장", w=2, h=2, price=300_000_000, cap=20_000, loss=0.01, heat=5, P=20, Tmax=60),
     "bat4":   dict(cat="bat", name="양자 축전지", w=2, h=2, price=600_000_000, cap=500_000, loss=0.03, heat=20, P=60, Tmax=80),
     # 냉각 (공랭)
     "fan":    dict(cat="cool", name="선풍기", w=1, h=1, price=25_000, C=12, r=1, pw=0.5, heat=0, P=2, Tmax=70, desc="주변 1칸을 식힘"),
+    "fan2":   dict(cat="cool", name="대형 선풍기", w=1, h=1, price=120_000, C=30, r=1, pw=2, heat=0, P=3, Tmax=70, desc="주변 1칸을 식힘"),
+    "spray":  dict(cat="cool", name="물 분무 냉각탑", w=2, h=2, price=4_000_000, C=900, r=2, pw=40, heat=0, P=12, Tmax=80, desc="주변 2칸을 식힘"),
+    "h2cool": dict(cat="cool", name="수소 극저온 냉각기", w=2, h=2, price=150_000_000, C=50_000, r=3, pw=200, mat="h2", use=20, any=True, heat=0, P=40, Tmax=80,
+                   desc="수소를 써서 주변 3칸을 아주 세게 식힘 — 원자로도 식힘"),
     "air":    dict(cat="cool", name="공랭 냉각기", w=2, h=2, price=900_000, C=350, r=2, pw=20, heat=0, P=10, Tmax=80, desc="주변 2칸을 식힘"),
     # 냉각 (배관 원천)
     "water":  dict(cat="pump", name="물 펌프", w=1, h=1, price=2_000_000, fluid="물", phase="liquid", C=2_000, pw=20, heat=0, P=5, Tmax=80),
     "freon":  dict(cat="pump", name="냉매 압축기", w=1, h=1, price=6_000_000, fluid="냉매", phase="gas", C=6_000, pw=80, heat=0, P=8, Tmax=80),
+    "water2": dict(cat="pump", name="대형 물 펌프", w=2, h=2, price=12_000_000, fluid="물", phase="liquid", C=15_000, pw=120, heat=0, P=10, Tmax=80),
+    "h2pump": dict(cat="pump", name="수소 압축기", w=1, h=1, price=50_000_000, fluid="수소", phase="gas", C=30_000, pw=300, heat=0, P=10, Tmax=80),
     "ln2":    dict(cat="pump", name="액체질소 탱크", w=2, h=2, price=60_000_000, fluid="액체질소", phase="liquid", C=60_000, pw=600, heat=0, P=20, Tmax=80),
     "helium": dict(cat="pump", name="헬륨 순환기", w=2, h=2, price=3_000_000_000, fluid="헬륨", phase="gas", C=400_000, pw=5_000, heat=0, P=200, Tmax=80),
+    # 물류
+    "store1": dict(cat="store", name="물질 저장고", w=1, h=1, price=50_000, cap=2_000, heat=0, P=2, Tmax=80, desc="연료·밥 등을 담아 컨베이어로 보냄"),
+    "store2": dict(cat="store", name="대형 물질 저장고", w=2, h=2, price=2_000_000, cap=100_000, heat=0, P=5, Tmax=80),
+    "store3": dict(cat="store", name="거대 물질 창고", w=3, h=3, price=80_000_000, cap=5_000_000, heat=0, P=10, Tmax=80),
 }
 오염효율 = {"오염된 물": 0.5, "오염된 기체": 0.5, "오염된 혼합물": 0.25}
 물건 = {  # 사서 쓰는 것: 1개 값
     "food":  dict(name="밥", price=300),
     "fuel":  dict(name="연료", price=800),
     "nfuel": dict(name="핵연료", price=300_000),
+    "phos":  dict(name="인광석", price=400),
+    "h2":    dict(name="수소", price=1_000),
+    "coal":  dict(name="석탄", price=250),
 }
 구역 = [(12, 8), (16, 10), (20, 12), (24, 14), (28, 16), (32, 18), (36, 20), (40, 24)]
 구역값 = [0, 2_000_000, 10_000_000, 50_000_000, 300_000_000, 2_000_000_000, 15_000_000_000, 100_000_000_000]
@@ -135,8 +163,8 @@ def 전기값(t, 레벨=0):
 # ---------------------------------------------------------------- 상태
 def 새상태(지금=None):
     return {"v": 1, "t": 지금 or time.time(), "lv": {"area": 0, "price": 0, "loss": 0, "cool": 0, "dur": 0},
-            "b": [], "wire": [], "pipe": [], "bat": 0.0, "keep": 0,
-            "inv": {"food": 0.0, "fuel": 0.0, "nfuel": 0.0}, "auto": {"food": False, "fuel": False, "nfuel": False},
+            "b": [], "wire": [], "pipe": [], "conv": [], "filt": {}, "bat": 0.0, "keep": 0,
+            "auto": {k: False for k in 물건},
             "mine": 0.0, "frac": 0.0, "st": {"made": 0.0, "sold": 0.0, "earned": 0, "mined": 0.0, "lost": 0.0},
             "ev": [], "evn": 0, "evd": 0, "nid": 1, "out": {}}
 
@@ -172,6 +200,12 @@ def _읽기(uid):
         s.setdefault(k, v)
     for k, v in 기본["lv"].items():
         s["lv"].setdefault(k, v)
+    for k, v in 기본["auto"].items():
+        s["auto"].setdefault(k, v)
+    s.pop("inv", None)            # 옛 전역 창고 (물질 저장고로 바뀜)
+    for b in s["b"]:
+        if DEFS[b["k"]]["cat"] == "store":
+            b.setdefault("inv", {})
     return s, r[1]
 
 
@@ -282,7 +316,7 @@ def 분석(s):
     for i, b in enumerate(bs):
         d = DEFS[b["k"]]
         if d["cat"] == "cool":
-            공랭[i] = [j for j in range(len(bs)) if j != i and not DEFS[bs[j]["k"]].get("pipeOnly") and _거리(b, bs[j]) <= d["r"]]
+            공랭[i] = [j for j in range(len(bs)) if j != i and (d.get("any") or not DEFS[bs[j]["k"]].get("pipeOnly")) and _거리(b, bs[j]) <= d["r"]]
     망 = {}       # 배관 묶음 → {원천, 소비, 유체, 효율}
     for i, b in enumerate(bs):
         for m in 건물배관[i]:
@@ -297,8 +331,79 @@ def 분석(s):
             v["fluid"] = "오염된 물" if 상 == {"liquid"} else "오염된 기체" if 상 == {"gas"} else "오염된 혼합물"
             v["eff"] = 오염효율[v["fluid"]]
             v["mix"] = 유체
+    공급 = _컨베이어공급(s, 점유)
     return {"점유": 점유, "전선묶음": 전선묶음, "배관묶음": 배관묶음, "연결": 연결, "발전송전": 발전송전,
-            "쓰는배터리": 쓰는배터리, "공랭": 공랭, "망": 망}
+            "쓰는배터리": 쓰는배터리, "공랭": 공랭, "망": 망, "공급": 공급}
+
+
+방향 = {"r": (1, 0), "l": (-1, 0), "d": (0, 1), "u": (0, -1)}
+
+
+def _컨베이어공급(s, 점유):
+    """{건물 번호: {물질: [저장고 번호들]}} — 저장고에서 컨베이어를 따라 닿는 기계. 분류기 칸에서 나가는 방향은 그 방향에 허락된 물질만"""
+    bs = s["b"]
+    길 = set(s["conv"])
+    필터 = s["filt"]
+    쓰는것 = {}
+    for i, b in enumerate(bs):
+        d = DEFS[b["k"]]
+        m = d.get("src") if d["cat"] == "gen" else d.get("mat")
+        if m in 물건:
+            쓰는것[i] = m
+    공급 = {i: {m: []} for i, m in 쓰는것.items()}
+    if not 쓰는것 or not 길:
+        return 공급
+    저장고 = [i for i, b in enumerate(bs) if DEFS[b["k"]]["cat"] == "store"]
+    필요물질 = set(쓰는것.values())
+    for st in 저장고:
+        시작 = [y * MAXW + x for x, y in _칸들(bs[st]) if y * MAXW + x in 길]
+        if not 시작:
+            continue
+        for m in 필요물질:
+            본 = set(시작)
+            q = list(시작)
+            while q:
+                c = q.pop()
+                f = 필터.get(str(c))
+                cx, cy = c % MAXW, c // MAXW
+                for k, (dx, dy) in 방향.items():
+                    nx, ny = cx + dx, cy + dy
+                    if nx < 0 or ny < 0 or nx >= MAXW:
+                        continue
+                    n = ny * MAXW + nx
+                    if n not in 길 or n in 본:
+                        continue
+                    if f is not None and m not in f.get(k, []):
+                        continue
+                    본.add(n)
+                    q.append(n)
+            닿은건물 = {점유[c] for c in 본 if c in 점유}
+            for i in 닿은건물:
+                if 쓰는것.get(i) == m:
+                    공급[i][m].append(st)
+    return 공급
+
+
+def _재고(s, A, i, m):
+    return sum(s["b"][st]["inv"].get(m, 0.0) for st in A["공급"].get(i, {}).get(m, []))
+
+
+def _꺼내기(s, A, i, m, 양):
+    """이어진 저장고들에서 양만큼 꺼냄 → 실제로 꺼낸 양"""
+    남은 = 양
+    for st in A["공급"].get(i, {}).get(m, []):
+        inv = s["b"][st]["inv"]
+        a = min(inv.get(m, 0.0), 남은)
+        if a > 0:
+            inv[m] = inv.get(m, 0.0) - a
+            남은 -= a
+        if 남은 <= 1e-12:
+            break
+    return 양 - 남은
+
+
+def 조수(t):
+    return 0.5 + 0.5 * math.sin(2 * math.pi * t / 44_712)
 
 
 # ---------------------------------------------------------------- 한 걸음
@@ -325,23 +430,29 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
             f = 해
             if f <= 0:
                 상태[g] = "해가 없음 (6~12시)"
-        else:
-            있음 = s["inv"][d["src"]]
-            필요 = d["use"] * 시간
-            if 있음 <= 0:
+        elif d["src"] == "tide":
+            f = 조수(t)
+        elif d["src"] in 물건:
+            if not A["공급"].get(g, {}).get(d["src"]):
                 f = 0.0
-                상태[g] = f"{물건[d['src']]['name']} 없음"
-            elif dt and 있음 < 필요:
-                f = 있음 / 필요
+                상태[g] = f"물질 저장고와 컨베이어로 안 이어짐 ({물건[d['src']]['name']})"
+            else:
+                있음 = _재고(s, A, g, d["src"])
+                필요 = d["use"] * 시간
+                if 있음 <= 0:
+                    f = 0.0
+                    상태[g] = f"{물건[d['src']]['name']} 없음"
+                elif dt and 있음 < 필요:
+                    f = 있음 / 필요
         출력[g] = d["kw"] * f
     # 연료 쓰기 (실제로 내보낸 만큼은 아래에서 정해지지만, 태운 건 태운 것)
     if dt:
         for g in A["발전송전"]:
             d = DEFS[bs[g]["k"]]
             if d.get("use") and 출력[g] > 0:
-                전 = s["inv"][d["src"]]
-                s["inv"][d["src"]] = max(0.0, 전 - d["use"] * 출력[g] / d["kw"] * 시간)
-                if 전 > 0 and s["inv"][d["src"]] <= 0:
+                전 = _재고(s, A, g, d["src"])
+                _꺼내기(s, A, g, d["src"], d["use"] * 출력[g] / d["kw"] * 시간)
+                if 전 > 0 and _재고(s, A, g, d["src"]) <= 1e-9:
                     _이벤트(s, "out", f"{물건[d['src']]['name']}이(가) 떨어져 {d['name']}이(가) 멈췄어요", t)
     # 2. 송전
     부하 = {tr: 0.0 for tr in A["연결"]}
@@ -378,6 +489,16 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
         합 = sum(열[j] for j in 대상)
         C = d["C"] * 배율
         u = min(1.0, 합 / C) if C else 0
+        if d.get("mat"):            # 물질을 쓰는 냉각기 (수소): 있는 만큼만
+            필요물질 = d["use"] * u * 시간
+            if not A["공급"].get(c, {}).get(d["mat"]):
+                C, u = 0.0, 0.0
+            elif dt and 필요물질 > 0:
+                받음 = _꺼내기(s, A, c, d["mat"], 필요물질)
+                r = 받음 / 필요물질
+                C, u = C * r, u * r
+            elif not dt and _재고(s, A, c, d["mat"]) <= 0:
+                C, u = 0.0, 0.0
         일.append((d["pw"] * u, 대상, min(합, C)))
     for m, v in A["망"].items():
         if not v["src"]:
@@ -496,12 +617,41 @@ def 계산(s, 끝, 채굴kw):
 
 # ---------------------------------------------------------------- 따라잡기 (자동 구매 포함) + 저장
 def _시간당소모(s):
-    합 = {"food": 0.0, "fuel": 0.0, "nfuel": 0.0}
+    합 = {k: 0.0 for k in 물건}
     for b in s["b"]:
         d = DEFS[b["k"]]
-        if d.get("use"):
-            합[d["src"]] += d["use"]
+        m = d.get("src") if d["cat"] == "gen" else d.get("mat")
+        if d.get("use") and m in 합:
+            합[m] += d["use"]
     return 합
+
+
+def _저장고여유(b):
+    return DEFS[b["k"]]["cap"] - sum(b["inv"].values())
+
+
+def _자동구매목록(s, 시간):
+    """저장고마다 {물질: 살 개수} — 이어진 기계가 시간 동안 쓸 양(여러 저장고면 나눔)의 1.1배까지, 자리 있는 만큼"""
+    A = 분석(s)
+    필요 = {}
+    for i, ms in A["공급"].items():
+        d = DEFS[s["b"][i]["k"]]
+        for m, sts in ms.items():
+            if not sts or not s["auto"].get(m):
+                continue
+            for st in sts:
+                필요.setdefault(st, {}).setdefault(m, 0.0)
+                필요[st][m] += d["use"] * 시간 * 1.1 / len(sts)
+    out = {}
+    for st, ms in 필요.items():
+        b = s["b"][st]
+        여유 = _저장고여유(b)
+        for m, n in ms.items():
+            살 = min(math.ceil(n - b["inv"].get(m, 0.0)), int(여유))
+            if 살 > 0:
+                out.setdefault(st, {})[m] = 살
+                여유 -= 살
+    return out
 
 
 def 진행(uid, 지금=None, 고치기=None, 비용칸=None, 알림=False):
@@ -519,21 +669,17 @@ def 진행(uid, 지금=None, 고치기=None, 비용칸=None, 알림=False):
             끝 = min(지금, s["t"] + 조각초)
             산돈 = 0
             if any(s["auto"].values()):
-                소모 = _시간당소모(s)
-                살것 = {}
-                for k, on in s["auto"].items():
-                    필요 = 소모[k] * (끝 - s["t"]) / 3600 * 1.1 - s["inv"][k]
-                    if on and 필요 > 0:
-                        살것[k] = math.ceil(필요)
-                값 = sum(n * 물건[k]["price"] for k, n in 살것.items())
+                살것 = _자동구매목록(s, (끝 - s["t"]) / 3600)
+                값 = sum(n * 물건[m]["price"] for ms in 살것.values() for m, n in ms.items())
                 if 값 > 0:
                     가진 = 돈(uid)
-                    if 가진 < 값:          # 모자라면 비율대로
-                        r = max(0.0, 가진 / 값)
-                        살것 = {k: math.floor(n * r) for k, n in 살것.items()}
-                        값 = sum(n * 물건[k]["price"] for k, n in 살것.items())
-                    for k, n in 살것.items():
-                        s["inv"][k] += n
+                    r = 1.0 if 가진 >= 값 else max(0.0, 가진 / 값)     # 모자라면 비율대로
+                    값 = 0
+                    for st, ms in 살것.items():
+                        for m, n in ms.items():
+                            n = math.floor(n * r)
+                            s["b"][st]["inv"][m] = s["b"][st]["inv"].get(m, 0.0) + n
+                            값 += n * 물건[m]["price"]
                     산돈 = 값
             벌이 = 계산(s, 끝, kw)
             s["frac"] += 벌이
@@ -593,7 +739,10 @@ def 행동(uid, op, a):
         점유 = 분석(s)["점유"]
         if any((y + j) * MAXW + x + i in 점유 for j in range(d["h"]) for i in range(d["w"])):
             return "다른 건물이랑 겹쳐"
-        s["b"].append({"id": s["nid"], "k": k, "x": x, "y": y, "d": 최대내구(s), "T": 주변온도})
+        nb = {"id": s["nid"], "k": k, "x": x, "y": y, "d": 최대내구(s), "T": 주변온도}
+        if d["cat"] == "store":
+            nb["inv"] = {}
+        s["b"].append(nb)
         s["nid"] += 1
         비용[0] = d["price"]
 
@@ -638,6 +787,8 @@ def 행동(uid, op, a):
                     새 += 1
             else:
                 있음.discard(i)
+                if 키 == "conv":
+                    s["filt"].pop(str(i), None)
         s[키] = sorted(있음)
         비용[0] = 새 * 값
 
@@ -653,6 +804,28 @@ def 행동(uid, op, a):
                 return "잘못된 칸"
         s["wire"] = [i for i in s["wire"] if i not in 없앨]
         s["pipe"] = [i for i in s["pipe"] if i not in 없앨]
+        s["conv"] = [i for i in s["conv"] if i not in 없앨]
+        for i in 없앨:
+            s["filt"].pop(str(i), None)
+
+    def 분류기(s):
+        x, y = int(a.get("x", -1)), int(a.get("y", -1))
+        if not _안(s, x, y):
+            return "구역 밖이야"
+        i = y * MAXW + x
+        if a.get("remove"):
+            if s["filt"].pop(str(i), None) is None:
+                return "거기엔 분류기가 없어"
+            return
+        if i not in set(s["conv"]):
+            return "컨베이어 위에만 놓을 수 있어"
+        규칙 = a.get("rules") or {}
+        if not isinstance(규칙, dict):
+            return "잘못된 규칙"
+        새 = {k: sorted({m for m in (규칙.get(k) or []) if m in 물건}) for k in 방향}
+        if str(i) not in s["filt"]:
+            비용[0] = 분류기값
+        s["filt"][str(i)] = 새
 
     def 수리(s):
         최대 = 최대내구(s)
@@ -690,7 +863,14 @@ def 행동(uid, op, a):
         n = int(a.get("n", 0))
         if not 1 <= n <= 10_000_000:
             return "개수가 이상해"
-        s["inv"][k] += n
+        st = next((b for b in s["b"] if b["id"] == a.get("store") and DEFS[b["k"]]["cat"] == "store"), None)
+        if st is None:
+            st = next((b for b in s["b"] if DEFS[b["k"]]["cat"] == "store" and _저장고여유(b) >= n), None)
+        if st is None:
+            return "물질 저장고가 없거나 자리가 모자라"
+        if _저장고여유(st) < n:
+            return f"그 저장고엔 {int(_저장고여유(st)):,}개만 더 들어가"
+        st["inv"][k] = st["inv"].get(k, 0.0) + n
         비용[0] = n * 물건[k]["price"]
 
     def 자동(s):
@@ -720,7 +900,7 @@ def 행동(uid, op, a):
             for b in s["b"]:
                 b["d"] *= 늘
 
-    표 = {"build": 짓기, "move": 옮기기, "demolish": 철거, "wire": lambda s: 선(s, "wire", 전선값), "pipe": lambda s: 선(s, "pipe", 파이프값), "erase": 지우기,
+    표 = {"build": 짓기, "move": 옮기기, "demolish": 철거, "wire": lambda s: 선(s, "wire", 전선값), "pipe": lambda s: 선(s, "pipe", 파이프값), "conveyor": lambda s: 선(s, "conv", 컨베이어값), "filter": 분류기, "erase": 지우기,
           "repair": 수리, "keep": 보관, "sell": 팔기, "buy": 사기, "auto": 자동, "upgrade": 올리기}
     if op not in 표:
         return None, "없는 행동"
@@ -773,7 +953,7 @@ def 전부진행():
 def 정의자료():
     return {"defs": DEFS, "items": 물건, "areas": 구역, "areaPrice": 구역값,
             "ups": {k: {**v, "prices": [업글값(k, l) for l in range(v["max"])]} for k, v in 업글.items()},
-            "wire": 전선값, "pipe": 파이프값, "maxw": MAXW, "refund": 철거환급, "repair": 수리비율, "pollute": 오염효율}
+            "wire": 전선값, "pipe": 파이프값, "conv": 컨베이어값, "filter": 분류기값, "maxw": MAXW, "refund": 철거환급, "repair": 수리비율, "pollute": 오염효율}
 
 
 def 화면자료(uid, s):
@@ -786,5 +966,6 @@ def 화면자료(uid, s):
     지금 = s["t"]
     값들 = [round(전기값(지금 + h * 3600, s["lv"]["price"]), 1) for h in range(25)]
     바람들 = [round(바람(지금 + m * 300), 3) for m in range(13)]
-    return {"s": s, "money": 돈(uid), "max": 최대내구(s), "size": 크기(s), "pipes": 망, "pipeCell": 배관칸, "links": 연결,
+    공급 = {str(s["b"][i]["id"]): {m: [s["b"][st]["id"] for st in sts] for m, sts in ms.items()} for i, ms in A["공급"].items()}
+    return {"s": s, "money": 돈(uid), "max": 최대내구(s), "size": 크기(s), "pipes": 망, "pipeCell": 배관칸, "links": 연결, "feed": 공급,
             "prices": 값들, "winds": 바람들, "mineKW": 채굴kW(uid), "use": _시간당소모(s)}

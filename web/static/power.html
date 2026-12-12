@@ -78,6 +78,9 @@ canvas#cv { display: block; touch-action: none; margin: 0 auto; }
 .warn { color: var(--bad); font-weight: 700; }
 .good { color: var(--ok); font-weight: 700; }
 input[type=range] { width: 100%; accent-color: var(--hot); }
+select { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; color: var(--ink); max-width: 100%; }
+details summary { cursor: pointer; color: var(--ink-2); font-weight: 700; margin: 4px 0 8px; }
+label.ck { display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 12.5px; color: var(--ink-2); }
 input.n { width: 90px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
 .hours { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; font-size: 11px; text-align: center; margin-top: 4px; }
 .hours div { background: var(--surface-2); border-radius: 5px; padding: 2px 0; }
@@ -119,12 +122,17 @@ function won(n) {
 const kw = (x) => { x = x || 0; return x >= 1e6 ? (x / 1e6).toFixed(2) + " GW" : x >= 1e3 ? (x / 1e3).toFixed(2) + " MW" : x.toFixed(x < 10 ? 2 : 1) + " kW"; };
 const kwh = (x) => { x = x || 0; return x >= 1e6 ? (x / 1e6).toFixed(2) + " GWh" : x >= 1e3 ? (x / 1e3).toFixed(2) + " MWh" : x.toFixed(x < 10 ? 2 : 1) + " kWh"; };
 
-const ICON = { wind1: "🌀", wind2: "🌬️", wind3: "🌊", sun1: "☀️", sun2: "🌞", bio1: "🐹", bio2: "🐄", fuel1: "⛽", fuel2: "🔥", nuke: "☢️", fusion: "⚛️",
-  pole: "🔌", xfmr: "🧲", sub: "🏭", wless: "📡", super: "🛰️", bat1: "🔋", bat2: "🔋", bat3: "🏦", bat4: "💠", fan: "🪭", air: "❄️",
-  water: "💧", freon: "🧪", ln2: "🧊", helium: "🎈" };
-const CAT = { gen: ["발전", "#FFB020"], trans: ["송전", "#3DD6F5"], bat: ["저장", "#35D07F"], cool: ["공랭", "#9AD0FF"], pump: ["배관 냉각", "#7C8CFF"] };
-const FLUID = { "물": "#3B82F6", "냉매": "#22C55E", "액체질소": "#67E8F9", "헬륨": "#C084FC", "오염된 물": "#8B6B3E", "오염된 기체": "#7A7A50", "오염된 혼합물": "#6B4A2A" };
-const SRC = { wind: "바람", sun: "해(6~12시)", food: "밥", fuel: "연료", nfuel: "핵연료" };
+const ICON = { wind1: "🌀", wind2: "🌬️", wind3: "🌊", sun1: "☀️", sun2: "🌞", sun3: "🛰️", bio1: "🐹", bio2: "🐄", bio3: "🌿", bio4: "🌳", geo: "🌋", tide: "🌗",
+  h2cell: "🫧", coal: "🏭", fuel1: "⛽", fuel2: "🔥", nuke: "☢️", fusion: "⚛️",
+  pole: "🔌", pole2: "🗼", relay: "📶", xfmr: "🧲", sub: "🏗️", sub2: "🏯", wless: "📡", super: "💫", bat1: "🔋", bat2: "🔋", bat3: "🏦", bat4: "💠",
+  bat5: "🎡", bat6: "🏞️", bat7: "🧿", fan: "🪭", fan2: "🌬", spray: "🚿", h2cool: "🥶", air: "❄️",
+  water: "💧", water2: "🌊", h2pump: "🫙", freon: "🧪", ln2: "🧊", helium: "🎈", store1: "📦", store2: "🗃️", store3: "🏬" };
+const CAT = { gen: ["발전", "#FFB020"], trans: ["송전", "#3DD6F5"], bat: ["저장", "#35D07F"], cool: ["공랭", "#9AD0FF"], pump: ["배관 냉각", "#7C8CFF"], store: ["물류", "#C08A55"] };
+const FLUID = { "물": "#3B82F6", "냉매": "#22C55E", "액체질소": "#67E8F9", "헬륨": "#C084FC", "수소": "#F472B6", "오염된 물": "#8B6B3E", "오염된 기체": "#7A7A50", "오염된 혼합물": "#6B4A2A" };
+const SRC = { wind: "바람", sun: "해(6~12시)", tide: "밀물·썰물", food: "밥", fuel: "연료", nfuel: "핵연료", phos: "인광석", h2: "수소", coal: "석탄" };
+const MATICON = { food: "🍚", fuel: "🛢️", nfuel: "☢️", phos: "🪨", h2: "🫧", coal: "⚫" };
+const DIRS = [["u", "↑ 위"], ["r", "→ 오른쪽"], ["d", "↓ 아래"], ["l", "← 왼쪽"]];
+let selFilter = null;
 
 let D = null, ST = null, me = null;   // 정의, 상태, 로그인
 let tab = "build", cat = "gen", mode = "select", buildKind = null, sel = null, overlay = { heat: false };
@@ -166,6 +174,7 @@ function intro() {
   $("app").innerHTML = `<div class="intro"><h1>⚡ 발전소</h1>
     <p>발전기를 지어 전기를 만들고, 송전 시설로 배터리에 모아 <b>봇 돈(원)</b>으로 팔아.<br>
     전기는 <b>!채굴</b> 채굴기에 먼저 들어가고(그만큼 전기요금이 안 나감), 남으면 팔거나 배터리에 묵혀.<br>
+    연료·밥·인광석·수소 같은 물질은 물질 저장고에 사 두고 컨베이어로 기계까지 날라. 분류기로 방향마다 보낼 물질을 고를 수 있어.<br>
     모든 건물은 열이 나서 식혀야 하고, 너무 뜨거우면 터져. 접속 안 해도 계속 돌아가.</p>
     <p><a class="login" href="login">디스코드로 로그인하고 시작</a></p></div>`;
 }
@@ -207,16 +216,17 @@ function renderStats() {
     <div class="stat"><div class="k">번 돈 (누적)</div><div class="v">${won(s.st.earned)}<small>원</small></div></div>`;
 }
 
-const MODES = [["select", "👆 선택·옮기기"], ["wire", "〰️ 전선"], ["pipe", "🟦 파이프"], ["erase", "🧽 선 지우기"], ["demolish", "🔨 철거"]];
+const MODES = [["select", "👆 선택·옮기기"], ["wire", "〰️ 전선"], ["pipe", "🟦 파이프"], ["conv", "📦 컨베이어"], ["filter", "🔀 분류기"], ["erase", "🧽 선 지우기"], ["demolish", "🔨 철거"]];
 function renderTools() {
   $("tools").innerHTML = MODES.map(([m, t]) => `<button class="btn ${mode === m ? "on" : ""}" data-m="${m}">${t}</button>`).join("") +
     `<span class="sep"></span><button class="btn ${overlay.heat ? "on" : ""}" id="tHeat">🌡️ 열 지도</button>` +
     (buildKind ? `<span class="sep"></span><span class="muted">짓기: ${ICON[buildKind]} ${esc(D.defs[buildKind].name)} — 칸을 누르거나 끌어다 놔 <button class="btn" id="tCancel">취소</button></span>` : "") +
-    (mode === "wire" ? `<span class="muted">칸 하나 ${won(D.wire)}원 · 끌어서 그려</span>` : mode === "pipe" ? `<span class="muted">칸 하나 ${won(D.pipe)}원 · 다른 냉각재 배관이 닿으면 오염돼</span>` : "");
-  $("tools").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { mode = b.dataset.m; buildKind = null; renderTools(); draw(); });
+    (mode === "wire" ? `<span class="muted">칸 하나 ${won(D.wire)}원 · 끌어서 그려</span>` : mode === "pipe" ? `<span class="muted">칸 하나 ${won(D.pipe)}원 · 다른 냉각재 배관이 닿으면 오염돼</span>`
+      : mode === "conv" ? `<span class="muted">칸 하나 ${won(D.conv)}원 · 물질 저장고 → 기계로 물질을 나름</span>` : mode === "filter" ? `<span class="muted">컨베이어 칸을 눌러 분류기 놓기·고치기 (${won(D.filter)}원)</span>` : "");
+  $("tools").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { mode = b.dataset.m; buildKind = null; if (mode !== "filter") selFilter = null; renderTools(); renderSel(); draw(); });
   $("tHeat").onclick = () => { overlay.heat = !overlay.heat; renderTools(); draw(); };
   if ($("tCancel")) $("tCancel").onclick = () => { buildKind = null; renderTools(); renderTabs(); draw(); };
-  $("legend").innerHTML = `<span><i style="background:#E8C547"></i>전선</span>` + Object.entries(FLUID).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join("") +
+  $("legend").innerHTML = `<span><i style="background:#E8C547"></i>전선</span><span><i style="background:#B07A45"></i>컨베이어</span>` + Object.entries(FLUID).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join("") +
     `<span>칸 아래 막대 = 내구도, 오른쪽 막대 = 온도</span>`;
 }
 
@@ -235,7 +245,7 @@ function renderTabs() {
   if (tab === "store") {
     $("tabBody").querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => {
       let n = +b.dataset.n; if (!n) { n = Math.floor(+$("n_" + b.dataset.buy).value); if (!(n >= 1)) return toast("개수를 넣어 줘"); }
-      act("buy", { item: b.dataset.buy, n });
+      act("buy", { item: b.dataset.buy, n, store: $("buySt") ? +$("buySt").value : undefined });
     });
     $("tabBody").querySelectorAll("[data-auto]").forEach((c) => c.onchange = () => act("auto", { item: c.dataset.auto, on: c.checked }));
   }
@@ -245,10 +255,11 @@ function renderTabs() {
 }
 function desc(k) {
   const d = D.defs[k], p = [];
-  if (d.cat === "gen") { p.push(`${kw(d.kw)} · ${SRC[d.src]}`); if (d.use) p.push(`시간당 ${D.items[d.src].name} ${d.use}`); p.push(`열 ${d.heat} · 한계 ${d.Tmax}℃`); if (d.pipeOnly) p.push("❗배관 냉각만"); }
+  if (d.cat === "gen") { p.push(`${kw(d.kw)} · ${d.src ? SRC[d.src] : "늘 일정"}`); if (d.use) p.push(`시간당 ${D.items[d.src].name} ${d.use}`); p.push(`열 ${d.heat} · 한계 ${d.Tmax}℃`); if (d.pipeOnly) p.push("❗배관 냉각만"); }
   if (d.cat === "trans") { p.push(`최대 ${kw(d.cap)}`); p.push(d.radius ? `반경 ${d.radius}칸 자동` : "전선 필요"); }
   if (d.cat === "bat") { p.push(`${kwh(d.cap)} · 분당 손실 ${d.loss}%`); }
-  if (d.cat === "cool") { p.push(`냉각 ${d.C} · 반경 ${d.r}칸 · 전기 ${kw(d.pw)}`); }
+  if (d.cat === "cool") { p.push(`냉각 ${d.C.toLocaleString()} · 반경 ${d.r}칸 · 전기 ${kw(d.pw)}`); if (d.mat) p.push(`시간당 ${D.items[d.mat].name} 최대 ${d.use}`); }
+  if (d.cat === "store") { p.push(`${d.cap.toLocaleString()}개 보관`); }
   if (d.cat === "pump") { p.push(`${d.fluid}(${d.phase === "gas" ? "기체" : "액체"}) · 냉각 ${d.C.toLocaleString()} · 전기 ${kw(d.pw)}`); }
   return p.join(" · ") + (d.desc ? `<br>${esc(d.desc)}` : "");
 }
@@ -259,7 +270,7 @@ function tabBuild() {
       <span class="ic">${ICON[k]}</span><span><div class="nm">${esc(d.name)} <span class="muted">${d.w}×${d.h}</span></div><div class="ds">${desc(k)}</div></span>
       <span class="pr">${won(d.price)}</span></div>`).join("");
   return `<div class="chips">${cats}</div><div class="pal" id="pal">${items}</div>
-    <p class="muted" style="margin:6px 0 0">눌러서 고른 뒤 칸을 누르거나, 끌어서 칸에 놔. 발전기 → 송전 시설 → 배터리로 이어져야 전기가 들어와.</p>`;
+    <p class="muted" style="margin:6px 0 0">눌러서 고른 뒤 칸을 누르거나, 끌어서 칸에 놔. 발전기 → 송전 시설 → 배터리로 이어져야 전기가 들어와. 물질을 먹는 기계는 물질 저장고와 컨베이어로 이어 줘.</p>`;
 }
 function bindPalette() {
   $("tabBody").querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { cat = b.dataset.c; renderTabs(); });
@@ -293,16 +304,30 @@ function tabPower() {
     <div class="kv"><b>만든 전기</b><span>${kwh(s.st.made)}</span><b>판 전기</b><span>${kwh(s.st.sold)}</span><b>채굴에 댄 전기</b><span>${kwh(s.st.mined)}</span>
       <b>배터리 손실</b><span>${kwh(s.st.lost)}</span><b>번 돈</b><span>${won(s.st.earned)}원</span></div>`;
 }
+function stores() { return ST.s.b.filter((b) => D.defs[b.k].cat === "store"); }
+function invSum(b) { return Object.values(b.inv || {}).reduce((a, x) => a + x, 0); }
 function tabStore() {
-  return Object.entries(D.items).map(([k, it]) => {
-    const have = ST.s.inv[k] || 0, use = ST.use[k] || 0;
+  const sts = stores();
+  const unfed = ST.s.b.filter((b) => { const f = ST.feed[b.id]; return f && Object.values(f).some((x) => !x.length); });
+  let h = sts.length ? "" : `<p class="warn">물질 저장고가 없어. 건설 → 물류에서 지어서 컨베이어로 기계까지 이어 줘.</p>`;
+  h += unfed.length ? `<p class="warn">저장고와 안 이어진 기계: ${unfed.map((b) => esc(D.defs[b.k].name)).join(", ")}</p>` : "";
+  if (sts.length) h += `<div class="row" style="margin-bottom:8px"><b>넣을 저장고</b><select id="buySt" class="n" style="width:auto">${sts.map((b) =>
+    `<option value="${b.id}">${esc(D.defs[b.k].name)} (${b.x},${b.y}) — ${Math.round(invSum(b)).toLocaleString()}/${D.defs[b.k].cap.toLocaleString()}</option>`).join("")}</select></div>`;
+  const card = ([k, it]) => {
+    const have = sts.reduce((a, b) => a + ((b.inv || {})[k] || 0), 0), use = ST.use[k] || 0;
     const left = use ? (have / use) : null;
-    return `<div class="card" style="margin-bottom:8px;background:var(--surface-2)"><h3>${k === "food" ? "🍚" : k === "fuel" ? "🛢️" : "☢️"} ${esc(it.name)} <span class="muted">개당 ${won(it.price)}원</span></h3>
-      <div class="kv"><b>가진 것</b><span>${have.toFixed(1)}</span><b>시간당 최대</b><span>${use}${left != null ? ` · 약 ${left < 1 ? Math.round(left * 60) + "분" : left.toFixed(1) + "시간"} 버팀` : ""}</span></div>
-      <div class="row" style="margin-top:6px">${[10, 100, 1000].map((n) => `<button class="btn" data-buy="${k}" data-n="${n}">+${n} (${won(n * it.price)})</button>`).join("")}
-        <input class="n" id="n_${k}" type="number" min="1" placeholder="개수"><button class="btn" data-buy="${k}" data-n="0">사기</button></div>
-      <label class="row" style="margin-top:6px"><input type="checkbox" data-auto="${k}" ${ST.s.auto[k] ? "checked" : ""}> 자동으로 사기 (모자라기 전에 내 돈으로)</label></div>`;
-  }).join("");
+    return `<div class="card" style="margin-bottom:8px;background:var(--surface-2)"><h3>${MATICON[k]} ${esc(it.name)} <span class="muted">개당 ${won(it.price)}원</span></h3>
+      <div class="kv"><b>저장고 합계</b><span>${have.toFixed(1)}</span><b>시간당 최대</b><span>${use}${left != null ? ` · 약 ${left < 1 ? Math.round(left * 60) + "분" : left.toFixed(1) + "시간"} 버팀` : ""}</span></div>
+      <div class="row" style="margin-top:6px">${[10, 100, 1000].map((n) => `<button class="btn" data-buy="${k}" data-n="${n}" ${sts.length ? "" : "disabled"}>+${n} (${won(n * it.price)})</button>`).join("")}
+        <input class="n" id="n_${k}" type="number" min="1" placeholder="개수"><button class="btn" data-buy="${k}" data-n="0" ${sts.length ? "" : "disabled"}>사기</button></div>
+      <label class="ck"><input type="checkbox" data-auto="${k}" ${ST.s.auto[k] ? "checked" : ""}> 자동으로 사기 (이어진 저장고에, 모자라기 전에)</label></div>`;
+  };
+  const items = Object.entries(D.items);
+  const used = ([k]) => (ST.use[k] || 0) > 0 || sts.some((b) => ((b.inv || {})[k] || 0) > 0.05) || ST.s.auto[k];
+  h += items.filter(used).map(card).join("");
+  const rest = items.filter((x) => !used(x));
+  if (rest.length) h += `<details><summary>다른 물질 ${rest.length}개 (${rest.map(([, it]) => it.name).join(" · ")})</summary>${rest.map(card).join("")}</details>`;
+  return h;
 }
 function tabUp() {
   const lv = ST.s.lv, ai = lv.area, A = D.areas;
@@ -324,7 +349,9 @@ function tabLog() {
 // ---------------------------------------------------------------- 고른 건물
 function bOf(id) { return ST.s.b.find((b) => b.id === id); }
 function renderSel() {
-  const c = $("selCard"), b = sel != null && bOf(sel);
+  const c = $("selCard");
+  if (selFilter) return renderFilter(c);
+  const b = sel != null && bOf(sel);
   if (!b) { c.hidden = true; return; }
   const d = D.defs[b.k], o = ST.s.out[b.id] || {}, max = ST.max;
   const durP = Math.max(0, b.d / max * 100), hot = b.T > d.Tmax, eq = o.eq;
@@ -334,14 +361,37 @@ function renderSel() {
     <b>열 · 냉각</b><span>${(o.heat || 0).toFixed(1)} · ${(o.cool || 0).toFixed(1)}</span>`;
   if (d.cat === "gen") info += `<b>출력</b><span>${kw(o.kw)} → 보냄 ${kw(o.sent)}</span>`;
   if (d.cat === "trans") info += `<b>부하</b><span class="${o.load > d.cap ? "warn" : ""}">${kw(o.load)} / ${kw(d.cap)}${o.load > d.cap ? " ⚠ 과부하" : ""}</span><b>연결</b><span>발전기 ${(ST.links[b.id] || [[], []])[0].length} · 배터리 ${(ST.links[b.id] || [[], []])[1].length}</span>`;
+  if (d.cat === "store") info += `<b>보관</b><span>${Math.round(invSum(b)).toLocaleString()} / ${d.cap.toLocaleString()}</span><b>내용</b><span>${Object.entries(b.inv || {}).filter(([, v]) => v > 0.05).map(([m, v]) => `${MATICON[m]} ${D.items[m].name} ${v.toFixed(1)}`).join(" · ") || "비어 있음"}</span>`;
+  const fd = ST.feed[b.id];
+  if (fd) for (const [m, ids] of Object.entries(fd)) info += `<b>${D.items[m].name} 공급</b><span class="${ids.length ? "" : "warn"}">${ids.length ? `저장고 ${ids.length}곳에서` : "컨베이어로 안 이어짐"}</span>`;
   if (o.why) info += `<b>상태</b><span class="warn">${esc(o.why)}</span>`;
   c.hidden = false;
   c.innerHTML = `<h3>${ICON[b.k]} ${esc(d.name)} <span class="muted">(${b.x}, ${b.y})</span></h3><div class="kv">${info}</div>
     <div class="row" style="margin-top:8px">${rep > 0 ? `<button class="btn" id="sRep">🔧 수리 ${won(rep)}원</button>` : ""}<button class="btn" id="sDem">🔨 철거 (+${won(refund)}원)</button><button class="btn" id="sRepAll">🔧 전부 수리</button><button class="btn" id="sX">닫기</button></div>`;
   if ($("sRep")) $("sRep").onclick = () => act("repair", { id: b.id });
   $("sRepAll").onclick = () => act("repair", { id: "all" });
-  $("sDem").onclick = () => { if (confirm(`${d.name}을(를) 철거할까? ${won(refund)}원 돌려받아`)) { act("demolish", { id: b.id }); sel = null; } };
+  $("sDem").onclick = () => { if (confirm(`${d.name}을(를) 철거할까? ${won(refund)}원 돌려받아${d.cat === "store" ? " (안에 든 물질은 없어져)" : ""}`)) { act("demolish", { id: b.id }); sel = null; } };
   $("sX").onclick = () => { sel = null; renderSel(); draw(); };
+}
+
+function renderFilter(c) {
+  const { x, y } = selFilter, key = String(y * D.maxw + x), f = ST.s.filt[key], mats = Object.keys(D.items);
+  const rules = selFilter.rules || (f ? JSON.parse(JSON.stringify(f)) : Object.fromEntries(DIRS.map(([k]) => [k, mats.slice()])));
+  selFilter.rules = rules;
+  c.hidden = false;
+  c.innerHTML = `<h3>🔀 분류기 (${x}, ${y}) ${f ? "" : `<span class="muted">새로 놓기 ${won(D.filter)}원</span>`}</h3>
+    <p class="muted" style="margin:0 0 6px">이 칸에서 각 방향으로 나갈 수 있는 물질만 켜. 꺼진 물질은 그쪽으로 못 가.</p>
+    ${DIRS.map(([k, n]) => `<div style="margin-bottom:6px"><b style="font-size:12.5px">${n}</b><div class="chips" style="margin:2px 0 0">${mats.map((m) =>
+      `<button data-fd="${k}" data-fm="${m}" aria-pressed="${rules[k].includes(m)}">${MATICON[m]} ${D.items[m].name}</button>`).join("")}</div></div>`).join("")}
+    <div class="row"><button class="btn primary" id="fSave">${f ? "저장" : "놓기"}</button>${f ? `<button class="btn" id="fDel">분류기 빼기</button>` : ""}<button class="btn" id="fX">닫기</button></div>`;
+  c.querySelectorAll("[data-fd]").forEach((bt) => bt.onclick = () => {
+    const a = rules[bt.dataset.fd], m = bt.dataset.fm, i = a.indexOf(m);
+    if (i >= 0) a.splice(i, 1); else a.push(m);
+    bt.setAttribute("aria-pressed", a.includes(m));
+  });
+  $("fSave").onclick = () => act("filter", { x, y, rules }).then((ok) => { if (ok) { selFilter = null; renderSel(); draw(); } });
+  if ($("fDel")) $("fDel").onclick = () => act("filter", { x, y, remove: true }).then((ok) => { if (ok) { selFilter = null; renderSel(); draw(); } });
+  $("fX").onclick = () => { selFilter = null; renderSel(); draw(); };
 }
 
 // ---------------------------------------------------------------- 격자 그리기
@@ -384,7 +434,19 @@ function draw() {
   // 전선·파이프 (건물 위에 얇게)
   const pipe = new Set(s.pipe), wire = new Set(s.wire);
   drawLines(ctx, pipe, C, (i) => FLUID[(ST.pipes[ST.pipeCell[i]] || {}).fluid] || "#64748B", 0.26, MW);
+  drawLines(ctx, new Set(s.conv), C, () => "#B07A45", 0.18, MW);
   drawLines(ctx, wire, C, () => "#E8C547", 0.1, MW);
+  for (const k of Object.keys(s.filt)) {
+    const i = +k, x = i % MW, y = Math.floor(i / MW), cx = (x + .5) * C, cy = (y + .5) * C, r = C * 0.3;
+    ctx.fillStyle = "#2A1F14"; ctx.strokeStyle = (selFilter && selFilter.x === x && selFilter.y === y) ? "#FF5A7A" : "#E3B07A"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
+    const f = s.filt[k], n = Object.keys(D.items).length;
+    for (const [d, dx, dy] of [["u", 0, -1], ["r", 1, 0], ["d", 0, 1], ["l", -1, 0]]) {
+      const a = (f[d] || []).length; if (!a) continue;
+      ctx.fillStyle = a === n ? "#E3B07A" : "#3DD6F5";
+      ctx.beginPath(); ctx.arc(cx + dx * r * 1.45, cy + dy * r * 1.45, Math.max(1.5, C * 0.06), 0, 6.283); ctx.fill();
+    }
+  }
   if (sb && ST.links[sb.id]) {
     const [gs, bs] = ST.links[sb.id], cx = (sb.x + D.defs[sb.k].w / 2) * C, cy = (sb.y + D.defs[sb.k].h / 2) * C;
     ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
@@ -406,7 +468,7 @@ function draw() {
   }
   // 지금 긋는 선
   if (drag && drag.cells) {
-    ctx.fillStyle = mode === "erase" ? "rgba(255,77,106,.35)" : mode === "wire" ? "rgba(232,197,71,.35)" : "rgba(59,130,246,.35)";
+    ctx.fillStyle = mode === "erase" ? "rgba(255,77,106,.35)" : mode === "wire" ? "rgba(232,197,71,.35)" : mode === "conv" ? "rgba(176,122,69,.4)" : "rgba(59,130,246,.35)";
     for (const k of drag.cells) { const [x, y] = k.split(",").map(Number); ctx.fillRect(x * C, y * C, C, C); }
   }
 }
@@ -418,7 +480,12 @@ function drawBuilding(ctx, b, C) {
   ctx.strokeStyle = col; ctx.lineWidth = 1.5; rr(ctx, x + 2, y + 2, w - 4, h - 4, 6); ctx.stroke();
   ctx.font = `${Math.min(w, h) * 0.5}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillText(ICON[b.k], x + w / 2, y + h / 2 - (h > C ? C * 0.15 : 0));
-  if (h > C && w > C) { ctx.font = `700 ${Math.max(9, C * 0.28)}px Pretendard, sans-serif`; ctx.fillStyle = "#A8B2C1"; ctx.fillText(d.name, x + w / 2, y + h - C * 0.42); }
+  if (h > C && w > C) {
+    let fs = Math.max(9, C * 0.28); ctx.font = `700 ${fs}px Pretendard, sans-serif`;
+    const tw = ctx.measureText(d.name).width;
+    if (tw > w - 10) { fs = fs * (w - 10) / tw; ctx.font = `700 ${fs}px Pretendard, sans-serif`; }
+    if (fs >= 7) { ctx.fillStyle = "#A8B2C1"; ctx.fillText(d.name, x + w / 2, y + h - C * 0.42); }
+  }
   // 내구도 막대 (아래), 온도 막대 (오른쪽)
   const dr = Math.max(0, b.d / ST.max);
   ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(x + 4, y + h - 6, w - 8, 3);
@@ -478,7 +545,11 @@ function bindCanvas() {
     const c = cellAt(e); if (!c) return;
     e.preventDefault();
     if (buildKind) { drag = { kind: "tap", id: e.pointerId }; hover = c; draw(); return; }
-    if (mode === "wire" || mode === "pipe" || mode === "erase") {
+    if (mode === "filter") {
+      if (!ST.s.conv.includes(c.y * D.maxw + c.x)) return toast("컨베이어 칸을 눌러 줘");
+      selFilter = { x: c.x, y: c.y }; sel = null; renderSel(); draw(); return;
+    }
+    if (mode === "wire" || mode === "pipe" || mode === "conv" || mode === "erase") {
       cv.setPointerCapture(e.pointerId);
       drag = { kind: "line", last: c, cells: new Set([c.x + "," + c.y]) }; draw(); return;
     }
@@ -516,8 +587,9 @@ function bindCanvas() {
       const cells = [...d.cells].map((k) => k.split(",").map(Number));
       if (mode === "erase") act("erase", { cells });
       else {
-        const have = new Set(ST.s[mode]), n = cells.filter(([x, y]) => !have.has(y * D.maxw + x)).length;
-        act(mode, { cells, on: true }).then((ok) => { if (ok && n) toast(`${mode === "wire" ? "전선" : "파이프"} ${n}칸 (${won(n * D[mode])}원)`); });
+        const key = mode === "conv" ? "conv" : mode, have = new Set(ST.s[key]), n = cells.filter(([x, y]) => !have.has(y * D.maxw + x)).length;
+        const name = { wire: "전선", pipe: "파이프", conv: "컨베이어" }[mode];
+        act(mode === "conv" ? "conveyor" : mode, { cells, on: true }).then((ok) => { if (ok && n) toast(`${name} ${n}칸 (${won(n * D[key])}원)`); });
       }
       draw(); return;
     }
@@ -530,7 +602,7 @@ function bindCanvas() {
     hover = null; draw();
   });
   addEventListener("pointercancel", () => { if (drag && drag.kind === "palette") { drag = null; $("ghost").hidden = true; } });
-  addEventListener("keydown", (e) => { if (e.key === "Escape") { buildKind = null; sel = null; drag = null; renderTools(); renderSel(); renderTabs(); draw(); } });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") { buildKind = null; sel = null; selFilter = null; drag = null; renderTools(); renderSel(); renderTabs(); draw(); } });
 }
 
 boot();
