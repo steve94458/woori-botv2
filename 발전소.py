@@ -79,7 +79,7 @@ DEFS = {
     "fan":    dict(cat="cool", name="선풍기", w=1, h=1, price=25_000, C=12, r=1, pw=0.5, heat=0, P=2, Tmax=70, desc="주변 1칸을 식힘"),
     "fan2":   dict(cat="cool", name="대형 선풍기", w=1, h=1, price=120_000, C=30, r=1, pw=2, heat=0, P=3, Tmax=70, desc="주변 1칸을 식힘"),
     "spray":  dict(cat="cool", name="물 분무 냉각탑", w=2, h=2, price=4_000_000, C=900, r=2, pw=40, heat=0, P=12, Tmax=80, desc="주변 2칸을 식힘"),
-    "h2cool": dict(cat="cool", name="수소 극저온 냉각기", w=2, h=2, price=150_000_000, C=50_000, r=3, pw=200, mat="h2", use=20, any=True, heat=0, P=40, Tmax=80,
+    "h2cool": dict(cat="cool", name="반 열역학 열 무효화 장치", w=2, h=2, price=150_000_000, C=50_000, r=3, pw=200, mat="h2", use=20, any=True, heat=0, P=40, Tmax=80,
                    desc="수소를 써서 주변 3칸을 아주 세게 식힘 — 원자로도 식힘"),
     "air":    dict(cat="cool", name="공랭 냉각기", w=2, h=2, price=900_000, C=350, r=2, pw=20, heat=0, P=10, Tmax=80, desc="주변 2칸을 식힘"),
     # 냉각 (배관 원천)

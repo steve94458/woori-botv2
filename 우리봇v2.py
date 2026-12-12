@@ -1284,6 +1284,8 @@ async def on_ready():
     마크잇기시작()
     if not 발전소루프.is_running():
         발전소루프.start()
+    if not 무한돈채우기.is_running():
+        무한돈채우기.start()
     서버감시시작(bot, 알림받을사람=[100000000000000020], 관리자역할={관리자, 부관리자})
     tools.봇 = bot
     tools.기본_프롬프트 = 기본_프롬프트
@@ -3203,6 +3205,9 @@ async def 송금(ctx, target: discord.Member, val: str):
         return
     if target.bot:
         await ctx.reply("봇에게는 송금할 수 없습니다.")
+        return
+    if 무한돈인가(ctx.author.id):
+        await ctx.reply("무한돈이 켜져 있는 동안은 송금할 수 없어요.")
         return
     get_or_create_user(str(target.id))
     if val > 0 and _돈(str(ctx.author.id), -val, 커밋=False):
@@ -5210,7 +5215,7 @@ DM_관리자_명령 = {
     "역할지급", "화이트리스트", "킥", "밴", "돈주기", "압류", "채널", "AI채널", "파산", "db확인", "경고", "경고제거",
     "AI기억비우기", "AI모델변경", "백업", "일순", "명령실행", "대출차단해제", "주식제거", "채굴기제거", "시세조정", "유통량",
     "주식추가", "채굴기추가", "업종", "배당", "시스템", "마크연동", "서버켜기", "서버끄기",
-    "마크채널",
+    "마크채널", "무한돈",
 }
 
 
@@ -7673,6 +7678,62 @@ async def 압류(ctx, target: 관리멤버, val: str):
     _돈(str(target.id), -val, 음수허용=True)
     await ctx.reply(f"{target.mention}님의 {val}원을 압류했습니다.")
     print(f"[{datetime.now()} {ctx.author}가 !압류 명령어 사용] {target}이 {val}원을 잃음")
+
+
+# 무한돈 (2026-12-12, 관리자 요청) — 켜면 그 사람 현금을 무한돈_금액으로 두고 1분마다 다시 채움, 끄면 켜기 전 돈으로 되돌림.
+# 돈 칸이 SQLite 정수(최대 약 922경)라 진짜 무한 대신 100경. 무한돈인 사람은 !송금 못 함 (끈 뒤에도 남는 돈이 퍼지지 않게).
+무한돈_금액 = 1_000_000_000_000_000_000
+cursor.execute("CREATE TABLE IF NOT EXISTS infinite_money (user_id TEXT PRIMARY KEY, saved TEXT, since TEXT, by TEXT)")
+conn.commit()
+
+
+def 무한돈인가(user_id):
+    cursor.execute("SELECT 1 FROM infinite_money WHERE user_id = ?", (str(user_id),))
+    return cursor.fetchone() is not None
+
+
+@bot.command(help="!무한돈 [@유저] — 무한한 자본 켜기/끄기 (관리자). 대상 없이 치면 지금 켜진 사람 목록")
+@관리자만
+async def 무한돈(ctx, target: 관리멤버 = None):
+    if target is None:
+        cursor.execute("SELECT user_id, since FROM infinite_money")
+        목록 = cursor.fetchall()
+        if not 목록:
+            return await ctx.reply("무한돈이 켜진 사람이 없어요. 사용법: `!무한돈 @유저` (한 번 더 치면 꺼짐)")
+        return await ctx.reply("♾️ 무한돈 켜진 사람\n" + "\n".join(f"- <@{u}> ({t[:16]}부터)" for u, t in 목록),
+                               allowed_mentions=discord.AllowedMentions.none())
+    uid = str(target.id)
+    get_or_create_user(uid)
+    cursor.execute("SELECT saved FROM infinite_money WHERE user_id = ?", (uid,))
+    행 = cursor.fetchone()
+    if 행:      # 끄기: 켜기 전 돈으로
+        이전 = int(행[0] or 0)
+        cursor.execute("DELETE FROM infinite_money WHERE user_id = ?", (uid,))
+        cursor.execute("UPDATE users SET money = ? WHERE user_id = ?", (str(이전), uid))
+        conn.commit()
+        await ctx.reply(f"♾️ {target.mention}님의 무한돈을 껐어요. 돈은 켜기 전 {이전:,}원으로 돌아갔어요.")
+        print(f"[{datetime.now()} {ctx.author}가 !무한돈 끔] {target} → {이전}원")
+    else:
+        지금돈 = _현금(uid)
+        cursor.execute("INSERT INTO infinite_money (user_id, saved, since, by) VALUES (?, ?, ?, ?)",
+                       (uid, str(지금돈), datetime.now().isoformat(timespec="seconds"), str(ctx.author.id)))
+        cursor.execute("UPDATE users SET money = ? WHERE user_id = ?", (str(무한돈_금액), uid))
+        conn.commit()
+        await ctx.reply(f"♾️ {target.mention}님에게 무한한 자본을 줬어요 (지금 돈 {지금돈:,}원은 기억해 두고, 끄면 되돌려요). 한 번 더 치면 꺼져요.")
+        print(f"[{datetime.now()} {ctx.author}가 !무한돈 켬] {target} (원래 {지금돈}원)")
+
+
+@tasks.loop(minutes=1)
+async def 무한돈채우기():
+    try:
+        cursor.execute(f"UPDATE users SET money = '{무한돈_금액}' WHERE user_id IN (SELECT user_id FROM infinite_money) "
+                       f"AND CAST(money AS INTEGER) < {무한돈_금액}")
+        if cursor.rowcount:
+            conn.commit()
+        else:
+            conn.rollback()
+    except Exception as e:
+        print(f"[{datetime.now()}] 무한돈 채우기 실패: {e}")
 
 @bot.command()
 @관리자만
