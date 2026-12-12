@@ -1051,7 +1051,7 @@ AI_툴재촉 = ("(시스템: 방금 툴을 쓰겠다고만 하거나, 툴 이름
            " 함수 호출로 불러야 실제로 돈다. 말하지 말고 지금 바로 알맞은 툴을 함수 호출로 불러라.)")
 AI_재촉최대 = 2                                                # 한 메시지에서 다시 시키는 횟수
 스레드툴 = {"download_song", "search_pixiv", "web_search", "read_webpage", "search_server_chat",
-          "mc_player_info", "mc_online_players", "mc_all_players", "mc_player_inventory", "mc_link_account", "get_mc_server_status"}   # DB 를 안 쓰고 오래 걸리는 툴
+          "mc_player_info", "mc_online_players", "mc_all_players", "mc_player_inventory", "mc_link_account", "get_mc_server_status", "mc_overview"}   # DB 를 안 쓰고 오래 걸리는 툴
 
 
 @bot.event
@@ -1076,6 +1076,10 @@ async def on_message(message):
         _채팅색인넣기(message)
     except Exception as e:
         print(f"[{datetime.now()}] 채팅 색인 넣기 실패: {e}")
+    try:
+        await 마크브리지디코글(message)
+    except Exception as e:
+        print(f"[{datetime.now()}] 마크 브리지 디코 글 실패: {e}")
  
     cursor.execute("SELECT * FROM allowed_channels")
     channels = cursor.fetchall()
@@ -1276,6 +1280,7 @@ async def on_ready():
         await 음악복원()               # 재시작 전 음악방송을 같은 자리부터 이어서 튼다
     except Exception as e:
         print(f"[{datetime.now()}] 음악방송 복원 오류: {e}")
+    마크잇기시작()
     서버감시시작(bot, 알림받을사람=[100000000000000020], 관리자역할={관리자, 부관리자})
     tools.봇 = bot
     tools.기본_프롬프트 = 기본_프롬프트
@@ -5196,12 +5201,13 @@ async def AI프롬포트(ctx, 용도:str=None,*,내용:str=None):
         print(f"[{datetime.now()} {ctx.author}가 !AI프롬포트 명령어 사용] 사용법을 안내함.")
 
 프롬포트관리_명령 = {"!프롬포트관리", "!프롬프트관리"}
-DM_명령 = 프롬포트관리_명령 | {"!help", "!픽시브", "!픽시브설정"}     # 봇 DM 에서 받는 명령 (나머지는 서버 채널에서만)
+DM_명령 = 프롬포트관리_명령 | {"!help", "!픽시브", "!픽시브설정", "!마크연동", "!마크알림"}     # 봇 DM 에서 받는 명령 (나머지는 서버 채널에서만)
 # 관리자는 DM 에서 이것도 쓸 수 있다 (명령 이름, 별칭은 bot.get_command 가 풀어줌). 새 관리자 명령은 여기에도 넣는다
 DM_관리자_명령 = {
     "역할지급", "화이트리스트", "킥", "밴", "돈주기", "압류", "채널", "AI채널", "파산", "db확인", "경고", "경고제거",
     "AI기억비우기", "AI모델변경", "백업", "일순", "명령실행", "대출차단해제", "주식제거", "채굴기제거", "시세조정", "유통량",
     "주식추가", "채굴기추가", "업종", "배당", "시스템", "마크연동", "서버켜기", "서버끄기",
+    "마크채널",
 }
 
 
@@ -6560,6 +6566,12 @@ def 마크정보화면(p, 주인=None):
         마크줄 += f" · {_마크모드.get(m['gameMode'], m['gameMode'])}"
     e.add_field(name="마인크래프트", value=마크줄, inline=True)
 
+    try:
+        오늘, 주, 전체 = 마크플레이시간(p.get("name") or "")
+        if 전체:
+            e.add_field(name="플레이 시간", value=f"오늘 {_분글(오늘)} · 7일 {_분글(주)} · 전체 {_분글(전체)}", inline=False)
+    except Exception:
+        pass
     스탯 = r.get("stats") or {}
     if any(스탯.values()):
         e.add_field(name="스탯", value=" · ".join(f"{이름} {스탯[k]}" for k, 이름 in _마크스탯 if 스탯.get(k)), inline=False)
@@ -6686,7 +6698,7 @@ async def 마크정보_명령(ctx, *, 대상: str = None):
     _로그(ctx, "마크정보", 닉)
 
 
-@bot.command(help="!마크연동 [닉네임/해제] — 내 디코 계정과 마크 닉을 연결. 관리자: !마크연동 @유저 [닉네임/해제]")
+@bot.command(help="!마크연동 [닉네임/인증 코드/해제] — 내 디코 계정과 마크 닉을 연결 (마크에 접속한 채로 → 게임 채팅에 온 코드를 `!마크연동 인증 코드`). 관리자: !마크연동 @유저 [닉네임/해제]")
 async def 마크연동(ctx, *, 내용: str = None):
     대상 = ctx.author
     관리 = False
@@ -6702,7 +6714,14 @@ async def 마크연동(ctx, *, 내용: str = None):
     if not 내용:
         닉 = 마크연결된닉(대상.id)
         return await ctx.reply(f"{대상.display_name} 님 연결: " + (f"`{닉}`" if 닉 else "없음")
-                               + "\n`!마크연동 [닉네임]` 으로 연결, `!마크연동 해제` 로 끊기")
+                               + "\n마크에 접속한 채로 `!마크연동 [닉네임]` → 게임 채팅에 온 코드를 `!마크연동 인증 [코드]`, 끊기는 `!마크연동 해제`")
+    인증 = re.fullmatch(r"인증\s*(\S*)", 내용)
+    if 인증 and not 관리:
+        ok, 글 = 마크인증확인(대상.id, 인증[1])
+        if ok:
+            _로그(ctx, "마크연동", f"{대상} 인증 → {글}")
+            return await ctx.reply(f"✅ 마크 닉 `{글}` 과 연결했어요. 이제 `!마크정보` 만 쳐도 되고, 매일 플레이 보상도 받아요.")
+        return await ctx.reply(글)
     if 내용 in ("해제", "끊기", "삭제"):
         ok = 마크연결해제(대상.id)
         _로그(ctx, "마크연동", f"{대상} 해제")
@@ -6718,11 +6737,616 @@ async def 마크연동(ctx, *, 내용: str = None):
     if p is None:
         return await ctx.reply(f"`{닉}` 은 서버에 들어온 적이 없어요. 한 번 접속한 뒤에 연결해주세요.")
     닉 = p.get("name") or 닉          # 대소문자를 실제 닉에 맞춘다
+    if not 관리:                       # 본인은 게임 안 코드로 확인 (2026-12-12 — 전엔 아무 닉이나 걸 수 있었음)
+        if (마크연결된닉(대상.id) or "").lower() == 닉.lower():
+            return await ctx.reply(f"이미 `{닉}` 과 연결되어 있어요.")
+        글 = await asyncio.get_running_loop().run_in_executor(
+            None, 마크인증시작, 대상.id, 대상.display_name, 닉, bool(p.get("online")))
+        _로그(ctx, "마크연동", f"{대상} → {닉} 코드 보냄")
+        return await ctx.reply(글)
     이유 = 마크연결(대상.id, 닉, 덮어쓰기=관리)
     if 이유:
         return await ctx.reply(이유)
     await ctx.reply(f"✅ {대상.display_name} 님을 마크 닉 `{닉}` 과 연결했어요. 이제 `!마크정보` 만 쳐도 돼요.")
     _로그(ctx, "마크연동", f"{대상} → {닉}")
+
+
+# ============================================================
+# 마크 ↔ 디코 잇기 (2026-12-12): 연동 인증 · 채팅 브리지 · 접속 알림 · JAS 현황 · 플레이 보상
+# ============================================================
+# - 연동 인증: `!마크연동 닉`(AI 툴 mc_link_account 도) → 그 닉이 접속해 있으면 RCON tellraw 로 6자리 코드를 게임 채팅에만 보내고,
+#   `!마크연동 인증 코드`로 맞히면 연결. 관리자 연결·화이트리스트 승인은 예전처럼 바로.
+# - 브리지: 1초마다 마크 서버 logs/latest.log 새 줄만 읽어(돌려 쓰면 처음부터) 채팅·입장·퇴장·죽음·발전 과제·서버 켜짐/꺼짐을
+#   `!마크채널`로 정한 채널(bot_settings 'mc_bridge_channel')에 — 채팅은 웹훅(닉·머리 그림), 나머지는 봇 글로 묶어서.
+#   그 채널에 디코에서 쓴 글(! 명령 빼고)은 RCON `tellraw @a`. tellraw 는 서버 로그에 안 남아서 되돌아오지 않는다.
+# - Velocity 로그: 화이트리스트에 없는 사람이 들어오려 하면 관리자 DM, 서버가 꺼졌을 때 들어오려 하면 브리지 채널에 알림.
+# - 접속 알림: `!마크알림 [닉/@유저/전체]` → 들어오면 DM (mc_alerts).
+# - 플레이 시간: 1분마다 JAS API 접속자를 세서 mc_playtime(닉, 날짜, 분). 연동한 사람이 하루 마크보상_분 넘기면
+#   RPG 간식 = 간식드롭(최고층) × 마크보상_배수 (돈은 화폐 환전 막기 때문에 안 줌). `!마크현황`·`!마크정보`·AI 툴 mc_overview.
+
+마크로그파일 = os.path.join(마크서버폴더, "logs", "latest.log")
+벨로시티로그파일 = os.path.expanduser("~/Desktop/velocity/logs/latest.log")
+마크인증_초 = 300            # 코드 유효 시간
+마크인증_시도 = 5            # 틀려도 되는 횟수
+마크보상_분 = 30             # 하루 이만큼 접속하면 보상
+마크보상_배수 = 30           # 간식 = 간식드롭(최고층) × 이것 (적 30마리 몫)
+마크알림_최대 = 20           # 1인 구독 수
+마크알림_간격 = 600          # 같은 사람 들어옴 DM 은 10분에 한 번
+마크브리지_글자 = 200        # 디코 → 마크 한 번에 보내는 글자
+마크_직업 = [("ninja", "닌자"), ("farmer", "농부"), ("knight", "기사"), ("admin", "관리자"), ("jojo", "죠죠"),
+          ("wizard", "마법사"), ("miner", "광부"), ("enchanter", "인챈터"), ("sheriff", "보안관"), ("bard", "음유시인"),
+          ("juggernaut", "저거너트"), ("scout", "스카웃"), ("axemurderer", "도끼 살인마"), ("justiceaxe", "정의의 도끼")]
+
+
+def _마크잇기db():
+    c = _마크db()
+    c.execute("CREATE TABLE IF NOT EXISTS mc_alerts (user_id TEXT, mc_name TEXT COLLATE NOCASE, PRIMARY KEY (user_id, mc_name))")
+    c.execute("CREATE TABLE IF NOT EXISTS mc_playtime (mc_name TEXT COLLATE NOCASE, day TEXT, minutes INTEGER DEFAULT 0, "
+              "rewarded INTEGER DEFAULT 0, PRIMARY KEY (mc_name, day))")
+    return c
+
+
+_마크잇기db().close()
+
+
+def _마크tellraw(대상, 조각들):
+    """블로킹. 대상('@a' 또는 닉)에게 JSON 글. 성공하면 True (그 사람이 없으면 False)"""
+    명령 = f"tellraw {대상} " + json.dumps([""] + 조각들, ensure_ascii=True)   # RCON 은 ASCII 로 (한글은 \\u 이스케이프)
+    답 = _rcon실행(명령) or ""
+    return not any(x in 답 for x in ("No player was found", "Unknown", "Invalid", "Incorrect"))
+
+
+# ---------- 연동 인증 ----------
+_마크인증대기 = {}                     # user_id → {"닉", "코드", "끝", "시도"}
+_마크인증잠금 = threading.Lock()       # AI 툴(스레드)도 부른다
+
+
+def 마크인증시작(user_id, 이름, 닉, 접속중=True):
+    """블로킹. 게임 채팅으로 코드를 보내고 안내 글을 돌려준다"""
+    import secrets
+    주인 = 마크닉주인(닉)
+    if 주인 is not None and 주인 != int(user_id):
+        return f"`{닉}` 은 이미 다른 사람과 연결되어 있어요. 본인 닉이면 관리자에게 말해주세요."
+    if not 접속중:
+        return f"`{닉}` 으로 마크 서버에 접속한 채로 다시 해주세요. 게임 채팅으로 확인 코드를 보내요."
+    코드 = f"{secrets.randbelow(10 ** 6):06d}"
+    try:
+        ok = _마크tellraw(닉, [
+            {"text": "[디코 연동] ", "color": "#5865F2", "bold": True},
+            {"text": f"디코 '{str(이름)[:32]}' 님이 이 닉을 연결하려고 해요. 본인이면 디코에서 ", "color": "white"},
+            {"text": f"!마크연동 인증 {코드}", "color": "yellow", "bold": True},
+            {"text": f" 를 치세요 ({마크인증_초 // 60}분). 본인이 아니면 무시하세요.", "color": "gray"}])
+    except Exception as e:
+        print(f"[{datetime.now()}] 마크 연동 코드 보내기 실패: {e}")
+        return "마크 서버에 코드를 보내지 못했어요. 서버가 켜져 있을 때 다시 해주세요."
+    if not ok:
+        return f"`{닉}` 이 지금 접속해 있지 않아요. 접속한 채로 다시 해주세요."
+    with _마크인증잠금:
+        _마크인증대기[int(user_id)] = {"닉": 닉, "코드": 코드, "끝": time.time() + 마크인증_초, "시도": 0}
+    return (f"📨 마크 게임 채팅으로 `{닉}` 에게 6자리 코드를 보냈어요. "
+            f"`!마크연동 인증 [코드]` 를 쳐 주세요 ({마크인증_초 // 60}분 안, 봇 DM 에서 쳐도 돼요).")
+
+
+def 마크인증확인(user_id, 코드):
+    """(성공, 닉 또는 안내 글)"""
+    import secrets
+    with _마크인증잠금:
+        d = _마크인증대기.get(int(user_id))
+        if not d or d["끝"] < time.time():
+            _마크인증대기.pop(int(user_id), None)
+            return False, "기다리는 코드가 없어요. `!마크연동 [닉네임]` 부터 다시 해주세요."
+        if not secrets.compare_digest(str(코드).strip(), d["코드"]):
+            d["시도"] += 1
+            if d["시도"] >= 마크인증_시도:
+                _마크인증대기.pop(int(user_id), None)
+                return False, "코드를 너무 많이 틀렸어요. `!마크연동 [닉네임]` 부터 다시 해주세요."
+            return False, f"코드가 달라요. ({마크인증_시도 - d['시도']}번 남음)"
+        _마크인증대기.pop(int(user_id), None)
+    이유 = 마크연결(user_id, d["닉"])
+    if 이유:
+        return False, 이유
+    return True, d["닉"]
+
+
+# ---------- 플레이 시간 ----------
+def 마크플레이시간(닉):
+    """(오늘, 최근 7일, 기록 전체) 분"""
+    오늘 = datetime.now().strftime("%Y-%m-%d")
+    주 = (datetime.now() - timedelta(days=6)).strftime("%Y-%m-%d")
+    with _마크잇기db() as c:
+        r = c.execute("SELECT COALESCE(SUM(CASE WHEN day = ? THEN minutes END), 0), "
+                      "COALESCE(SUM(CASE WHEN day >= ? THEN minutes END), 0), COALESCE(SUM(minutes), 0) "
+                      "FROM mc_playtime WHERE mc_name = ?", (오늘, 주, 닉)).fetchone()
+    return tuple(int(x) for x in r)
+
+
+def 마크플레이순위(며칠=1, 개수=10):
+    시작 = (datetime.now() - timedelta(days=며칠 - 1)).strftime("%Y-%m-%d")
+    with _마크잇기db() as c:
+        return c.execute("SELECT mc_name, SUM(minutes) m FROM mc_playtime WHERE day >= ? GROUP BY mc_name COLLATE NOCASE "
+                         "ORDER BY m DESC LIMIT ?", (시작, 개수)).fetchall()
+
+
+def _분글(분):
+    return f"{분 // 60}시간 {분 % 60}분" if 분 >= 60 else f"{분}분"
+
+
+# ---------- JAS 현황 ----------
+def 마크현황자료():
+    """블로킹. {"직업": [(이름, [닉…])], "스탠드": [(스탠드, 닉)], "오늘": [(닉, 분)], "주": [(닉, 분)]}"""
+    목록 = 마크api().all_players()
+    직업 = {k: [] for k, _ in 마크_직업}
+    이름표 = dict(마크_직업)
+    스탠드 = []
+    for p in 목록:
+        for j in p.get("jobs") or []:
+            직업.setdefault(j["id"], []).append(p["name"])
+            이름표.setdefault(j["id"], j.get("name") or j["id"])
+        if p.get("stand"):
+            스탠드.append((p["stand"]["name"], p["name"]))
+    return {"직업": [(이름표[k], v) for k, v in 직업.items()], "스탠드": sorted(스탠드),
+            "오늘": 마크플레이순위(1), "주": 마크플레이순위(7), "인원": len(목록)}
+
+
+def 마크현황글(자료, 주인=None, 멘션=False):
+    """AI 툴·임베드 공용 글 조각들 (직업, 스탠드, 플레이)"""
+    주인 = 주인 if 주인 is not None else 마크주인목록()
+
+    def 이름(닉):
+        u = 주인.get(닉.lower())
+        return f"{닉} (<@{u}>)" if (u and 멘션) else 닉
+    빈것 = [j for j, v in 자료["직업"] if not v]
+    직업줄 = [f"**{j}** — " + ", ".join(이름(n) for n in v) for j, v in 자료["직업"] if v]
+    직업글 = "\n".join(직업줄) or "아직 아무도 없어요"
+    if 빈것:
+        직업글 += "\n비어 있음: " + ", ".join(빈것)
+    스탠드글 = "\n".join(f"**{s}** — {이름(n)}" for s, n in 자료["스탠드"]) or "아직 아무도 없어요"
+    플레이 = []
+    for 제목, 줄 in (("오늘", 자료["오늘"]), ("최근 7일", 자료["주"])):
+        if 줄:
+            플레이.append(f"{제목}: " + ", ".join(f"{n} {_분글(m)}" for n, m in 줄))
+    return 직업글, 스탠드글, "\n".join(플레이) or "아직 기록이 없어요 (2026-12-12부터 셈)"
+
+
+@bot.command(name="마크현황", aliases=["직업현황", "스탠드현황"],
+             help="!마크현황 — 마크 서버 JAS 직업·스탠드를 누가 가졌는지, 빈 직업, 플레이 시간 순위")
+async def 마크현황(ctx):
+    async with ctx.typing():
+        try:
+            자료 = await asyncio.get_running_loop().run_in_executor(None, 마크현황자료)
+        except Exception as e:
+            return await ctx.reply(마크오류문구(e))
+    직업글, 스탠드글, 플레이글 = 마크현황글(자료, 멘션=True)
+    e = discord.Embed(title="⛏️ 마크 서버 현황", color=0x8E44AD, description=f"서버에 들어온 사람 {자료['인원']}명")
+    for 제목, 글 in ((f"직업 ({sum(1 for _, v in 자료['직업'] if v)}/{len(자료['직업'])})", 직업글),
+                   (f"스탠드 ({len(자료['스탠드'])})", 스탠드글), ("플레이 시간", 플레이글)):
+        if len(글) > 1024:
+            글 = 글[:1000].rsplit("\n", 1)[0] + "\n…"
+        e.add_field(name=제목, value=글, inline=False)
+    e.set_footer(text=f"매일 {마크보상_분}분 넘게 접속하면 연동한 디코 계정에 RPG 간식 (!마크연동)")
+    await ctx.reply(embed=e, allowed_mentions=discord.AllowedMentions.none())
+    _로그(ctx, "마크현황", "")
+
+
+# ---------- 접속 알림 구독 ----------
+@bot.command(name="마크알림", help="!마크알림 [닉/@유저/전체] — 그 사람이 마크 서버에 들어오면 DM. !마크알림 해제 [닉/전체], 비우면 목록")
+async def 마크알림(ctx, *, 내용: str = None):
+    uid = str(ctx.author.id)
+    with _마크잇기db() as c:
+        지금 = [r[0] for r in c.execute("SELECT mc_name FROM mc_alerts WHERE user_id = ?", (uid,))]
+    if not 내용:
+        목록 = ", ".join("전체" if n == "*" else f"`{n}`" for n in 지금) or "없음"
+        return await ctx.reply(f"🔔 마크 접속 알림: {목록}\n`!마크알림 [닉/@유저/전체]` 추가, `!마크알림 해제 [닉/전체]` 빼기")
+    해제 = re.match(r"(해제|끄기|삭제)\s*", 내용)
+    if 해제:
+        대상 = 내용[해제.end():].strip()
+        with _마크잇기db() as c:
+            if not 대상 or 대상 == "전부":
+                n = c.execute("DELETE FROM mc_alerts WHERE user_id = ?", (uid,)).rowcount
+            else:
+                n = c.execute("DELETE FROM mc_alerts WHERE user_id = ? AND mc_name = ?",
+                              (uid, "*" if 대상 == "전체" else 대상)).rowcount
+        return await ctx.reply(f"알림 {n}개를 껐어요." if n else "그런 알림이 없어요.")
+    멘션 = re.fullmatch(r"<@!?(\d+)>", 내용.strip())
+    if 멘션:
+        닉 = 마크연결된닉(int(멘션[1]))
+        if not 닉:
+            return await ctx.reply("그 사람은 마크 닉이 연결되어 있지 않아요.")
+    elif 내용.strip() == "전체":
+        닉 = "*"
+    else:
+        닉 = 내용.split()[0]
+        if not re.fullmatch(마크닉_정규식, 닉):
+            return await ctx.reply("마크 닉네임은 영문·숫자·_ 16자 이내예요. 베드락은 `.게이머태그`.")
+    if len(지금) >= 마크알림_최대 and 닉 not in 지금:
+        return await ctx.reply(f"알림은 {마크알림_최대}개까지예요.")
+    with _마크잇기db() as c:
+        c.execute("INSERT OR IGNORE INTO mc_alerts VALUES (?, ?)", (uid, 닉))
+    await ctx.reply(("🔔 누구든 마크 서버에 들어오면" if 닉 == "*" else f"🔔 `{닉}` 이 마크 서버에 들어오면") + " DM 으로 알려 줄게요."
+                    + ("" if ctx.guild is None else " (봇 DM 이 막혀 있으면 못 받아요)"))
+    _로그(ctx, "마크알림", 닉)
+
+
+async def _마크들어옴알림(닉, 인원):
+    지금 = time.time()
+    with _마크잇기db() as c:
+        구독 = c.execute("SELECT user_id, MIN(mc_name = '*') FROM mc_alerts WHERE mc_name = ? OR mc_name = '*' GROUP BY user_id",
+                       (닉,)).fetchall()
+    본인 = 마크닉주인(닉)
+    for uid, 전체만 in 구독:
+        if 본인 and int(uid) == 본인:
+            continue
+        키 = (uid, 닉.lower())
+        if 지금 - _마크브리지["알림때"].get(키, 0) < 마크알림_간격:
+            continue
+        _마크브리지["알림때"][키] = 지금
+        try:
+            사람 = bot.get_user(int(uid)) or await bot.fetch_user(int(uid))
+            await 사람.send(f"🟢 마크 서버에 **{discord.utils.escape_markdown(닉)}** 님이 들어왔어요 (지금 {인원}명)\n"
+                           "-# 끄기: `!마크알림 해제 " + ("전체" if 전체만 else 닉) + "`")
+        except discord.HTTPException:
+            pass
+
+
+# ---------- 채팅 브리지 ----------
+_마크브리지 = {"채널": None, "웹훅": None, "웹훅막힘": 0, "접속": set(), "알림때": {}, "벨로때": {}, "시작": False}
+
+
+class _로그따라읽기:
+    """파일 끝에서부터 새 줄만. 파일이 바뀌거나(서버가 다시 켜지면 latest.log 를 새로 만듦) 줄어들면 처음부터"""
+
+    def __init__(self, 경로):
+        self.경로, self.ino, self.pos, self.남은 = 경로, None, 0, b""
+
+    def 새줄(self):
+        try:
+            st = os.stat(self.경로)
+        except OSError:
+            return []
+        if self.ino is None:
+            self.ino, self.pos = st.st_ino, st.st_size
+            return []
+        if st.st_ino != self.ino or st.st_size < self.pos:
+            self.ino, self.pos, self.남은 = st.st_ino, 0, b""
+        if st.st_size <= self.pos:
+            return []
+        with open(self.경로, "rb") as f:
+            f.seek(self.pos)
+            데이터 = f.read(min(st.st_size - self.pos, 1 << 20))
+        self.pos += len(데이터)
+        줄들 = (self.남은 + 데이터).split(b"\n")
+        self.남은 = 줄들.pop()
+        return [x.decode("utf-8", "replace").rstrip("\r") for x in 줄들]
+
+
+_마크로그 = _로그따라읽기(마크로그파일)
+_벨로로그 = _로그따라읽기(벨로시티로그파일)
+_마크로그줄 = re.compile(r"^\[[^\]]+\] \[Server thread/INFO\] \[net\.minecraft\.server\.(MinecraftServer|dedicated\.DedicatedServer)/\]: (.*)$")
+_마크죽음 = re.compile(r"^(\S+) (was |died|drowned|fell |blew up|burned|went |walked into|suffocated|hit the ground|experienced|"
+                    r"tried to swim|starved|froze|withered|discovered|didn't want|left the confines|death\.)")
+_마크죽음번역 = [
+    (r"was slain by (.+?)(?: using \[(.+)\])?$", lambda m: f"{m[1]}에게 죽었어요" + (f" ({m[2]})" if m[2] else "")),
+    (r"was shot by (.+?)(?: using \[(.+)\])?$", lambda m: f"{m[1]}의 화살에 맞아 죽었어요"),
+    (r"was blown up by (.+?)(?: using \[(.+)\])?$", lambda m: f"{m[1]}에게 폭파당했어요"),
+    (r"was killed by (.+?)(?: using \[(.+)\])?$", lambda m: f"{m[1]}에게 죽었어요"),
+    (r"was burned to a crisp while fighting (.+)$", lambda m: f"{m[1]}와 싸우다 타 죽었어요"),
+    (r"was doomed to fall by (.+?)(?: using \[(.+)\])?$", lambda m: f"{m[1]} 때문에 떨어졌어요"),
+    (r"was doomed to fall$", lambda m: "떨어질 운명이었어요"),
+    (r"hit the ground too hard while trying to escape (.+)$", lambda m: f"{m[1]}에게서 도망치다 땅에 세게 부딪혔어요"),
+    (r"experienced kinetic energy", lambda m: "겉날개로 부딪혔어요"),
+    (r"was obliterated by a sonically-charged shriek", lambda m: "워든의 음파에 날아갔어요"),
+    (r"was killed$", lambda m: "죽었어요"),
+    (r"fell from a high place$", lambda m: "높은 곳에서 떨어졌어요"),
+    (r"hit the ground too hard$", lambda m: "땅에 너무 세게 부딪혔어요"),
+    (r"fell out of the world$", lambda m: "세상 밖으로 떨어졌어요"),
+    (r"tried to swim in lava$", lambda m: "용암에서 수영하려 했어요"),
+    (r"drowned$", lambda m: "물에 빠져 죽었어요"),
+    (r"burned to death$", lambda m: "불타 죽었어요"),
+    (r"blew up$", lambda m: "터졌어요"),
+    (r"suffocated in a wall$", lambda m: "벽에 끼어 질식했어요"),
+    (r"starved to death$", lambda m: "굶어 죽었어요"),
+    (r"died$", lambda m: "죽었어요"),
+]
+
+
+def _마크죽음글(닉, 나머지):
+    for 식, f in _마크죽음번역:
+        m = re.match(식, 나머지)
+        if m:
+            return f"**{discord.utils.escape_markdown(닉)}** 님이 " + discord.utils.escape_markdown(f(m))
+    return f"**{discord.utils.escape_markdown(닉)}** " + discord.utils.escape_markdown(나머지)
+
+
+def _마크로그해석(줄):
+    """(종류, 닉, 글) 또는 None. 종류: 채팅·입장·퇴장·죽음·발전·켜짐·꺼짐"""
+    m = _마크로그줄.match(줄)
+    if not m:
+        return None
+    로거, t = m[1], m[2]
+    if 로거 != "MinecraftServer":
+        return ("켜짐", None, None) if t.startswith("Done (") else None
+    if t == "Stopping server":
+        return ("꺼짐", None, None)
+    c = re.fullmatch(r"(?:\[Not Secure\] )?<([^>]+)> (.*)", t)
+    if c:
+        return ("채팅", c[1], c[2])
+    c = re.fullmatch(r"(?:\[Not Secure\] )?\* (\S+) (.*)", t)                     # /me
+    if c:
+        return ("채팅", c[1], f"*{c[2]}*")
+    c = re.fullmatch(r"(\S+)(?: \(formerly known as \S+\))? (joined|left) the game", t)
+    if c:
+        return ("입장" if c[2] == "joined" else "퇴장", c[1], None)
+    c = re.fullmatch(r"(\S+) has (?:made the advancement|completed the challenge|reached the goal) \[(.+)\]", t)
+    if c:
+        return ("발전", c[1], c[2])
+    c = _마크죽음.match(t)
+    if c and c[1] in _마크브리지["접속"]:
+        return ("죽음", c[1], t[len(c[1]) + 1:])
+    return None
+
+
+def _마크브리지채널():
+    if _마크브리지["채널"] is None:
+        cursor.execute("SELECT value FROM bot_settings WHERE key = 'mc_bridge_channel'")
+        r = cursor.fetchone()
+        _마크브리지["채널"] = int(r[0]) if r and r[0] else 0
+    return bot.get_channel(_마크브리지["채널"]) if _마크브리지["채널"] else None
+
+
+async def _마크웹훅(채널):
+    w = _마크브리지["웹훅"]
+    if w is not None and w.channel_id == 채널.id:
+        return w
+    if time.time() - _마크브리지["웹훅막힘"] < 600:
+        return None
+    try:
+        w = next((x for x in await 채널.webhooks() if x.user and x.user.id == bot.user.id and x.name == "마크 브리지"), None)
+        if w is None:
+            w = await 채널.create_webhook(name="마크 브리지", reason="마크 채팅 브리지")
+    except discord.HTTPException as e:
+        print(f"[{datetime.now()}] 마크 브리지 웹훅 못 만듦 (봇 글로 보냄): {e}")
+        _마크브리지["웹훅막힘"] = time.time()
+        return None
+    _마크브리지["웹훅"] = w
+    return w
+
+
+async def _마크브리지보내기(채널, 일들):
+    """일들 = [(종류, 닉, 글)]. 채팅은 웹훅 한 줄씩, 나머지는 이어진 것끼리 묶어 봇 글로"""
+    묶음 = []
+
+    async def 묶음보내기():
+        if 묶음:
+            글 = "\n".join(묶음)
+            묶음.clear()
+            for i in range(0, len(글), 1900):
+                await 채널.send(글[i:i + 1900], allowed_mentions=discord.AllowedMentions.none())
+    for 종류, 닉, 글 in 일들:
+        if 종류 == "채팅":
+            await 묶음보내기()
+            w = await _마크웹훅(채널)
+            내용 = 글[:1900]
+            if w is not None:
+                try:
+                    머리 = "MHF_Steve" if 닉.startswith(".") else 닉
+                    await w.send(내용, username=f"{닉} ⛏️"[:80], avatar_url=f"https://mc-heads.net/avatar/{머리}/64",
+                                 allowed_mentions=discord.AllowedMentions.none())
+                    continue
+                except discord.NotFound:
+                    _마크브리지["웹훅"] = None
+                except discord.HTTPException as e:
+                    print(f"[{datetime.now()}] 마크 브리지 웹훅 보내기 실패: {e}")
+            묶음.append(f"⛏️ **{discord.utils.escape_markdown(닉)}**: {내용}")
+            continue
+        n = discord.utils.escape_markdown(닉 or "")
+        if 종류 == "입장":
+            묶음.append(f"🟢 **{n}** 님이 들어왔어요 ({len(_마크브리지['접속'])}명)")
+        elif 종류 == "퇴장":
+            묶음.append(f"🔴 **{n}** 님이 나갔어요 ({len(_마크브리지['접속'])}명)")
+        elif 종류 == "죽음":
+            묶음.append("💀 " + _마크죽음글(닉, 글))
+        elif 종류 == "발전":
+            묶음.append(f"🏆 **{n}** 님이 발전 과제 **[{discord.utils.escape_markdown(글)}]** 달성")
+        elif 종류 == "켜짐":
+            묶음.append("✅ 마크 서버가 켜졌어요")
+        elif 종류 == "꺼짐":
+            묶음.append("⛔ 마크 서버가 꺼졌어요")
+        elif 종류 == "글":
+            묶음.append(글)
+    await 묶음보내기()
+
+
+def _벨로해석(줄):
+    """(종류, 닉) — 화리: 화이트리스트에 없음, 꺼짐: 마크 서버가 꺼져 있어 못 들어감"""
+    m = re.search(r"\[connected player\] (\S+) \(/[^)]*\): (?:disconnected while connecting to \S+|unable to connect to server)(.*)", 줄)
+    if not m:
+        return None
+    if "not_whitelisted" in m[2]:
+        return ("화리", m[1])
+    if "unable to connect" in 줄 or "Connection refused" in m[2] or "connection refused" in m[2].lower():
+        return ("꺼짐", m[1])
+    return None
+
+
+@tasks.loop(seconds=1)
+async def 마크브리지루프():
+    loop = asyncio.get_running_loop()
+    if not _마크브리지["시작"]:
+        _마크브리지["시작"] = True
+        try:
+            _마크브리지["접속"] = {p["name"] for p in await loop.run_in_executor(None, 마크접속자조회)}
+        except Exception:
+            pass
+    마크줄, 벨로줄 = await loop.run_in_executor(None, lambda: (_마크로그.새줄(), _벨로로그.새줄()))
+    일들 = []
+    for 줄 in 마크줄:
+        r = _마크로그해석(줄)
+        if r is None:
+            continue
+        종류, 닉, _ = r
+        if 종류 == "입장":
+            _마크브리지["접속"].add(닉)
+            await _마크들어옴알림(닉, len(_마크브리지["접속"]))
+        elif 종류 == "퇴장":
+            _마크브리지["접속"].discard(닉)
+        elif 종류 in ("켜짐", "꺼짐"):
+            _마크브리지["접속"].clear()
+        일들.append(r)
+    지금 = time.time()
+    for 줄 in 벨로줄:
+        r = _벨로해석(줄)
+        if r is None or 지금 - _마크브리지["벨로때"].get(r, 0) < (1800 if r[0] == "화리" else 600):
+            continue
+        _마크브리지["벨로때"][r] = 지금
+        종류, 닉 = r
+        if 종류 == "화리":
+            await _서버감시알림(f"🚪 화이트리스트에 없는 **{discord.utils.escape_markdown(닉)}**"
+                             + (" (베드락)" if 닉.startswith(".") else "") + " 이(가) 마크 서버에 들어오려 했어요. "
+                             "신청이 오면 승인하거나, 아는 사람이면 콘솔에서 추가하세요.")
+        elif not await loop.run_in_executor(None, 마크서버켜짐):
+            일들.append(("글", None, f"🔌 **{discord.utils.escape_markdown(닉)}** 님이 들어오려 했는데 마크 서버가 꺼져 있어요 — `!서버켜기`"))
+    if not 일들:
+        return
+    채널 = _마크브리지채널()
+    if 채널 is None:
+        return
+    try:
+        await _마크브리지보내기(채널, 일들)
+    except discord.HTTPException as e:
+        print(f"[{datetime.now()}] 마크 브리지 보내기 실패: {e}")
+
+
+@마크브리지루프.error
+async def _마크브리지루프오류(e):
+    print(f"[{datetime.now()}] 마크 브리지 루프 오류: {e!r}")
+    traceback.print_exception(type(e), e, e.__traceback__)
+    await asyncio.sleep(5)
+    마크브리지루프.restart()
+
+
+async def 마크브리지디코글(message):
+    """on_message: 브리지 채널에 사람이 쓴 글 → 마크 tellraw @a"""
+    if (not _마크브리지채널() or message.channel.id != _마크브리지["채널"] or message.author.bot or message.webhook_id
+            or message.content.startswith("!")):
+        return
+    글 = re.sub(r"<a?(:\w+:)\d+>", r"\1", message.clean_content).replace("\n", " ").strip()
+    if message.attachments:
+        글 += " [사진]" if all((a.content_type or "").startswith("image") for a in message.attachments) else " [첨부]"
+    if message.stickers:
+        글 += " [스티커]"
+    if not 글:
+        return
+    이름 = message.author.display_name[:32]
+    닉 = 마크연결된닉(message.author.id)
+
+    def 조각(글):
+        앞 = [{"text": "[디코] ", "color": "#5865F2"}]
+        if message.reference:
+            앞.append({"text": "↪ ", "color": "gray"})
+        return 앞 + [{"text": 이름, "color": "aqua",
+                     "hoverEvent": {"action": "show_text", "contents": f"마크 닉: {닉}" if 닉 else "마크 연동 안 함"}},
+                    {"text": ": " + 글, "color": "white"}]
+    글 = 글[:마크브리지_글자]
+    while len(json.dumps(조각(글), ensure_ascii=True)) > 1300 and len(글) > 10:     # RCON 한 패킷(1460바이트) 안
+        글 = 글[:int(len(글) * 0.8)] + "…"
+
+    def 보내기():
+        try:
+            _마크tellraw("@a", 조각(글))
+        except Exception as e:
+            if 마크서버켜짐():
+                print(f"[{datetime.now()}] 마크 브리지 tellraw 실패: {e}")
+    await asyncio.get_running_loop().run_in_executor(None, 보내기)
+
+
+@bot.command(name="마크채널", help="!마크채널 [설정/해제] [채널] — 마크 채팅 브리지 채널 (관리자)")
+@commands.check(_관리자인가)
+async def 마크채널(ctx, val: str = None, *, 채널: str = None):
+    if val == "설정":
+        곳, 오류 = _대상채널(ctx, 채널)
+        if 오류:
+            return await ctx.reply(오류)
+        cursor.execute("INSERT INTO bot_settings VALUES ('mc_bridge_channel', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                       (str(곳.id),))
+        conn.commit()
+        _마크브리지["채널"] = None
+        await ctx.reply(f"⛏️ {곳.mention} 을 마크 채팅 브리지로 정했어요. 마크 채팅·입장·죽음이 여기로 오고, 여기 쓴 글(! 명령 빼고)이 마크에 떠요.")
+    elif val == "해제":
+        cursor.execute("DELETE FROM bot_settings WHERE key = 'mc_bridge_channel'")
+        conn.commit()
+        _마크브리지["채널"] = None
+        await ctx.reply("마크 채팅 브리지를 껐어요.")
+    else:
+        ch = _마크브리지채널()
+        return await ctx.reply(f"지금 브리지: {ch.mention if ch else '없음'}\n사용법: `!마크채널 [설정/해제] [채널]`")
+    _로그(ctx, "마크채널", val)
+
+
+# ---------- 플레이 시간 · 보상 ----------
+def _마크보상하기(닉):
+    """메인 스레드에서. (줄 간식 수 또는 None, 게임에 띄울 글 또는 None). rewarded: 0 아직, 1 받음, 2 못 받는다고 알림"""
+    주인 = 마크닉주인(닉)
+    if 주인 is None:
+        return None, f"오늘 {마크보상_분}분 플레이! 디코에서 !마크연동 {닉} 으로 연결하면 매일 RPG 간식을 받아요."
+    if RPG.관리자인가(str(주인)):
+        return 0, None
+    cursor.execute("SELECT COALESCE(best_floor, 0) FROM rpg_characters WHERE user_id = ?", (str(주인),))
+    r = cursor.fetchone()
+    if r is None:
+        return None, f"오늘 {마크보상_분}분 플레이! 디코에서 !RPG 로 캐릭터를 만들면 매일 RPG 간식을 받아요."
+    수 = max(1, round(RPG.간식드롭(max(1, r[0])) * 마크보상_배수))
+    cursor.execute("UPDATE rpg_characters SET snacks = COALESCE(snacks, 0) + ? WHERE user_id = ?", (수, str(주인)))
+    conn.commit()
+    return 수, f"오늘 {마크보상_분}분 플레이 보상: 디코 RPG 간식 {수:,}개!"
+
+
+@tasks.loop(minutes=1)
+async def 마크플레이시간루프():
+    loop = asyncio.get_running_loop()
+    if not await loop.run_in_executor(None, 마크서버켜짐):
+        return
+    try:
+        목록 = await loop.run_in_executor(None, 마크접속자조회)
+    except Exception:
+        return
+    오늘 = datetime.now().strftime("%Y-%m-%d")
+    보낼 = []
+    with _마크잇기db() as c:
+        for p in 목록:
+            닉 = p.get("name")
+            if not 닉:
+                continue
+            c.execute("INSERT INTO mc_playtime (mc_name, day, minutes) VALUES (?, ?, 1) "
+                      "ON CONFLICT(mc_name, day) DO UPDATE SET minutes = minutes + 1", (닉, 오늘))
+            분, 받음 = c.execute("SELECT minutes, rewarded FROM mc_playtime WHERE mc_name = ? AND day = ?", (닉, 오늘)).fetchone()
+            if 분 < 마크보상_분 or 받음 == 1:
+                continue
+            수, 글 = _마크보상하기(닉)
+            if 수 is not None:
+                c.execute("UPDATE mc_playtime SET rewarded = 1 WHERE mc_name = ? AND day = ?", (닉, 오늘))
+                if 수:
+                    print(f"[{datetime.now()}] 마크 플레이 보상: {닉} → RPG 간식 {수}")
+            elif 받음 == 0:
+                c.execute("UPDATE mc_playtime SET rewarded = 2 WHERE mc_name = ? AND day = ?", (닉, 오늘))
+            else:
+                글 = None                         # 못 받는다는 안내는 하루 한 번만
+            if 글:
+                보낼.append((닉, 글))
+    for 닉, 글 in 보낼:
+        try:
+            await loop.run_in_executor(None, _마크tellraw, 닉, [{"text": "[우리봇] ", "color": "#5865F2"},
+                                                                {"text": 글, "color": "gold"}])
+        except Exception as e:
+            print(f"[{datetime.now()}] 마크 보상 알림 실패: {e}")
+
+
+def 마크잇기시작():
+    """on_ready 에서"""
+    if not 마크브리지루프.is_running():
+        마크브리지루프.start()
+    if not 마크플레이시간루프.is_running():
+        마크플레이시간루프.start()
+
 
 
 _서버켜는중 = False

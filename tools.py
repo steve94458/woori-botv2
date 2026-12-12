@@ -3846,17 +3846,22 @@ def 마크인벤(user_id, player=None, item=None, include_ender=False):
     name="mc_link_account",
     description=(
         "대화 중인 유저의 디코 계정을 마인크래프트 닉네임과 연결하거나(action=link) 연결을 끊거나(unlink) 확인한다(check). "
-        "'내 마크 닉 Steve로 연결해줘' 같은 요청에 쓴다. 서버에 한 번이라도 들어온 닉만 되고, 남이 이미 연결한 닉은 안 된다."
+        "'내 마크 닉 Steve로 연결해줘' 같은 요청에 쓴다. 서버에 한 번이라도 들어온 닉만 되고, 남이 이미 연결한 닉은 안 된다. "
+        "link 는 그 닉이 마크 서버에 접속해 있어야 하고, 게임 채팅으로 6자리 코드를 보낸다 — 유저가 그 코드를 알려주면 action=verify, code 로 연결을 마친다."
     ),
     parameters={"type": "object", "properties": {
-        "action": {"type": "string", "enum": ["link", "unlink", "check"]},
+        "action": {"type": "string", "enum": ["link", "verify", "unlink", "check"]},
         "name": {"type": "string", "description": "연결할 마크 닉네임 (link 일 때)"},
+        "code": {"type": "string", "description": "게임 채팅으로 받은 6자리 코드 (verify 일 때)"},
     }, "required": ["action"]},
 )
 
 
-def 마크연동툴(user_id, action="check", name=None):
+def 마크연동툴(user_id, action="check", name=None, code=None):
     M = _마크()
+    if action == "verify":
+        ok, 글 = M.마크인증확인(user_id, str(code or ""))
+        return f"마크 닉 '{글}' 과 연결했습니다." if ok else 글
     if action == "check":
         닉 = M.마크연결된닉(user_id)
         return f"연결된 마크 닉: {닉}" if 닉 else "연결된 마크 닉이 없습니다."
@@ -3872,8 +3877,31 @@ def 마크연동툴(user_id, action="check", name=None):
     if p is None:
         return f"'{닉}' 은 서버에 들어온 적이 없어 연결할 수 없습니다. 한 번 접속한 뒤에 다시 하라고 하세요."
     닉 = p.get("name") or 닉
-    이유 = M.마크연결(user_id, 닉)
-    return 이유 or f"마크 닉 '{닉}' 과 연결했습니다."
+    if (M.마크연결된닉(user_id) or "").lower() == 닉.lower():
+        return f"이미 '{닉}' 과 연결되어 있습니다."
+    사람 = 봇.get_user(int(user_id)) if 봇 else None
+    return M.마크인증시작(user_id, 사람.display_name if 사람 else user_id, 닉, bool(p.get("online")))
+
+
+마크현황_선언 = types.FunctionDeclaration(
+    name="mc_overview",
+    description=(
+        "마인크래프트 서버 JAS 현황: 직업마다 가진 사람과 비어 있는 직업, 스탠드 가진 사람, 오늘·최근 7일 플레이 시간 순위. "
+        "'빈 직업 뭐 있어?', '요즘 마크 누가 많이 해?', '스탠드 누가 뭐 가졌어?' 같은 질문에 쓴다. "
+        "매일 30분 넘게 접속하면 연동한 디코 계정에 RPG 간식을 준다는 것도 알려줄 수 있다."
+    ),
+    parameters={"type": "object", "properties": {}},
+)
+
+
+def 마크현황툴():
+    M = _마크()
+    try:
+        자료 = M.마크현황자료()
+    except Exception as e:
+        return _마크오류(e)
+    직업, 스탠드, 플레이 = M.마크현황글(자료)
+    return f"서버에 들어온 사람 {자료['인원']}명\n[직업]\n{직업}\n[스탠드]\n{스탠드}\n[플레이 시간]\n{플레이}".replace("**", "")
 
 
 # ============================================================
@@ -4172,7 +4200,7 @@ def 내_레버리지(user_id):
     내_포트폴리오_선언,
     노래다운_선언,
     마크상태_선언,
-    마크플레이어_선언, 마크접속자_선언, 마크전체_선언, 마크인벤_선언, 마크연동_선언,
+    마크플레이어_선언, 마크접속자_선언, 마크전체_선언, 마크인벤_선언, 마크연동_선언, 마크현황_선언,
     기억저장_선언,
     기억불러오기_선언,
     기억삭제_선언,
@@ -4230,7 +4258,7 @@ USER_ID_필요 = {
     "download_song": 노래다운,
     "get_mc_server_status": 마크상태,
     "mc_player_info": 마크플레이어, "mc_online_players": 마크접속자, "mc_all_players": 마크전체,
-    "mc_player_inventory": 마크인벤, "mc_link_account": 마크연동툴,
+    "mc_player_inventory": 마크인벤, "mc_link_account": 마크연동툴, "mc_overview": 마크현황툴,
     "remember": 기억저장,
     "recall": 기억불러오기,
     "forget": 기억삭제,
