@@ -9059,6 +9059,11 @@ async def 서버감시루프():
         return
     문제 = 서버문제찾기(m)
     지금 = time.time()
+    # 마크 서버가 켜져 있으면 램 % 경고는 안 보냄 (2026-12-12 — 마크가 램을 원래 많이 씀). 남은 램이 램_남은최소_MB 밑이면 그래도 보냄
+    if "램" in 문제 and m["램남음MB"] >= 램_남은최소_MB and await asyncio.get_running_loop().run_in_executor(None, 마크서버켜짐):
+        del 문제["램"]
+        _서버감시상태["경고중"].discard("램")          # 꺼진 뒤 '회복됨: 램' 이 안 가게
+        _서버감시상태["마지막경고"].pop("램", None)
 
     새경고 = []
     for 종류, 설명 in 문제.items():

@@ -1954,6 +1954,8 @@ def _펫찾기(이름, user_id=None):
 #     약효가 끝날 때(턴 뒤, 층 넘어도 셈) 과복용이 한계 이상이면 즉사 — 악세 부활·스탠드 부활충전 안 됨 (`전투.천상`, `_천상끝`)
 #   피해의 "횟수": [a, b] — a~b번 따로 던지고 한 번마다 살아 있는 적 하나를 무작위로 맞힌다 (배율은 한 번 몫)
 #     "명중": p (횟수와 같이, 0~1) — 한 번마다 p 확률로만 맞고 나머지는 빗나감 (필중이면 다 맞음, 2026-12-11)
+#     "서로다른": true (횟수와 같이) — 적이 횟수 이상이면 서로 다른 적을 한 번씩, 모자라면 한 명에게 몰아서 (2026-12-12)
+#   피해·상태의 대상 "직격" — 같은 능력에서 앞 피해가 맞힌 적만 (횟수 피해는 실제로 맞은 적, 2026-12-12)
 #   상태의 "시간정지": true — 이 구속이 걸려 있는 동안(턴만큼)을 '정지중' 조건으로 센다 (`전투.스탠드정지`)
 #   효과 공통 "늦게": N — 바로 안 쓰고 N턴 뒤(같은 층일 때만)에 쓴다 (`전투.스탠드예약`)
 #   상태의 "중첩": N (출혈·화상만, 1~5) — 그 도트 피해 × N (`e["도트세기"]`)
@@ -4874,6 +4876,8 @@ class 전투:
         if 효.get("대상") == "직격빼고":
             직격 = getattr(self, "_스탠드직격", [])
             대상들 = [x for x in 적 if not any(x is y for y in 직격)]
+        if 효.get("대상") == "직격":                # 같은 능력에서 앞 피해가 맞힌 적만 (2026-12-12)
+            대상들 = [x for x in getattr(self, "_스탠드직격", []) if x["hp"] > 0]
         턴 = int(효.get("턴", 1))
         if 종 == "피해":
             기본 = self.능력()["무기피해"] * float(효.get("배율", 0.2)) * 배
@@ -4885,21 +4889,30 @@ class 전투:
                 맞음 = {}
                 명중 = 1 if self.효과.get("필중") else float(효.get("명중", 1))
                 빗나감 = 0
-                for _ in range(n):
+                정함 = None
+                if 효.get("서로다른"):                 # 적이 n명 이상이면 서로 다른 적, 모자라면 한 명에게 몰아서 (2026-12-12)
+                    처음 = self.살아있는적()
+                    정함 = random.sample(처음, n) if len(처음) >= n else [random.choice(처음)] * n if 처음 else []
+                맞은적 = []
+                for i in range(n):
                     살아 = self.살아있는적()
                     if not 살아:
                         break
                     if random.random() >= 명중:
                         빗나감 += 1
                         continue
-                    e = random.choice(살아)
+                    e = 정함[i] if 정함 is not None and i < len(정함) else random.choice(살아)
+                    if e["hp"] <= 0:
+                        e = random.choice(살아)
                     준 = self._적에게(e, 기본, "스탠드", 치명가능=bool(효.get("치명", True)))
                     합 += 준
                     맞음[e["이름"]] = 맞음.get(e["이름"], 0) + 준
+                    if not any(e is x for x in 맞은적):
+                        맞은적.append(e)
                 self.기록(f"   ↳ {n}번 — " + (" · ".join(f"{k} {v:,}" for k, v in 맞음.items()) or "다 빗나감")
                          + (f" (빗나감 {빗나감})" if 빗나감 and 맞음 else ""))
                 대상들 = []
-            self._스탠드직격 = list(대상들)
+            self._스탠드직격 = 맞은적 if 효.get("횟수") else list(대상들)
             for e in 대상들:
                 보스 = e["보스"] or e.get("레이드")
                 if 효.get("즉사") and not 보스:
