@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>발전소 · 우리거래소</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --bg: #0D1017; --surface: #151A23; --surface-2: #1D242F; --ink: #E8ECF2; --ink-2: #A8B2C1;
+  --muted: #6B7585; --line: #272F3C; --hot: #FF5A7A; --cyan: #3DD6F5; --gold: #FFB020; --ok: #35D07F; --bad: #FF4D6A;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); overflow-x: hidden;
+  font: 14px/1.55 "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; border-radius: 6px; }
+header { display: flex; align-items: center; gap: 18px; padding: 12px 24px; background: var(--surface);
+  border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
+.brand { font-weight: 800; font-size: 18px; letter-spacing: -0.03em; }
+.brand span { color: var(--hot); }
+nav.menu { display: flex; gap: 4px; margin-right: auto; flex-wrap: wrap; }
+nav.menu a { padding: 6px 12px; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 700; font-size: 14px; }
+nav.menu a[aria-current="page"] { background: rgba(255,90,122,.14); color: var(--hot); }
+.login { background: #5865F2; color: #fff; padding: 7px 13px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 13px; }
+.muted { color: var(--muted); font-size: 12.5px; }
+.wrap { max-width: 1400px; margin: 12px auto 40px; padding: 0 14px; }
+.btn { border: 1px solid var(--line); border-radius: 9px; padding: 6px 11px; font-weight: 700; background: var(--surface-2); color: var(--ink-2); display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.btn:hover:not(:disabled) { border-color: var(--muted); color: var(--ink); }
+.btn.primary { background: var(--hot); color: #fff; border-color: var(--hot); }
+.btn.on { background: rgba(255,90,122,.18); border-color: var(--hot); color: var(--ink); }
+.btn:disabled { opacity: .4; cursor: default; }
+.num { font-variant-numeric: tabular-nums; }
+
+.stats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 7px 12px; min-width: 112px; }
+.stat .k { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+.stat .v { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat .v small { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin-top: 3px; }
+.bar i { display: block; height: 100%; background: var(--cyan); }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; align-items: start; }
+.tools { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; align-items: center; }
+.tools .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.board { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px; overflow: auto; }
+canvas#cv { display: block; touch-action: none; margin: 0 auto; }
+.side { display: flex; flex-direction: column; gap: 10px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.card h3 { margin: 0 0 6px; font-size: 14px; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+.tabs button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 4px 10px; font-weight: 700; font-size: 13px; color: var(--ink-2); }
+.tabs button[aria-pressed="true"] { border-color: var(--hot); color: var(--ink); background: rgba(255,90,122,.14); }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
+.chips button { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 2px 9px; font-size: 12px; color: var(--ink-2); }
+.chips button[aria-pressed="true"] { border-color: var(--cyan); color: var(--ink); }
+.pal { display: flex; flex-direction: column; gap: 5px; max-height: 520px; overflow: auto; }
+.item { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 10px; padding: 6px 8px; text-align: left; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.item:hover { border-color: var(--muted); }
+.item.sel { border-color: var(--hot); }
+.item.poor { opacity: .5; }
+.item .ic { font-size: 22px; text-align: center; }
+.item .nm { font-weight: 800; font-size: 13.5px; }
+.item .ds { font-size: 11.5px; color: var(--ink-2); line-height: 1.35; }
+.item .pr { font-size: 12.5px; font-weight: 800; color: var(--gold); white-space: nowrap; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; font-size: 13px; }
+.kv b { color: var(--muted); font-weight: 600; }
+.ev { font-size: 12.5px; max-height: 300px; overflow: auto; }
+.ev div { padding: 3px 0; border-bottom: 1px solid var(--line); }
+.ev time { color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.warn { color: var(--bad); font-weight: 700; }
+.good { color: var(--ok); font-weight: 700; }
+input[type=range] { width: 100%; accent-color: var(--hot); }
+input.n { width: 90px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+.hours { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; font-size: 11px; text-align: center; margin-top: 4px; }
+.hours div { background: var(--surface-2); border-radius: 5px; padding: 2px 0; }
+.hours div.hi { color: var(--gold); font-weight: 800; }
+.hours div.lo { color: var(--cyan); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+.legend i { display: inline-block; width: 12px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+.intro { max-width: 760px; margin: 30px auto; text-align: center; }
+.intro h1 { font-size: 28px; margin: 0 0 8px; }
+.toast { position: fixed; left: 50%; top: 74px; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.toast div { background: rgba(20,25,35,.96); border: 1px solid var(--hot); padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 14px; animation: fade 3.6s forwards; max-width: 90vw; }
+@keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.ghost { position: fixed; pointer-events: none; z-index: 60; font-size: 26px; transform: translate(-50%, -50%); }
+@media (max-width: 980px) { .main { grid-template-columns: 1fr; } .pal { max-height: 340px; } }
+@media (max-width: 760px) { header { padding: 10px 14px; gap: 10px; } .wrap { padding: 0 8px; } .stat { min-width: 0; flex: 1 1 40%; padding: 6px 10px; } .stat .v { font-size: 15px; white-space: normal; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">우리<span>거래소</span></div>
+  <nav class="menu"><a href="./">거래소</a><a href="rpg">RPG</a><a href="rocket">로켓</a><a href="bounce">통통볼</a><a href="power" aria-current="page">발전소</a><a href="novel">라노벨</a></nav>
+  <span id="loginBox"></span>
+</header>
+<div class="wrap" id="app"><p class="muted">불러오는 중…</p></div>
+<div class="toast" id="toast"></div>
+<div class="ghost" id="ghost" hidden></div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function toast(t) { const d = document.createElement("div"); d.textContent = t; $("toast").appendChild(d); setTimeout(() => d.remove(), 3700); }
+function won(n) {
+  n = Math.round(n || 0); const a = Math.abs(n), s = n < 0 ? "-" : "";
+  if (a >= 1e12) return s + (a / 1e12).toFixed(a >= 1e13 ? 1 : 2).replace(/\.?0+$/, "") + "조";
+  if (a >= 1e8) return s + (a / 1e8).toFixed(a >= 1e9 ? 1 : 2).replace(/\.?0+$/, "") + "억";
+  if (a >= 1e4) return s + (a / 1e4).toFixed(a >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "만";
+  return s + a.toLocaleString("ko-KR");
+}
+const kw = (x) => { x = x || 0; return x >= 1e6 ? (x / 1e6).toFixed(2) + " GW" : x >= 1e3 ? (x / 1e3).toFixed(2) + " MW" : x.toFixed(x < 10 ? 2 : 1) + " kW"; };
+const kwh = (x) => { x = x || 0; return x >= 1e6 ? (x / 1e6).toFixed(2) + " GWh" : x >= 1e3 ? (x / 1e3).toFixed(2) + " MWh" : x.toFixed(x < 10 ? 2 : 1) + " kWh"; };
+
+const ICON = { wind1: "🌀", wind2: "🌬️", wind3: "🌊", sun1: "☀️", sun2: "🌞", bio1: "🐹", bio2: "🐄", fuel1: "⛽", fuel2: "🔥", nuke: "☢️", fusion: "⚛️",
+  pole: "🔌", xfmr: "🧲", sub: "🏭", wless: "📡", super: "🛰️", bat1: "🔋", bat2: "🔋", bat3: "🏦", bat4: "💠", fan: "🪭", air: "❄️",
+  water: "💧", freon: "🧪", ln2: "🧊", helium: "🎈" };
+const CAT = { gen: ["발전", "#FFB020"], trans: ["송전", "#3DD6F5"], bat: ["저장", "#35D07F"], cool: ["공랭", "#9AD0FF"], pump: ["배관 냉각", "#7C8CFF"] };
+const FLUID = { "물": "#3B82F6", "냉매": "#22C55E", "액체질소": "#67E8F9", "헬륨": "#C084FC", "오염된 물": "#8B6B3E", "오염된 기체": "#7A7A50", "오염된 혼합물": "#6B4A2A" };
+const SRC = { wind: "바람", sun: "해(6~12시)", food: "밥", fuel: "연료", nfuel: "핵연료" };
+
+let D = null, ST = null, me = null;   // 정의, 상태, 로그인
+let tab = "build", cat = "gen", mode = "select", buildKind = null, sel = null, overlay = { heat: false };
+let cell = 36;
+
+async function api(path, body) {
+  const opt = body ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Requested-With": "uri-web" }, body: JSON.stringify(body) }
+    : { credentials: "same-origin" };
+  const r = await fetch(path, opt);
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((j && j.detail) || ("오류 " + r.status));
+  return j;
+}
+let busy = false;
+async function act(op, args) {
+  if (busy) return; busy = true;
+  try { const j = await api("api/power/act", { op, args }); ST = j; render(); return true; }
+  catch (e) { toast(e.message); return false; }
+  finally { busy = false; }
+}
+
+// ---------------------------------------------------------------- 시작
+async function boot() {
+  try { D = await api("api/power/defs"); } catch (e) { $("app").innerHTML = `<p class="warn">불러오기 실패: ${esc(e.message)}</p>`; return; }
+  await refresh(true);
+  setInterval(() => { if (!document.hidden && !drag) refresh(); }, 5000);
+}
+async function refresh(first) {
+  try {
+    const j = await api("api/power/state");
+    if (!j.loggedIn) { $("loginBox").innerHTML = `<a class="login" href="login">디스코드 로그인</a>`; intro(); return; }
+    me = j.name; ST = j;
+    $("loginBox").innerHTML = `<span class="muted">${esc(me)}</span>`;
+    if (first || !$("cv")) layout();
+    render();
+  } catch (e) { if (first) $("app").innerHTML = `<p class="warn">${esc(e.message)}</p>`; }
+}
+function intro() {
+  $("app").innerHTML = `<div class="intro"><h1>⚡ 발전소</h1>
+    <p>발전기를 지어 전기를 만들고, 송전 시설로 배터리에 모아 <b>봇 돈(원)</b>으로 팔아.<br>
+    전기는 <b>!채굴</b> 채굴기에 먼저 들어가고(그만큼 전기요금이 안 나감), 남으면 팔거나 배터리에 묵혀.<br>
+    모든 건물은 열이 나서 식혀야 하고, 너무 뜨거우면 터져. 접속 안 해도 계속 돌아가.</p>
+    <p><a class="login" href="login">디스코드로 로그인하고 시작</a></p></div>`;
+}
+
+// ---------------------------------------------------------------- 화면 틀
+function layout() {
+  $("app").innerHTML = `
+    <div class="stats" id="stats"></div>
+    <div class="main">
+      <div>
+        <div class="tools" id="tools"></div>
+        <div class="board" id="board"><canvas id="cv"></canvas></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="side">
+        <div class="card" id="selCard" hidden></div>
+        <div class="card"><div class="tabs" id="tabs"></div><div id="tabBody"></div></div>
+      </div>
+    </div>`;
+  bindCanvas();
+  addEventListener("resize", () => { sizeCanvas(); draw(); });
+}
+
+function render() {
+  if (!ST || !$("cv")) return;
+  renderStats(); renderTools(); renderTabs(); renderSel(); sizeCanvas(); draw();
+}
+
+function renderStats() {
+  const s = ST.s, o = s.out._ || {}, cap = o.cap || 0;
+  const pct = cap ? Math.min(100, s.bat / cap * 100) : 0;
+  $("stats").innerHTML = `
+    <div class="stat"><div class="k">내 돈</div><div class="v">${won(ST.money)}<small>원</small></div></div>
+    <div class="stat"><div class="k">송전 중</div><div class="v">${kw(o.in)}</div></div>
+    <div class="stat"><div class="k">채굴기 · 냉각</div><div class="v">${kw(o.minekw)} <small>· ${kw(o.coolkw)}</small></div></div>
+    <div class="stat"><div class="k">배터리 (보관 ${s.keep}%)</div><div class="v">${kwh(s.bat)} <small>/ ${kwh(cap)}</small></div><div class="bar"><i style="width:${pct}%"></i></div></div>
+    <div class="stat"><div class="k">전기값</div><div class="v">${Math.round(o.price || 0)}<small>원/kWh</small></div></div>
+    <div class="stat"><div class="k">바람 · 해</div><div class="v">${Math.round((o.wind || 0) * 100)}% <small>· ☀️ ${Math.round((o.sun || 0) * 100)}%</small></div></div>
+    <div class="stat"><div class="k">번 돈 (누적)</div><div class="v">${won(s.st.earned)}<small>원</small></div></div>`;
+}
+
+const MODES = [["select", "👆 선택·옮기기"], ["wire", "〰️ 전선"], ["pipe", "🟦 파이프"], ["erase", "🧽 선 지우기"], ["demolish", "🔨 철거"]];
+function renderTools() {
+  $("tools").innerHTML = MODES.map(([m, t]) => `<button class="btn ${mode === m ? "on" : ""}" data-m="${m}">${t}</button>`).join("") +
+    `<span class="sep"></span><button class="btn ${overlay.heat ? "on" : ""}" id="tHeat">🌡️ 열 지도</button>` +
+    (buildKind ? `<span class="sep"></span><span class="muted">짓기: ${ICON[buildKind]} ${esc(D.defs[buildKind].name)} — 칸을 누르거나 끌어다 놔 <button class="btn" id="tCancel">취소</button></span>` : "") +
+    (mode === "wire" ? `<span class="muted">칸 하나 ${won(D.wire)}원 · 끌어서 그려</span>` : mode === "pipe" ? `<span class="muted">칸 하나 ${won(D.pipe)}원 · 다른 냉각재 배관이 닿으면 오염돼</span>` : "");
+  $("tools").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { mode = b.dataset.m; buildKind = null; renderTools(); draw(); });
+  $("tHeat").onclick = () => { overlay.heat = !overlay.heat; renderTools(); draw(); };
+  if ($("tCancel")) $("tCancel").onclick = () => { buildKind = null; renderTools(); renderTabs(); draw(); };
+  $("legend").innerHTML = `<span><i style="background:#E8C547"></i>전선</span>` + Object.entries(FLUID).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join("") +
+    `<span>칸 아래 막대 = 내구도, 오른쪽 막대 = 온도</span>`;
+}
+
+// ---------------------------------------------------------------- 옆 칸 (탭)
+const TABS = [["build", "🏗️ 건설"], ["power", "⚡ 전기"], ["store", "📦 창고"], ["up", "⬆️ 업그레이드"], ["log", "📜 기록"]];
+function renderTabs() {
+  $("tabs").innerHTML = TABS.map(([k, t]) => `<button data-t="${k}" aria-pressed="${tab === k}">${t}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { tab = b.dataset.t; renderTabs(); });
+  const f = { build: tabBuild, power: tabPower, store: tabStore, up: tabUp, log: tabLog }[tab];
+  $("tabBody").innerHTML = f();
+  if (tab === "build") bindPalette();
+  if (tab === "power") {
+    const r = $("keep"); r.oninput = () => $("keepV").textContent = r.value + "%"; r.onchange = () => act("keep", { v: +r.value });
+    $("sellNow").onclick = () => act("sell", {});
+  }
+  if (tab === "store") {
+    $("tabBody").querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => {
+      let n = +b.dataset.n; if (!n) { n = Math.floor(+$("n_" + b.dataset.buy).value); if (!(n >= 1)) return toast("개수를 넣어 줘"); }
+      act("buy", { item: b.dataset.buy, n });
+    });
+    $("tabBody").querySelectorAll("[data-auto]").forEach((c) => c.onchange = () => act("auto", { item: c.dataset.auto, on: c.checked }));
+  }
+  if (tab === "up") $("tabBody").querySelectorAll("[data-up]").forEach((b) => b.onclick = () => {
+    if (confirm(`${b.dataset.name} — ${won(+b.dataset.price)}원을 낼까?`)) act("upgrade", { u: b.dataset.up });
+  });
+}
+function desc(k) {
+  const d = D.defs[k], p = [];
+  if (d.cat === "gen") { p.push(`${kw(d.kw)} · ${SRC[d.src]}`); if (d.use) p.push(`시간당 ${D.items[d.src].name} ${d.use}`); p.push(`열 ${d.heat} · 한계 ${d.Tmax}℃`); if (d.pipeOnly) p.push("❗배관 냉각만"); }
+  if (d.cat === "trans") { p.push(`최대 ${kw(d.cap)}`); p.push(d.radius ? `반경 ${d.radius}칸 자동` : "전선 필요"); }
+  if (d.cat === "bat") { p.push(`${kwh(d.cap)} · 분당 손실 ${d.loss}%`); }
+  if (d.cat === "cool") { p.push(`냉각 ${d.C} · 반경 ${d.r}칸 · 전기 ${kw(d.pw)}`); }
+  if (d.cat === "pump") { p.push(`${d.fluid}(${d.phase === "gas" ? "기체" : "액체"}) · 냉각 ${d.C.toLocaleString()} · 전기 ${kw(d.pw)}`); }
+  return p.join(" · ") + (d.desc ? `<br>${esc(d.desc)}` : "");
+}
+function tabBuild() {
+  const cats = Object.entries(CAT).map(([k, [n]]) => `<button data-c="${k}" aria-pressed="${cat === k}">${n}</button>`).join("");
+  const items = Object.entries(D.defs).filter(([, d]) => d.cat === cat).map(([k, d]) =>
+    `<div class="item ${buildKind === k ? "sel" : ""} ${ST.money < d.price ? "poor" : ""}" data-k="${k}" role="button" tabindex="0">
+      <span class="ic">${ICON[k]}</span><span><div class="nm">${esc(d.name)} <span class="muted">${d.w}×${d.h}</span></div><div class="ds">${desc(k)}</div></span>
+      <span class="pr">${won(d.price)}</span></div>`).join("");
+  return `<div class="chips">${cats}</div><div class="pal" id="pal">${items}</div>
+    <p class="muted" style="margin:6px 0 0">눌러서 고른 뒤 칸을 누르거나, 끌어서 칸에 놔. 발전기 → 송전 시설 → 배터리로 이어져야 전기가 들어와.</p>`;
+}
+function bindPalette() {
+  $("tabBody").querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { cat = b.dataset.c; renderTabs(); });
+  $("pal").querySelectorAll(".item").forEach((el) => {
+    el.addEventListener("pointerdown", (e) => {
+      buildKind = el.dataset.k; mode = "select"; sel = null;
+      drag = { kind: "palette", k: buildKind, id: e.pointerId, moved: false, sx: e.clientX, sy: e.clientY };
+      renderTools(); $("pal").querySelectorAll(".item").forEach((x) => x.classList.toggle("sel", x === el)); renderSel();
+    });
+  });
+}
+function tabPower() {
+  const s = ST.s, o = s.out._ || {}, P = ST.prices;
+  const now = new Date(s.t * 1000), h0 = now.getHours();
+  const max = Math.max(...P), min = Math.min(...P);
+  const hrs = []; for (let i = 0; i < 24; i += 3) hrs.push(i);
+  return `<div class="kv">
+      <b>들어오는 전기</b><span>${kw(o.in)}</span>
+      <b>냉각 장치</b><span>${kw(o.coolkw)} ${o.coolrate < 0.999 ? `<span class="warn">(전기 모자라 ${Math.round(o.coolrate * 100)}%만 돌아)</span>` : ""}</span>
+      <b>채굴기 (!채굴)</b><span>${kw(ST.mineKW)} — 냉각 다음으로 먼저 씀</span>
+      <b>배터리</b><span>${kwh(s.bat)} / ${kwh(o.cap)}</span>
+    </div>
+    <h3 style="margin-top:10px">보관 비율 <span id="keepV">${s.keep}%</span></h3>
+    <input type="range" id="keep" min="0" max="100" step="5" value="${s.keep}">
+    <p class="muted" style="margin:2px 0 8px">배터리를 이만큼까지 채우고 넘는 건 바로 팔아. 0%면 전부 바로 팔고, 100%면 꽉 찰 때까지 모아. 배터리는 매분 조금씩 새.</p>
+    <div class="row"><button class="btn primary" id="sellNow">💰 배터리 지금 다 팔기 (${won(s.bat * (o.price || 0))}원)</button></div>
+    <h3 style="margin-top:12px">전기값 (원/kWh, 앞으로)</h3>
+    <div class="hours">${[0, 3, 6, 9, 12, 15, 18, 21, 24].map((i) => `<div class="${P[i] === max ? "hi" : P[i] === min ? "lo" : ""}">${(h0 + i) % 24}시<br>${Math.round(P[i])}</div>`).join("")}</div>
+    <p class="muted">저녁 8시쯤 비싸고 아침 8시쯤 싸. 바람은 5분마다 바뀌고 해는 현실 아침 6~12시에만 떠.</p>
+    <h3 style="margin-top:10px">누적</h3>
+    <div class="kv"><b>만든 전기</b><span>${kwh(s.st.made)}</span><b>판 전기</b><span>${kwh(s.st.sold)}</span><b>채굴에 댄 전기</b><span>${kwh(s.st.mined)}</span>
+      <b>배터리 손실</b><span>${kwh(s.st.lost)}</span><b>번 돈</b><span>${won(s.st.earned)}원</span></div>`;
+}
+function tabStore() {
+  return Object.entries(D.items).map(([k, it]) => {
+    const have = ST.s.inv[k] || 0, use = ST.use[k] || 0;
+    const left = use ? (have / use) : null;
+    return `<div class="card" style="margin-bottom:8px;background:var(--surface-2)"><h3>${k === "food" ? "🍚" : k === "fuel" ? "🛢️" : "☢️"} ${esc(it.name)} <span class="muted">개당 ${won(it.price)}원</span></h3>
+      <div class="kv"><b>가진 것</b><span>${have.toFixed(1)}</span><b>시간당 최대</b><span>${use}${left != null ? ` · 약 ${left < 1 ? Math.round(left * 60) + "분" : left.toFixed(1) + "시간"} 버팀` : ""}</span></div>
+      <div class="row" style="margin-top:6px">${[10, 100, 1000].map((n) => `<button class="btn" data-buy="${k}" data-n="${n}">+${n} (${won(n * it.price)})</button>`).join("")}
+        <input class="n" id="n_${k}" type="number" min="1" placeholder="개수"><button class="btn" data-buy="${k}" data-n="0">사기</button></div>
+      <label class="row" style="margin-top:6px"><input type="checkbox" data-auto="${k}" ${ST.s.auto[k] ? "checked" : ""}> 자동으로 사기 (모자라기 전에 내 돈으로)</label></div>`;
+  }).join("");
+}
+function tabUp() {
+  const lv = ST.s.lv, ai = lv.area, A = D.areas;
+  let h = `<div class="card" style="margin-bottom:8px;background:var(--surface-2)"><h3>🗺️ 건설 구역 ${A[ai][0]}×${A[ai][1]}</h3>` +
+    (ai + 1 < A.length ? `<button class="btn" data-up="area" data-name="건설 구역 ${A[ai + 1][0]}×${A[ai + 1][1]}" data-price="${D.areaPrice[ai + 1]}">→ ${A[ai + 1][0]}×${A[ai + 1][1]} (${won(D.areaPrice[ai + 1])}원)</button>` : `<span class="muted">최대</span>`) + `</div>`;
+  for (const [k, u] of Object.entries(D.ups)) {
+    const l = lv[k];
+    h += `<div class="card" style="margin-bottom:8px;background:var(--surface-2)"><h3>${esc(u.name)} <span class="muted">Lv.${l}/${u.max}</span></h3><div class="muted">${esc(u.desc)} (레벨마다)</div>` +
+      (l < u.max ? `<button class="btn" style="margin-top:6px" data-up="${k}" data-name="${esc(u.name)} Lv.${l + 1}" data-price="${u.prices[l]}">Lv.${l + 1} (${won(u.prices[l])}원)</button>` : `<span class="muted">최대</span>`) + `</div>`;
+  }
+  return h;
+}
+function tabLog() {
+  const ev = (ST.s.ev || []).slice().reverse();
+  if (!ev.length) return `<p class="muted">아직 기록이 없어.</p>`;
+  return `<div class="ev">${ev.map(([t, , m]) => `<div><time>${new Date(t * 1000).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>${esc(m)}</div>`).join("")}</div>`;
+}
+
+// ---------------------------------------------------------------- 고른 건물
+function bOf(id) { return ST.s.b.find((b) => b.id === id); }
+function renderSel() {
+  const c = $("selCard"), b = sel != null && bOf(sel);
+  if (!b) { c.hidden = true; return; }
+  const d = D.defs[b.k], o = ST.s.out[b.id] || {}, max = ST.max;
+  const durP = Math.max(0, b.d / max * 100), hot = b.T > d.Tmax, eq = o.eq;
+  const rep = Math.round(d.price * D.repair * (max - b.d) / max), refund = Math.round(d.price * D.refund * Math.max(0, b.d) / max);
+  let info = `<b>내구도</b><span class="${durP < 50 ? "warn" : ""}">${durP.toFixed(0)}%</span>
+    <b>온도</b><span class="${hot ? "warn" : ""}">${b.T.toFixed(1)}℃ / 한계 ${d.Tmax}℃ · 가는 곳 ${eq != null ? eq.toFixed(0) + "℃" : "-"}${eq > d.Tmax ? ' <span class="warn">⚠ 더 식혀야 해</span>' : ""}</span>
+    <b>열 · 냉각</b><span>${(o.heat || 0).toFixed(1)} · ${(o.cool || 0).toFixed(1)}</span>`;
+  if (d.cat === "gen") info += `<b>출력</b><span>${kw(o.kw)} → 보냄 ${kw(o.sent)}</span>`;
+  if (d.cat === "trans") info += `<b>부하</b><span class="${o.load > d.cap ? "warn" : ""}">${kw(o.load)} / ${kw(d.cap)}${o.load > d.cap ? " ⚠ 과부하" : ""}</span><b>연결</b><span>발전기 ${(ST.links[b.id] || [[], []])[0].length} · 배터리 ${(ST.links[b.id] || [[], []])[1].length}</span>`;
+  if (o.why) info += `<b>상태</b><span class="warn">${esc(o.why)}</span>`;
+  c.hidden = false;
+  c.innerHTML = `<h3>${ICON[b.k]} ${esc(d.name)} <span class="muted">(${b.x}, ${b.y})</span></h3><div class="kv">${info}</div>
+    <div class="row" style="margin-top:8px">${rep > 0 ? `<button class="btn" id="sRep">🔧 수리 ${won(rep)}원</button>` : ""}<button class="btn" id="sDem">🔨 철거 (+${won(refund)}원)</button><button class="btn" id="sRepAll">🔧 전부 수리</button><button class="btn" id="sX">닫기</button></div>`;
+  if ($("sRep")) $("sRep").onclick = () => act("repair", { id: b.id });
+  $("sRepAll").onclick = () => act("repair", { id: "all" });
+  $("sDem").onclick = () => { if (confirm(`${d.name}을(를) 철거할까? ${won(refund)}원 돌려받아`)) { act("demolish", { id: b.id }); sel = null; } };
+  $("sX").onclick = () => { sel = null; renderSel(); draw(); };
+}
+
+// ---------------------------------------------------------------- 격자 그리기
+function sizeCanvas() {
+  const [W, H] = ST.size, cv = $("cv"), box = $("board");
+  const avail = box.clientWidth - 18;
+  cell = Math.max(matchMedia("(pointer: coarse)").matches ? 22 : 18, Math.min(44, Math.floor(avail / W)));
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  cv.style.width = W * cell + "px"; cv.style.height = H * cell + "px";
+  cv.width = Math.round(W * cell * dpr); cv.height = Math.round(H * cell * dpr);
+  cv._dpr = dpr;
+}
+function occ() {
+  const m = new Map();
+  for (const b of ST.s.b) { const d = D.defs[b.k]; for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) m.set((b.y + j) * D.maxw + b.x + i, b); }
+  return m;
+}
+function heatColor(r) { // 0 차가움 → 1 한계
+  r = Math.max(0, Math.min(1.3, r));
+  if (r < 0.5) return `rgba(61,214,245,${0.15 + r * 0.3})`;
+  if (r < 1) return `rgba(255,176,32,${0.2 + (r - 0.5) * 0.6})`;
+  return `rgba(255,77,106,0.65)`;
+}
+function draw() {
+  if (!ST) return;
+  const cv = $("cv"), ctx = cv.getContext("2d"), [W, H] = ST.size, C = cell, s = ST.s, MW = D.maxw;
+  ctx.setTransform(cv._dpr, 0, 0, cv._dpr, 0, 0);
+  ctx.fillStyle = "#10151E"; ctx.fillRect(0, 0, W * C, H * C);
+  ctx.strokeStyle = "rgba(255,255,255,.05)"; ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x++) { ctx.beginPath(); ctx.moveTo(x * C + .5, 0); ctx.lineTo(x * C + .5, H * C); ctx.stroke(); }
+  for (let y = 0; y <= H; y++) { ctx.beginPath(); ctx.moveTo(0, y * C + .5); ctx.lineTo(W * C, y * C + .5); ctx.stroke(); }
+  // 고른 송전 시설 반경·연결
+  const sb = sel != null && bOf(sel);
+  if (sb && D.defs[sb.k].radius) {
+    const d = D.defs[sb.k], r = d.radius;
+    ctx.fillStyle = "rgba(61,214,245,.07)"; ctx.fillRect((sb.x - r) * C, (sb.y - r) * C, (d.w + 2 * r) * C, (d.h + 2 * r) * C);
+  }
+  // 건물
+  for (const b of s.b) drawBuilding(ctx, b, C);
+  // 전선·파이프 (건물 위에 얇게)
+  const pipe = new Set(s.pipe), wire = new Set(s.wire);
+  drawLines(ctx, pipe, C, (i) => FLUID[(ST.pipes[ST.pipeCell[i]] || {}).fluid] || "#64748B", 0.26, MW);
+  drawLines(ctx, wire, C, () => "#E8C547", 0.1, MW);
+  if (sb && ST.links[sb.id]) {
+    const [gs, bs] = ST.links[sb.id], cx = (sb.x + D.defs[sb.k].w / 2) * C, cy = (sb.y + D.defs[sb.k].h / 2) * C;
+    ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
+    for (const [ids, col] of [[gs, "#FFB020"], [bs, "#35D07F"]]) for (const id of ids) {
+      const o = bOf(id); if (!o) continue; const od = D.defs[o.k];
+      ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo((o.x + od.w / 2) * C, (o.y + od.h / 2) * C); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+  if (sb) { const d = D.defs[sb.k]; ctx.strokeStyle = "#FF5A7A"; ctx.lineWidth = 2; ctx.strokeRect(sb.x * C + 1, sb.y * C + 1, d.w * C - 2, d.h * C - 2); }
+  // 짓기 미리보기
+  if (hover && (buildKind || (drag && drag.kind === "move"))) {
+    const k = buildKind || bOf(drag.bid).k, d = D.defs[k];
+    const x = hover.x - Math.floor((d.w - 1) / 2), y = hover.y - Math.floor((d.h - 1) / 2);
+    const ok = fits(k, x, y, drag && drag.kind === "move" ? drag.bid : null) && (!buildKind || ST.money >= d.price);
+    ctx.fillStyle = ok ? "rgba(53,208,127,.28)" : "rgba(255,77,106,.3)"; ctx.fillRect(x * C, y * C, d.w * C, d.h * C);
+    ctx.font = `${Math.min(d.w, d.h) * C * 0.55}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.globalAlpha = .7;
+    ctx.fillText(ICON[k], (x + d.w / 2) * C, (y + d.h / 2) * C); ctx.globalAlpha = 1;
+  }
+  // 지금 긋는 선
+  if (drag && drag.cells) {
+    ctx.fillStyle = mode === "erase" ? "rgba(255,77,106,.35)" : mode === "wire" ? "rgba(232,197,71,.35)" : "rgba(59,130,246,.35)";
+    for (const k of drag.cells) { const [x, y] = k.split(",").map(Number); ctx.fillRect(x * C, y * C, C, C); }
+  }
+}
+function drawBuilding(ctx, b, C) {
+  const d = D.defs[b.k], o = ST.s.out[b.id] || {}, x = b.x * C, y = b.y * C, w = d.w * C, h = d.h * C;
+  const col = CAT[d.cat][1];
+  ctx.fillStyle = overlay.heat ? heatColor((b.T - 20) / (d.Tmax - 20)) : "#1F2836";
+  rr(ctx, x + 2, y + 2, w - 4, h - 4, 6); ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 1.5; rr(ctx, x + 2, y + 2, w - 4, h - 4, 6); ctx.stroke();
+  ctx.font = `${Math.min(w, h) * 0.5}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(ICON[b.k], x + w / 2, y + h / 2 - (h > C ? C * 0.15 : 0));
+  if (h > C && w > C) { ctx.font = `700 ${Math.max(9, C * 0.28)}px Pretendard, sans-serif`; ctx.fillStyle = "#A8B2C1"; ctx.fillText(d.name, x + w / 2, y + h - C * 0.42); }
+  // 내구도 막대 (아래), 온도 막대 (오른쪽)
+  const dr = Math.max(0, b.d / ST.max);
+  ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(x + 4, y + h - 6, w - 8, 3);
+  ctx.fillStyle = dr > 0.6 ? "#35D07F" : dr > 0.3 ? "#FFB020" : "#FF4D6A"; ctx.fillRect(x + 4, y + h - 6, (w - 8) * dr, 3);
+  const tr = Math.max(0, Math.min(1, (b.T - 20) / (d.Tmax - 20)));
+  ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(x + w - 6, y + 4, 3, h - 10);
+  ctx.fillStyle = tr < 0.6 ? "#3DD6F5" : tr < 0.9 ? "#FFB020" : "#FF4D6A"; ctx.fillRect(x + w - 6, y + 4 + (h - 10) * (1 - tr), 3, (h - 10) * tr);
+  // 경고
+  const bad = b.T > d.Tmax || (o.eq != null && o.eq > d.Tmax) || (d.cat === "trans" && o.load > d.cap);
+  if (bad || o.why) { ctx.font = `${C * 0.36}px sans-serif`; ctx.fillText(bad ? "⚠️" : "💤", x + C * 0.26, y + C * 0.26); }
+}
+function drawLines(ctx, set, C, colorOf, wFrac, MW) {
+  ctx.lineCap = "round";
+  for (const i of set) {
+    const x = i % MW, y = Math.floor(i / MW), cx = (x + .5) * C, cy = (y + .5) * C;
+    ctx.strokeStyle = colorOf(i); ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = Math.max(2, C * wFrac);
+    let n = 0;
+    for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      const j = (y + dy) * MW + x + dx;
+      if (x + dx < MW && set.has(j)) { ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + dx * C, cy + dy * C); ctx.stroke(); n++; }
+    }
+    ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.5, C * wFrac / 1.6), 0, 6.283); ctx.fill();
+  }
+}
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function fits(k, x, y, ignoreId) {
+  const d = D.defs[k], [W, H] = ST.size;
+  if (x < 0 || y < 0 || x + d.w > W || y + d.h > H) return false;
+  const m = occ();
+  for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) { const b = m.get((y + j) * D.maxw + x + i); if (b && b.id !== ignoreId) return false; }
+  return true;
+}
+
+// ---------------------------------------------------------------- 입력
+let drag = null, hover = null;
+function cellAt(e) {
+  const r = $("cv").getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / cell), y = Math.floor((e.clientY - r.top) / cell);
+  const [W, H] = ST.size;
+  return (x >= 0 && y >= 0 && x < W && y < H && e.clientX >= r.left && e.clientY >= r.top && e.clientX <= r.right && e.clientY <= r.bottom) ? { x, y } : null;
+}
+function lineCells(a, b) { // a→b 사이 칸 (끊기지 않게)
+  const out = []; let { x, y } = a; const dx = Math.sign(b.x - x), dy = Math.sign(b.y - y);
+  out.push([x, y]);
+  while (x !== b.x || y !== b.y) { if (x !== b.x && (y === b.y || Math.abs(b.x - x) >= Math.abs(b.y - y))) x += dx; else y += dy; out.push([x, y]); }
+  return out;
+}
+function place(k, c) {
+  const d = D.defs[k], x = c.x - Math.floor((d.w - 1) / 2), y = c.y - Math.floor((d.h - 1) / 2);
+  if (!fits(k, x, y)) return toast("거기엔 못 지어 (겹치거나 구역 밖)");
+  if (ST.money < d.price) return toast("돈이 모자라");
+  act("build", { k, x, y }).then((ok) => { if (ok) { const nb = ST.s.b[ST.s.b.length - 1]; sel = nb && nb.k === k ? nb.id : sel; renderSel(); draw(); } });
+}
+function bindCanvas() {
+  const cv = $("cv");
+  cv.addEventListener("pointerdown", (e) => {
+    const c = cellAt(e); if (!c) return;
+    e.preventDefault();
+    if (buildKind) { drag = { kind: "tap", id: e.pointerId }; hover = c; draw(); return; }
+    if (mode === "wire" || mode === "pipe" || mode === "erase") {
+      cv.setPointerCapture(e.pointerId);
+      drag = { kind: "line", last: c, cells: new Set([c.x + "," + c.y]) }; draw(); return;
+    }
+    const b = occ().get(c.y * D.maxw + c.x);
+    if (mode === "demolish") {
+      if (!b) return; const d = D.defs[b.k], refund = Math.round(d.price * D.refund * Math.max(0, b.d) / ST.max);
+      if (confirm(`${d.name}을(를) 철거할까? ${won(refund)}원 돌려받아`)) act("demolish", { id: b.id });
+      return;
+    }
+    sel = b ? b.id : null; renderSel(); draw();
+    if (b) { cv.setPointerCapture(e.pointerId); drag = { kind: "move", bid: b.id, start: c, moved: false }; }
+  });
+  addEventListener("pointermove", (e) => {
+    if (!ST || !$("cv")) return;
+    const c = cellAt(e);
+    if (drag && drag.kind === "palette") {
+      if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
+      if (drag.moved) { const g = $("ghost"); g.hidden = false; g.textContent = ICON[drag.k]; g.style.left = e.clientX + "px"; g.style.top = e.clientY + "px"; }
+      hover = c; draw(); return;
+    }
+    if (drag && drag.kind === "line" && c) {
+      for (const [x, y] of lineCells(drag.last, c)) drag.cells.add(x + "," + y);
+      drag.last = c; draw(); return;
+    }
+    if (drag && drag.kind === "move") { if (c && (c.x !== drag.start.x || c.y !== drag.start.y)) drag.moved = true; hover = c; if (drag.moved) draw(); return; }
+    const nh = c && (buildKind ? c : null);
+    if (JSON.stringify(nh) !== JSON.stringify(hover)) { hover = nh; draw(); }
+  });
+  addEventListener("pointerup", (e) => {
+    if (!drag) return;
+    const d = drag, c = $("cv") ? cellAt(e) : null; drag = null; $("ghost").hidden = true;
+    if (d.kind === "palette") { if (d.moved && c) place(d.k, c); hover = null; draw(); return; }
+    if (d.kind === "tap") { if (c) place(buildKind, c); return; }
+    if (d.kind === "line") {
+      const cells = [...d.cells].map((k) => k.split(",").map(Number));
+      if (mode === "erase") act("erase", { cells });
+      else {
+        const have = new Set(ST.s[mode]), n = cells.filter(([x, y]) => !have.has(y * D.maxw + x)).length;
+        act(mode, { cells, on: true }).then((ok) => { if (ok && n) toast(`${mode === "wire" ? "전선" : "파이프"} ${n}칸 (${won(n * D[mode])}원)`); });
+      }
+      draw(); return;
+    }
+    if (d.kind === "move" && d.moved && c) {
+      const b = bOf(d.bid), df = D.defs[b.k], x = c.x - Math.floor((df.w - 1) / 2), y = c.y - Math.floor((df.h - 1) / 2);
+      hover = null;
+      if (fits(b.k, x, y, b.id)) act("move", { id: b.id, x, y }); else { toast("거기로는 못 옮겨"); draw(); }
+      return;
+    }
+    hover = null; draw();
+  });
+  addEventListener("pointercancel", () => { if (drag && drag.kind === "palette") { drag = null; $("ghost").hidden = true; } });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") { buildKind = null; sel = null; drag = null; renderTools(); renderSel(); renderTabs(); draw(); } });
+}
+
+boot();
+</script>
+</body>
+</html>

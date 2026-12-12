@@ -24,7 +24,7 @@ DB = os.path.join(봇폴더, "bot.db")
 비울_경제 = ["portfolio", "loans", "mining_balance", "user_rigs", "leverage_positions", "leverage_history",
           "stock_orders", "stock_tax", "stock_dividend_pay", "stock_dividend_days", "stock_dividends",
           "blackjack_games", "blackjack_stats", "lottery_tickets", "lottery_draws",
-          "flex_items", "flex_spent", "user_titles", "user_title_now"]
+          "flex_items", "flex_spent", "user_titles", "user_title_now", "power_plants"]
 비울_RPG = ["rpg_characters", "rpg_inventory", "rpg_accessories", "rpg_pets", "rpg_stands", "rpg_stand_requests",
           "rpg_achievements", "rpg_counters", "rpg_history", "rpg_battles", "rpg_duels", "rpg_dungeon_records",
           "rpg_dungeon_tries", "rpg_raids", "rpg_raid_damage", "rpg_raid_tries"]      # rpg_admins·rpg_meta 는 설정이라 남김

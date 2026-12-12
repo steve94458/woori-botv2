@@ -25,6 +25,7 @@ import math
 import RPG
 import inspect
 import 백업 as 백업모듈   # bot.db 등 매일 백업 (cron 이 돌리고 봇은 !백업·실패 알림)
+import 발전소           # 발전소 웹 게임 엔진 (/power) — 채굴 전기를 먼저 대 줌
 import 주식 as 주식모듈   # 주가 엔진·ETF·차트·레버리지·배당/예약 주문 (!주식 명령과 이름이 겹쳐서 별명)
 import sys
 import json
@@ -1281,6 +1282,8 @@ async def on_ready():
     except Exception as e:
         print(f"[{datetime.now()}] 음악방송 복원 오류: {e}")
     마크잇기시작()
+    if not 발전소루프.is_running():
+        발전소루프.start()
     서버감시시작(bot, 알림받을사람=[100000000000000020], 관리자역할={관리자, 부관리자})
     tools.봇 = bot
     tools.기본_프롬프트 = 기본_프롬프트
@@ -1732,7 +1735,7 @@ def _유저채굴기_검사(uid, 코드):
     "돈", "순위", "출석", "송금",
     "매수", "매도", "주식", "업종", "내주식", "주식추가", "주식제거", "레버리지",
     "채굴", "채굴기추가", "채굴기제거",
-    "대출", "상환", "복권", "허세", "칭호", "블랙잭",
+    "대출", "상환", "복권", "허세", "칭호", "블랙잭", "발전소",
 }
  
  
@@ -7340,6 +7343,56 @@ async def 마크플레이시간루프():
             print(f"[{datetime.now()}] 마크 보상 알림 실패: {e}")
 
 
+# ============================================================
+# 발전소 (/power 웹 게임, 엔진은 발전소.py) — 5분마다 모든 발전소를 따라잡고 폭발·연료 바닥 알림을 DM
+# ============================================================
+발전소_주소 = "https://example.com/stock/power"
+
+
+@tasks.loop(minutes=5)
+async def 발전소루프():
+    if not tools.시스템켜짐("경제"):
+        return
+    try:
+        새것 = 발전소.전부진행()
+    except Exception as e:
+        print(f"[{datetime.now()}] 발전소 루프 실패: {e}")
+        return
+    for uid, 목록 in 새것:
+        try:
+            유저 = await bot.fetch_user(int(uid))
+            글 = "\n".join(e[2] for e in 목록[-8:])
+            await 유저.send(f"**⚡ 발전소 알림**\n{글}\n{발전소_주소}")
+        except Exception:
+            pass
+
+
+@bot.command(name="발전소", help="!발전소 [@유저] — 내 발전소 요약 (짓기는 웹에서)")
+async def 발전소명령(ctx, 대상: discord.Member = None):
+    대상 = 대상 or ctx.author
+    uid = str(대상.id)
+    tools.cursor.execute("SELECT 1 FROM power_plants WHERE user_id = ?", (uid,))
+    if not tools.cursor.fetchone():
+        return await ctx.send(f"{대상.display_name}님은 아직 발전소가 없어요. 웹에서 지어 보세요: {발전소_주소}")
+    s, 오류, _ = 발전소.진행(uid)
+    o = s.get("out", {}).get("_", {})
+    st = s["st"]
+    종류 = {}
+    for b in s["b"]:
+        d = 발전소.DEFS[b["k"]]
+        if d["cat"] == "gen":
+            종류[d["name"]] = 종류.get(d["name"], 0) + 1
+    e = discord.Embed(title=f"⚡ {대상.display_name}의 발전소", url=발전소_주소, color=0xFFB020)
+    e.add_field(name="지금", value=f"송전 {o.get('in', 0):,.1f} kW · 채굴 {o.get('minekw', 0):,.1f} kW · 냉각 {o.get('coolkw', 0):,.1f} kW\n"
+                f"배터리 {s['bat']:,.1f} / {o.get('cap', 0):,} kWh (보관 {s['keep']}%)\n전기값 {o.get('price', 0):,.0f}원/kWh · 바람 {o.get('wind', 0) * 100:.0f}%", inline=False)
+    e.add_field(name="발전기", value=", ".join(f"{k} ×{v}" for k, v in 종류.items()) or "없음", inline=False)
+    e.add_field(name="누적", value=f"만든 전기 {st['made']:,.0f} kWh · 판 전기 {st['sold']:,.0f} kWh\n번 돈 {st['earned']:,}원 · 채굴에 댄 전기 {st['mined']:,.0f} kWh", inline=False)
+    나쁜 = [b for b in s["b"] if b["d"] < 발전소.최대내구(s) * 0.5 or b["T"] > 발전소.DEFS[b["k"]]["Tmax"]]
+    if 나쁜:
+        e.add_field(name="⚠️ 위험", value="\n".join(f"{발전소.DEFS[b['k']]['name']}({b['x']},{b['y']}) {b['T']:.0f}℃ · 내구 {b['d'] / 발전소.최대내구(s) * 100:.0f}%" for b in 나쁜[:8]), inline=False)
+    await ctx.send(embed=e)
+
+
 def 마크잇기시작():
     """on_ready 에서"""
     if not 마크브리지루프.is_running():
@@ -8564,6 +8617,12 @@ async def 채굴진행():
  
     지금 = datetime.now()
     새정전, 복구됨, 청구됨, 미납발생 = [], [], [], []
+    # 발전소(/power)가 있으면 그 전기를 먼저 쓰고 모자란 만큼만 전기요금 (tools 연결로 쓰니 main cursor 가 쓰기 전에)
+    try:
+        발전소전기 = 발전소.채굴전기가져가기({u: w * 10 / 60 for u, (_, w) in 유저별.items() if w > 0})
+    except Exception as e:
+        print(f"[{datetime.now()}] 발전소 채굴 전기 실패: {e}")
+        발전소전기 = {}
  
     for user_id, (해시, 와트) in 유저별.items():
         누적wh, 미납, 마지막청구 = 전기_조회(user_id)
@@ -8632,7 +8691,7 @@ async def 채굴진행():
             (해시, 해시, user_id),
         )
  
-        사용wh = 와트 * 10 / 60      # 10분 동안 쓴 Wh
+        사용wh = max(0, 와트 * 10 / 60 - 발전소전기.get(user_id, 0))      # 10분 동안 쓴 Wh 중 발전소가 못 댄 것
         전기_설정(user_id, wh=int(누적wh + 사용wh))
  
     conn.commit()

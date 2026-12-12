@@ -15,6 +15,7 @@ import sys
 import time
 import secrets
 import threading
+import asyncio
 from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 import math
@@ -1871,6 +1872,53 @@ async def 소설AI표지(nid: int, request: Request):
         _소설표지넣기(nid, _소설표지그림(영어))
         return {"cover": f"novel/cover/{nid}?v={int(time.time())}"}
     return {"ok": True, "job": _소설AI시작(user, "cover", 일)}
+
+
+# ============================================================
+# 발전소 (/power) — 엔진은 봇 폴더 발전소.py (봇과 같이 씀). 계산·돈은 전부 서버, 화면은 static/power.html
+# ============================================================
+import 발전소  # noqa: E402
+발전소.잠금 = _db락
+
+
+@app.get("/power")
+def 발전소화면():
+    return FileResponse(os.path.join(STATIC_DIR, "power.html"), headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/power/defs")
+def 발전소정의():
+    return 발전소.정의자료()
+
+
+@app.get("/api/power/state")
+def 발전소상태(request: Request):
+    user = request.session.get("user")
+    if not user:
+        return {"loggedIn": False}
+    uid = str(user["id"])
+    _점검확인("경제", uid)
+    s, 오류, _ = 발전소.진행(uid)
+    return {"loggedIn": True, "name": user["name"], **발전소.화면자료(uid, s)}
+
+
+@app.post("/api/power/act")
+async def 발전소행동(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _점검확인("경제", uid)
+    _속도제한(("power", uid), 0.25)
+    try:
+        b = await request.json()
+        op, a = str(b.get("op")), b.get("args") or {}
+        if not isinstance(a, dict):
+            raise ValueError
+    except Exception:
+        raise HTTPException(status_code=400, detail="잘못된 요청이에요.")
+    s, 오류 = await asyncio.get_running_loop().run_in_executor(None, 발전소.행동, uid, op, a)
+    if 오류:
+        raise HTTPException(status_code=400, detail=오류)
+    return {"ok": True, **발전소.화면자료(uid, s)}
 
 
 # ============================================================
