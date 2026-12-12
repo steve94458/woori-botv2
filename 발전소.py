@@ -42,50 +42,52 @@ MAXW = 64                     # 칸 번호 = y * MAXW + x (구역을 넓혀도 �
 # bat: cap kWh, loss %/분. cool: C 냉각량(kW, 반경 안 건물이 나눔), r 반경, pw 전기(kW). pump: fluid·phase·C·pw (배관망이 나눔)
 DEFS = {
     # 발전
-    "wind1":  dict(cat="gen", name="바람개비", w=1, h=1, price=60_000, kw=3, src="wind", heat=0.5, P=2, Tmax=90, desc="바람 세기만큼 돈다"),
+    "wind1":  dict(cat="gen", name="바람개비", w=1, h=1, price=60_000, kw=3, src="wind", heat=0.5, P=2, Tmax=90, desc="바람 세기만큼 돌아요"),
     "wind2":  dict(cat="gen", name="풍력 터빈", w=2, h=2, price=1_100_000, kw=60, src="wind", heat=6, P=12, Tmax=90),
     "wind3":  dict(cat="gen", name="해상 풍력 단지", w=3, h=3, price=28_000_000, kw=1_500, src="wind", heat=120, P=150, Tmax=90),
-    "sun1":   dict(cat="gen", name="태양광 패널", w=1, h=1, price=30_000, kw=6, src="sun", heat=1, P=3, Tmax=85, desc="현실 아침(6~12시)에만"),
+    "sun1":   dict(cat="gen", name="태양광 패널", w=1, h=1, price=30_000, kw=6, src="sun", heat=1, P=3, Tmax=85, desc="현실 아침(6~12시)에만 돌아요"),
     "sun2":   dict(cat="gen", name="태양광 단지", w=2, h=2, price=380_000, kw=80, src="sun", heat=12, P=20, Tmax=85),
-    "bio1":   dict(cat="gen", name="햄스터 쳇바퀴", w=1, h=1, price=45_000, kw=2, src="food", use=0.5, heat=1.5, P=3, Tmax=60, desc="밥을 먹어야 돈다"),
+    "bio1":   dict(cat="gen", name="햄스터 쳇바퀴", w=1, h=1, price=45_000, kw=2, src="food", use=0.5, heat=1.5, P=3, Tmax=60, desc="밥을 먹어야 돌아요"),
     "bio2":   dict(cat="gen", name="소 메탄 발전기", w=2, h=2, price=1_200_000, kw=50, src="food", use=10, heat=25, P=20, Tmax=70),
-    "bio3":   dict(cat="gen", name="씨근풀", w=1, h=1, price=160_000, kw=15, src="phos", use=1, heat=3, P=5, Tmax=70, desc="인광석을 먹고 자람"),
-    "bio4":   dict(cat="gen", name="씨근풀 군락", w=2, h=2, price=2_500_000, kw=200, src="phos", use=12, heat=40, P=30, Tmax=70),
-    "geo":    dict(cat="gen", name="지열 발전기", w=2, h=2, price=3_500_000, kw=120, src=None, heat=60, P=40, Tmax=120, desc="늘 같은 출력, 꽤 뜨거움"),
-    "tide":   dict(cat="gen", name="조력 발전기", w=2, h=2, price=3_200_000, kw=200, src="tide", heat=10, P=20, Tmax=90, desc="밀물·썰물 (약 12시간 25분 주기)"),
+    "geo":    dict(cat="gen", name="지열 발전기", w=2, h=2, price=3_500_000, kw=120, src=None, heat=60, P=40, Tmax=120, desc="늘 같은 출력이에요, 꽤 뜨거워요"),
+    "tide":   dict(cat="gen", name="조력 발전기", w=2, h=2, price=3_200_000, kw=200, src="tide", heat=10, P=20, Tmax=90, desc="밀물·썰물을 따라요 (약 12시간 25분 주기)"),
     "sun3":   dict(cat="gen", name="궤도 태양광 수신기", w=3, h=3, price=25_000_000, kw=5_000, src="sun", heat=300, P=400, Tmax=110),
-    "h2cell": dict(cat="gen", name="수소 연료전지", w=1, h=1, price=900_000, kw=40, src="h2", use=4, heat=5, P=8, Tmax=90, desc="수소를 씀, 거의 안 뜨거움"),
-    "coal":   dict(cat="gen", name="석탄 발전소", w=3, h=3, price=60_000_000, kw=3_000, src="coal", use=900, heat=1_500, P=400, Tmax=200, desc="싸지만 아주 뜨거움"),
-    "fuel1":  dict(cat="gen", name="디젤 발전기", w=1, h=1, price=500_000, kw=25, src="fuel", use=2.5, heat=20, P=10, Tmax=110, desc="연료를 태움, 뜨거움"),
+    "h2cell": dict(cat="gen", name="수소 연료전지", w=1, h=1, price=900_000, kw=40, src="h2", use=4, heat=5, P=8, Tmax=90, desc="수소를 써요, 거의 안 뜨거워요"),
+    "coal":   dict(cat="gen", name="석탄 발전소", w=3, h=3, price=60_000_000, kw=3_000, src="coal", use=900, heat=1_500, P=400, Tmax=200, desc="싸지만 아주 뜨거워요"),
+    "fuel1":  dict(cat="gen", name="디젤 발전기", w=1, h=1, price=500_000, kw=25, src="fuel", use=2.5, heat=20, P=10, Tmax=110, desc="연료를 태워요, 뜨거워요"),
     "fuel2":  dict(cat="gen", name="가스 터빈", w=2, h=2, price=12_000_000, kw=600, src="fuel", use=60, heat=400, P=150, Tmax=150),
     "nuke":   dict(cat="gen", name="소형 원자로", w=3, h=3, price=600_000_000, kw=20_000, src="nfuel", use=2, heat=6_000, P=500, Tmax=400, pipeOnly=True,
-                   desc="냉각 필요 — 배관 냉각만 들음"),
+                   desc="냉각이 필요해요 — 배관 냉각만 들어요"),
     "fusion": dict(cat="gen", name="핵융합로", w=4, h=4, price=35_000_000_000, kw=1_000_000, src="nfuel", use=20, heat=250_000, P=10_000, Tmax=600, pipeOnly=True,
-                   desc="냉각 필요 — 배관 냉각만 들음"),
+                   desc="냉각이 필요해요 — 배관 냉각만 들어요"),
     # 송전
-    "pole2":  dict(cat="trans", name="철탑", w=1, h=1, price=60_000, cap=150, wired=True, hk=0.015, P=5, Tmax=85, desc="전선으로 이어야 함"),
-    "relay":  dict(cat="trans", name="중계 송전탑", w=1, h=1, price=2_500_000, cap=500, radius=2, hk=0.01, P=8, Tmax=90, desc="반경 2칸 자동 연결"),
-    "sub2":   dict(cat="trans", name="초고압 변전소", w=3, h=3, price=120_000_000, cap=200_000, wired=True, hk=0.002, P=500, Tmax=110, desc="전선으로 이어야 함"),
-    "pole":   dict(cat="trans", name="전봇대", w=1, h=1, price=15_000, cap=30, wired=True, hk=0.02, P=3, Tmax=80, desc="전선으로 이어야 함"),
-    "xfmr":   dict(cat="trans", name="변압기", w=1, h=1, price=300_000, cap=500, wired=True, hk=0.01, P=8, Tmax=90, desc="전선으로 이어야 함"),
-    "sub":    dict(cat="trans", name="변전소", w=2, h=2, price=8_000_000, cap=20_000, wired=True, hk=0.005, P=150, Tmax=100, desc="전선으로 이어야 함"),
-    "wless":  dict(cat="trans", name="무선 송전탑", w=1, h=1, price=30_000_000, cap=5_000, radius=4, hk=0.005, P=40, Tmax=100, desc="반경 4칸 안 발전기·배터리에 자동 연결"),
-    "super":  dict(cat="trans", name="초전도 송전탑", w=2, h=2, price=2_000_000_000, cap=2_000_000, radius=6, hk=0.0002, P=600, Tmax=120, desc="반경 6칸 자동 연결"),
+    "pole2":  dict(cat="trans", name="철탑", w=1, h=1, price=60_000, cap=150, wired=True, hk=0.015, P=5, Tmax=85, desc="전선으로 이어야 해요"),
+    "relay":  dict(cat="trans", name="중계 송전탑", w=1, h=1, price=2_500_000, cap=500, radius=2, hk=0.01, P=8, Tmax=90, desc="반경 2칸 안에 자동으로 이어져요"),
+    "sub2":   dict(cat="trans", name="초고압 변전소", w=3, h=3, price=120_000_000, cap=200_000, wired=True, hk=0.002, P=500, Tmax=110, desc="전선으로 이어야 해요"),
+    "pole":   dict(cat="trans", name="전봇대", w=1, h=1, price=15_000, cap=30, wired=True, hk=0.02, P=3, Tmax=80, desc="전선으로 이어야 해요"),
+    "xfmr":   dict(cat="trans", name="변압기", w=1, h=1, price=300_000, cap=500, wired=True, hk=0.01, P=8, Tmax=90, desc="전선으로 이어야 해요"),
+    "sub":    dict(cat="trans", name="변전소", w=2, h=2, price=8_000_000, cap=20_000, wired=True, hk=0.005, P=150, Tmax=100, desc="전선으로 이어야 해요"),
+    "wless":  dict(cat="trans", name="무선 송전탑", w=1, h=1, price=30_000_000, cap=5_000, radius=4, hk=0.005, P=40, Tmax=100, desc="반경 4칸 안 발전기·배터리에 자동으로 이어져요"),
+    "super":  dict(cat="trans", name="초전도 송전탑", w=2, h=2, price=2_000_000_000, cap=2_000_000, radius=6, hk=0.0002, P=600, Tmax=120, desc="반경 6칸 안에 자동으로 이어져요"),
     # 저장
     "bat1":   dict(cat="bat", name="납축전지", w=1, h=1, price=30_000, cap=20, loss=0.5, heat=0.2, P=2, Tmax=60),
     "bat2":   dict(cat="bat", name="리튬 배터리", w=1, h=1, price=400_000, cap=200, loss=0.2, heat=0.5, P=3, Tmax=60),
     "bat3":   dict(cat="bat", name="대형 ESS", w=2, h=2, price=8_000_000, cap=5_000, loss=0.1, heat=2, P=8, Tmax=60),
-    "bat5":   dict(cat="bat", name="플라이휠", w=1, h=1, price=20_000, cap=50, loss=2.0, heat=0.5, P=2, Tmax=70, desc="싸지만 빨리 샘"),
+    "bat5":   dict(cat="bat", name="플라이휠", w=1, h=1, price=20_000, cap=50, loss=2.0, heat=0.5, P=2, Tmax=70, desc="싸지만 빨리 새요"),
     "bat6":   dict(cat="bat", name="양수 발전 저수지", w=3, h=3, price=40_000_000, cap=50_000, loss=0.02, heat=1, P=10, Tmax=60),
     "bat7":   dict(cat="bat", name="초전도 자기 저장", w=2, h=2, price=300_000_000, cap=20_000, loss=0.01, heat=5, P=20, Tmax=60),
     "bat4":   dict(cat="bat", name="양자 축전지", w=2, h=2, price=600_000_000, cap=500_000, loss=0.03, heat=20, P=60, Tmax=80),
     # 냉각 (공랭)
-    "fan":    dict(cat="cool", name="선풍기", w=1, h=1, price=25_000, C=12, r=1, pw=0.5, heat=0, P=2, Tmax=70, desc="주변 1칸을 식힘"),
-    "fan2":   dict(cat="cool", name="대형 선풍기", w=1, h=1, price=120_000, C=30, r=1, pw=2, heat=0, P=3, Tmax=70, desc="주변 1칸을 식힘"),
-    "spray":  dict(cat="cool", name="물 분무 냉각탑", w=2, h=2, price=4_000_000, C=900, r=2, pw=40, heat=0, P=12, Tmax=80, desc="주변 2칸을 식힘"),
+    "fan":    dict(cat="cool", name="선풍기", w=1, h=1, price=25_000, C=12, r=1, pw=0.5, heat=0, P=2, Tmax=70, desc="주변 1칸을 식혀요"),
+    "fan2":   dict(cat="cool", name="대형 선풍기", w=1, h=1, price=120_000, C=30, r=1, pw=2, heat=0, P=3, Tmax=70, desc="주변 1칸을 식혀요"),
+    "spray":  dict(cat="cool", name="물 분무 냉각탑", w=2, h=2, price=4_000_000, C=900, r=2, pw=40, heat=0, P=12, Tmax=80, desc="주변 2칸을 식혀요"),
     "h2cool": dict(cat="cool", name="반 열역학 열 무효화 장치", w=2, h=2, price=150_000_000, C=50_000, r=3, pw=200, mat="h2", use=20, any=True, heat=0, P=40, Tmax=80,
-                   desc="수소를 써서 주변 3칸을 아주 세게 식힘 — 원자로도 식힘"),
-    "air":    dict(cat="cool", name="공랭 냉각기", w=2, h=2, price=900_000, C=350, r=2, pw=20, heat=0, P=10, Tmax=80, desc="주변 2칸을 식힘"),
+                   desc="수소를 써서 주변 3칸을 아주 세게 식혀요 — 원자로도 식혀요"),
+    "bio3":   dict(cat="cool", name="씨근풀", w=1, h=1, price=160_000, C=25, r=1, pw=0, mat="phos", use=1, heat=0, P=3, Tmax=60,
+                   desc="인광석을 먹고 주변 열을 빨아들여요 — 전기를 안 써요"),
+    "bio4":   dict(cat="cool", name="씨근풀 군락", w=2, h=2, price=2_500_000, C=600, r=2, pw=0, mat="phos", use=12, heat=0, P=10, Tmax=60,
+                   desc="인광석을 먹고 주변 2칸 열을 빨아들여요 — 전기를 안 써요"),
+    "air":    dict(cat="cool", name="공랭 냉각기", w=2, h=2, price=900_000, C=350, r=2, pw=20, heat=0, P=10, Tmax=80, desc="주변 2칸을 식혀요"),
     # 냉각 (배관 원천)
     "water":  dict(cat="pump", name="물 펌프", w=1, h=1, price=2_000_000, fluid="물", phase="liquid", C=2_000, pw=20, heat=0, P=5, Tmax=80),
     "freon":  dict(cat="pump", name="냉매 압축기", w=1, h=1, price=6_000_000, fluid="냉매", phase="gas", C=6_000, pw=80, heat=0, P=8, Tmax=80),
@@ -94,7 +96,7 @@ DEFS = {
     "ln2":    dict(cat="pump", name="액체질소 탱크", w=2, h=2, price=60_000_000, fluid="액체질소", phase="liquid", C=60_000, pw=600, heat=0, P=20, Tmax=80),
     "helium": dict(cat="pump", name="헬륨 순환기", w=2, h=2, price=3_000_000_000, fluid="헬륨", phase="gas", C=400_000, pw=5_000, heat=0, P=200, Tmax=80),
     # 물류
-    "store1": dict(cat="store", name="물질 저장고", w=1, h=1, price=50_000, cap=2_000, heat=0, P=2, Tmax=80, desc="연료·밥 등을 담아 컨베이어로 보냄"),
+    "store1": dict(cat="store", name="물질 저장고", w=1, h=1, price=50_000, cap=2_000, heat=0, P=2, Tmax=80, desc="연료·밥 같은 물질을 담아 컨베이어로 보내요"),
     "store2": dict(cat="store", name="대형 물질 저장고", w=2, h=2, price=2_000_000, cap=100_000, heat=0, P=5, Tmax=80),
     "store3": dict(cat="store", name="거대 물질 창고", w=3, h=3, price=80_000_000, cap=5_000_000, heat=0, P=10, Tmax=80),
 }
@@ -496,7 +498,7 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
         b = bs[g]
         d = DEFS[b["k"]]
         if not ts:
-            상태[g] = "송전 시설에 안 이어짐"
+            상태[g] = "송전 시설에 안 이어졌어요"
             continue
         f = 1.0
         if d["src"] == "wind":
@@ -504,19 +506,19 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
         elif d["src"] == "sun":
             f = 해
             if f <= 0:
-                상태[g] = "해가 없음 (6~12시)"
+                상태[g] = "해가 없어요 (6~12시에만 돌아요)"
         elif d["src"] == "tide":
             f = 조수(t)
         elif d["src"] in 물건:
             if not A["공급"].get(g, {}).get(d["src"]):
                 f = 0.0
-                상태[g] = f"물질 저장고와 컨베이어로 안 이어짐 ({물건[d['src']]['name']})"
+                상태[g] = f"물질 저장고와 컨베이어로 안 이어졌어요 ({물건[d['src']]['name']})"
             else:
                 있음 = _재고(s, A, g, d["src"])
                 필요 = d["use"] * 시간
                 if 있음 <= 0:
                     f = 0.0
-                    상태[g] = f"{물건[d['src']]['name']} 없음"
+                    상태[g] = f"{물건[d['src']]['name']}이(가) 없어요"
                 elif dt and 있음 < 필요:
                     f = 있음 / 필요
         출력[g] = d["kw"] * f
@@ -819,7 +821,7 @@ def 진행(uid, 지금=None, 고치기=None, 비용칸=None, 알림=False):
                     continue
             return s, None, 새것
         # 충돌 → 처음부터
-    return s, "잠시 뒤에 다시 해 줘 (동시에 바뀜)", []
+    return s, "잠시 뒤에 다시 해 주세요 (동시에 바뀌었어요)", []
 
 
 # ---------------------------------------------------------------- 행동 (웹)
@@ -836,14 +838,14 @@ def 행동(uid, op, a):
     def 짓기(s):
         k = a.get("k")
         if k not in DEFS:
-            return "없는 건물"
+            return "없는 건물이에요"
         d = DEFS[k]
         x, y = int(a.get("x", -1)), int(a.get("y", -1))
         if not _안(s, x, y, d["w"], d["h"]):
-            return "구역 밖이야"
+            return "구역 밖이에요"
         점유 = 분석(s)["점유"]
         if any((y + j) * MAXW + x + i in 점유 for j in range(d["h"]) for i in range(d["w"])):
-            return "다른 건물이랑 겹쳐"
+            return "다른 건물이랑 겹쳐요"
         nb = {"id": s["nid"], "k": k, "x": x, "y": y, "d": 최대내구(s), "T": 주변온도}
         if d["cat"] == "store":
             nb["inv"] = {}
@@ -854,35 +856,35 @@ def 행동(uid, op, a):
     def 옮기기(s):
         b = next((b for b in s["b"] if b["id"] == a.get("id")), None)
         if not b:
-            return "없는 건물"
+            return "없는 건물이에요"
         d = DEFS[b["k"]]
         x, y = int(a.get("x", -1)), int(a.get("y", -1))
         if not _안(s, x, y, d["w"], d["h"]):
-            return "구역 밖이야"
+            return "구역 밖이에요"
         점유 = 분석(s)["점유"]
         내 = s["b"].index(b)
         if any(점유.get((y + j) * MAXW + x + i, 내) != 내 for j in range(d["h"]) for i in range(d["w"])):
-            return "다른 건물이랑 겹쳐"
+            return "다른 건물이랑 겹쳐요"
         b["x"], b["y"] = x, y
 
     def 철거(s):
         b = next((b for b in s["b"] if b["id"] == a.get("id")), None)
         if not b:
-            return "없는 건물"
+            return "없는 건물이에요"
         s["b"].remove(b)
         비용[0] = -int(DEFS[b["k"]]["price"] * 철거환급 * max(0, b["d"]) / 최대내구(s))
 
     def 선(s, 키, 값):
         칸들 = a.get("cells") or []
         if not isinstance(칸들, list) or len(칸들) > 2000:
-            return "잘못된 칸"
+            return "잘못된 칸이에요"
         있음 = set(s[키])
         새 = 0
         for c in 칸들:
             try:
                 x, y = int(c[0]), int(c[1])
             except Exception:
-                return "잘못된 칸"
+                return "잘못된 칸이에요"
             if not _안(s, x, y):
                 continue
             i = y * MAXW + x
@@ -900,13 +902,13 @@ def 행동(uid, op, a):
     def 지우기(s):
         칸들 = a.get("cells") or []
         if not isinstance(칸들, list) or len(칸들) > 2000:
-            return "잘못된 칸"
+            return "잘못된 칸이에요"
         없앨 = set()
         for c in 칸들:
             try:
                 없앨.add(int(c[1]) * MAXW + int(c[0]))
             except Exception:
-                return "잘못된 칸"
+                return "잘못된 칸이에요"
         s["wire"] = [i for i in s["wire"] if i not in 없앨]
         s["pipe"] = [i for i in s["pipe"] if i not in 없앨]
         s["conv"] = [i for i in s["conv"] if i not in 없앨]
@@ -916,17 +918,17 @@ def 행동(uid, op, a):
     def 분류기(s):
         x, y = int(a.get("x", -1)), int(a.get("y", -1))
         if not _안(s, x, y):
-            return "구역 밖이야"
+            return "구역 밖이에요"
         i = y * MAXW + x
         if a.get("remove"):
             if s["filt"].pop(str(i), None) is None:
-                return "거기엔 분류기가 없어"
+                return "거기엔 분류기가 없어요"
             return
         if i not in set(s["conv"]):
-            return "컨베이어 위에만 놓을 수 있어"
+            return "컨베이어 위에만 놓을 수 있어요"
         규칙 = a.get("rules") or {}
         if not isinstance(규칙, dict):
-            return "잘못된 규칙"
+            return "잘못된 규칙이에요"
         새 = {k: sorted({m for m in (규칙.get(k) or []) if m in 물건}) for k in 방향}
         if str(i) not in s["filt"]:
             비용[0] = 분류기값
@@ -936,13 +938,13 @@ def 행동(uid, op, a):
         최대 = 최대내구(s)
         대상 = s["b"] if a.get("id") == "all" else [b for b in s["b"] if b["id"] == a.get("id")]
         if not 대상:
-            return "없는 건물"
+            return "없는 건물이에요"
         합 = 0
         for b in 대상:
             합 += int(DEFS[b["k"]]["price"] * 수리비율 * (최대 - b["d"]) / 최대)
             b["d"] = 최대
         if 합 <= 0:
-            return "고칠 게 없어"
+            return "고칠 게 없어요"
         비용[0] = 합
 
     def 보관(s):
@@ -951,7 +953,7 @@ def 행동(uid, op, a):
     def 팔기(s):
         양 = s["bat"]
         if 양 <= 0.0005:
-            return "배터리가 비어 있어"
+            return "배터리가 비어 있어요"
         돈 = 양 * 전기값(s["t"], s["lv"]["price"])
         s["bat"] = 0.0
         s["st"]["sold"] += 양
@@ -964,24 +966,24 @@ def 행동(uid, op, a):
     def 사기(s):
         k = a.get("item")
         if k not in 물건:
-            return "없는 물건"
+            return "없는 물건이에요"
         n = int(a.get("n", 0))
         if not 1 <= n <= 10_000_000:
-            return "개수가 이상해"
+            return "개수가 이상해요"
         st = next((b for b in s["b"] if b["id"] == a.get("store") and DEFS[b["k"]]["cat"] == "store"), None)
         if st is None:
             st = next((b for b in s["b"] if DEFS[b["k"]]["cat"] == "store" and _저장고여유(b) >= n), None)
         if st is None:
-            return "물질 저장고가 없거나 자리가 모자라"
+            return "물질 저장고가 없거나 자리가 모자라요"
         if _저장고여유(st) < n:
-            return f"그 저장고엔 {int(_저장고여유(st)):,}개만 더 들어가"
+            return f"그 저장고엔 {int(_저장고여유(st)):,}개만 더 들어가요"
         st["inv"][k] = st["inv"].get(k, 0.0) + n
         비용[0] = n * 물건[k]["price"]
 
     def 자동(s):
         k = a.get("item")
         if k not in 물건:
-            return "없는 물건"
+            return "없는 물건이에요"
         s["auto"][k] = bool(a.get("on"))
 
     def 올리기(s):
@@ -989,15 +991,15 @@ def 행동(uid, op, a):
         if u == "area":
             l = s["lv"]["area"]
             if l + 1 >= len(구역):
-                return "이미 최대야"
+                return "이미 최대예요"
             s["lv"]["area"] = l + 1
             비용[0] = 구역값[l + 1]
             return
         if u not in 업글:
-            return "없는 업그레이드"
+            return "없는 업그레이드예요"
         l = s["lv"][u]
         if l >= 업글[u]["max"]:
-            return "이미 최대야"
+            return "이미 최대예요"
         비용[0] = 업글값(u, l)
         s["lv"][u] = l + 1
         if u == "dur":
@@ -1008,7 +1010,7 @@ def 행동(uid, op, a):
     표 = {"build": 짓기, "move": 옮기기, "demolish": 철거, "wire": lambda s: 선(s, "wire", 전선값), "pipe": lambda s: 선(s, "pipe", 파이프값), "conveyor": lambda s: 선(s, "conv", 컨베이어값), "filter": 분류기, "erase": 지우기,
           "repair": 수리, "keep": 보관, "sell": 팔기, "buy": 사기, "auto": 자동, "upgrade": 올리기}
     if op not in 표:
-        return None, "없는 행동"
+        return None, "없는 행동이에요"
 
     s, 오류, _ = 진행(uid, 고치기=표[op], 비용칸=비용)
     return s, 오류

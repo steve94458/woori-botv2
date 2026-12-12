@@ -172,10 +172,10 @@ async function refresh(first) {
 }
 function intro() {
   $("app").innerHTML = `<div class="intro"><h1>⚡ 발전소</h1>
-    <p>발전기를 지어 전기를 만들고, 송전 시설로 배터리에 모아 <b>봇 돈(원)</b>으로 팔아.<br>
-    전기는 <b>!채굴</b> 채굴기에 먼저 들어가고(그만큼 전기요금이 안 나감), 남으면 팔거나 배터리에 묵혀.<br>
-    연료·밥·인광석·수소 같은 물질은 물질 저장고에 사 두고 컨베이어로 기계까지 날라. 분류기로 방향마다 보낼 물질을 고를 수 있어.<br>
-    모든 건물은 열을 주변 공간에 내뿜어. 열은 옆 칸으로 퍼지니 뜨거운 건 띄워 짓고 식혀야 해. 너무 뜨거우면 터져. 접속 안 해도 계속 돌아가.</p>
+    <p>발전기를 지어 전기를 만들고, 송전 시설로 배터리에 모아 <b>봇 돈(원)</b>으로 팔아요.<br>
+    전기는 <b>!채굴</b> 채굴기에 먼저 들어가고(그만큼 전기요금이 안 나가요), 남으면 팔거나 배터리에 묵혀 둬요.<br>
+    연료·밥·인광석·수소 같은 물질은 물질 저장고에 사 두고 컨베이어로 기계까지 날라요. 분류기로 방향마다 보낼 물질을 고를 수 있어요.<br>
+    모든 건물은 열을 주변 공간에 내뿜어요. 열은 옆 칸으로 퍼지니 뜨거운 건 띄워 짓고 식혀 주세요. 너무 뜨거우면 터져요. 접속하지 않아도 계속 돌아가요.</p>
     <p><a class="login" href="login">디스코드로 로그인하고 시작</a></p></div>`;
 }
 
@@ -220,12 +220,12 @@ const MODES = [["select", "👆 선택·옮기기"], ["wire", "〰️ 전선"], 
 function renderTools() {
   $("tools").innerHTML = MODES.map(([m, t]) => `<button class="btn ${mode === m ? "on" : ""}" data-m="${m}">${t}</button>`).join("") +
     `<span class="sep"></span><button class="btn ${overlay.heat ? "on" : ""}" id="tHeat">🌡️ 열 지도</button>` +
-    (buildKind ? `<span class="sep"></span><span class="muted">짓기: ${ICON[buildKind]} ${esc(D.defs[buildKind].name)} — 칸을 누르거나 끌어다 놔 <button class="btn" id="tCancel">취소</button></span>` : "") +
-    (mode === "wire" ? `<span class="muted">칸 하나 ${won(D.wire)}원 · 끌어서 그려</span>` : mode === "pipe" ? `<span class="muted">칸 하나 ${won(D.pipe)}원 · 다른 냉각재 배관이 닿으면 오염돼</span>`
-      : mode === "conv" ? `<span class="muted">칸 하나 ${won(D.conv)}원 · 물질 저장고 → 기계로 물질을 나름</span>` : mode === "filter" ? `<span class="muted">컨베이어 칸을 눌러 분류기 놓기·고치기 (${won(D.filter)}원)</span>` : "");
+    (buildKind ? `<span class="sep"></span><span class="muted">짓기: ${ICON[buildKind]} ${esc(D.defs[buildKind].name)} — 칸을 누르거나 끌어다 놓으세요 <button class="btn" id="tCancel">취소</button></span>` : "") +
+    (mode === "wire" ? `<span class="muted">칸 하나 ${won(D.wire)}원 · 끌어서 그리세요</span>` : mode === "pipe" ? `<span class="muted">칸 하나 ${won(D.pipe)}원 · 다른 냉각재 배관이 닿으면 오염돼요</span>`
+      : mode === "conv" ? `<span class="muted">칸 하나 ${won(D.conv)}원 · 물질 저장고 → 기계로 물질을 날라요</span>` : mode === "filter" ? `<span class="muted">컨베이어 칸을 눌러 분류기를 놓거나 고치세요 (${won(D.filter)}원)</span>` : "");
   $("tools").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { mode = b.dataset.m; buildKind = null; if (mode !== "filter") selFilter = null; renderTools(); renderSel(); draw(); });
   $("tHeat").onclick = () => { overlay.heat = !overlay.heat; renderTools(); draw(); };
-  $("tHeat").title = "칸마다 공간 온도 — 차가우면 파랑, 뜨거우면 빨강";
+  $("tHeat").title = "칸마다 공간 온도를 보여 줘요 — 차가우면 파랑, 뜨거우면 빨강";
   if ($("tCancel")) $("tCancel").onclick = () => { buildKind = null; renderTools(); renderTabs(); draw(); };
   $("legend").innerHTML = `<span><i style="background:#E8C547"></i>전선</span><span><i style="background:#B07A45"></i>컨베이어</span>` + Object.entries(FLUID).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join("") +
     `<span>칸 아래 막대 = 내구도, 오른쪽 막대 = 온도</span>` +
@@ -246,13 +246,13 @@ function renderTabs() {
   }
   if (tab === "store") {
     $("tabBody").querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => {
-      let n = +b.dataset.n; if (!n) { n = Math.floor(+$("n_" + b.dataset.buy).value); if (!(n >= 1)) return toast("개수를 넣어 줘"); }
+      let n = +b.dataset.n; if (!n) { n = Math.floor(+$("n_" + b.dataset.buy).value); if (!(n >= 1)) return toast("개수를 넣어 주세요"); }
       act("buy", { item: b.dataset.buy, n, store: $("buySt") ? +$("buySt").value : undefined });
     });
     $("tabBody").querySelectorAll("[data-auto]").forEach((c) => c.onchange = () => act("auto", { item: c.dataset.auto, on: c.checked }));
   }
   if (tab === "up") $("tabBody").querySelectorAll("[data-up]").forEach((b) => b.onclick = () => {
-    if (confirm(`${b.dataset.name} — ${won(+b.dataset.price)}원을 낼까?`)) act("upgrade", { u: b.dataset.up });
+    if (confirm(`${b.dataset.name} — ${won(+b.dataset.price)}원을 낼까요?`)) act("upgrade", { u: b.dataset.up });
   });
 }
 function desc(k) {
@@ -260,7 +260,7 @@ function desc(k) {
   if (d.cat === "gen") { p.push(`${kw(d.kw)} · ${d.src ? SRC[d.src] : "늘 일정"}`); if (d.use) p.push(`시간당 ${D.items[d.src].name} ${d.use}`); p.push(`열 ${d.heat} · 한계 ${d.Tmax}℃`); if (d.pipeOnly) p.push("❗배관 냉각만"); }
   if (d.cat === "trans") { p.push(`최대 ${kw(d.cap)}`); p.push(d.radius ? `반경 ${d.radius}칸 자동` : "전선 필요"); }
   if (d.cat === "bat") { p.push(`${kwh(d.cap)} · 분당 손실 ${d.loss}%`); }
-  if (d.cat === "cool") { p.push(`냉각 ${d.C.toLocaleString()} · 반경 ${d.r}칸 · 전기 ${kw(d.pw)}`); if (d.mat) p.push(`시간당 ${D.items[d.mat].name} 최대 ${d.use}`); }
+  if (d.cat === "cool") { p.push(`냉각 ${d.C.toLocaleString()} · 반경 ${d.r}칸 · ${d.pw ? "전기 " + kw(d.pw) : "전기 안 씀"}`); if (d.mat) p.push(`시간당 ${D.items[d.mat].name} 최대 ${d.use}`); }
   if (d.cat === "store") { p.push(`${d.cap.toLocaleString()}개 보관`); }
   if (d.cat === "pump") { p.push(`${d.fluid}(${d.phase === "gas" ? "기체" : "액체"}) · 냉각 ${d.C.toLocaleString()} · 전기 ${kw(d.pw)}`); }
   return p.join(" · ") + (d.desc ? `<br>${esc(d.desc)}` : "");
@@ -272,7 +272,7 @@ function tabBuild() {
       <span class="ic">${ICON[k]}</span><span><div class="nm">${esc(d.name)} <span class="muted">${d.w}×${d.h}</span></div><div class="ds">${desc(k)}</div></span>
       <span class="pr">${won(d.price)}</span></div>`).join("");
   return `<div class="chips">${cats}</div><div class="pal" id="pal">${items}</div>
-    <p class="muted" style="margin:6px 0 0">눌러서 고른 뒤 칸을 누르거나, 끌어서 칸에 놔. 발전기 → 송전 시설 → 배터리로 이어져야 전기가 들어와. 물질을 먹는 기계는 물질 저장고와 컨베이어로 이어 줘.</p>`;
+    <p class="muted" style="margin:6px 0 0">눌러서 고른 뒤 칸을 누르거나, 끌어서 칸에 놓으세요. 발전기 → 송전 시설 → 배터리로 이어져야 전기가 들어와요. 물질을 먹는 기계는 물질 저장고와 컨베이어로 이어 주세요.</p>`;
 }
 function bindPalette() {
   $("tabBody").querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { cat = b.dataset.c; renderTabs(); });
@@ -291,17 +291,17 @@ function tabPower() {
   const hrs = []; for (let i = 0; i < 24; i += 3) hrs.push(i);
   return `<div class="kv">
       <b>들어오는 전기</b><span>${kw(o.in)}</span>
-      <b>냉각 장치</b><span>${kw(o.coolkw)} ${o.coolrate < 0.999 ? `<span class="warn">(전기 모자라 ${Math.round(o.coolrate * 100)}%만 돌아)</span>` : ""}</span>
-      <b>채굴기 (!채굴)</b><span>${kw(ST.mineKW)} — 냉각 다음으로 먼저 씀</span>
+      <b>냉각 장치</b><span>${kw(o.coolkw)} ${o.coolrate < 0.999 ? `<span class="warn">(전기가 모자라 ${Math.round(o.coolrate * 100)}%만 돌아요)</span>` : ""}</span>
+      <b>채굴기 (!채굴)</b><span>${kw(ST.mineKW)} — 냉각 다음으로 먼저 써요</span>
       <b>배터리</b><span>${kwh(s.bat)} / ${kwh(o.cap)}</span>
     </div>
     <h3 style="margin-top:10px">보관 비율 <span id="keepV">${s.keep}%</span></h3>
     <input type="range" id="keep" min="0" max="100" step="5" value="${s.keep}">
-    <p class="muted" style="margin:2px 0 8px">배터리를 이만큼까지 채우고 넘는 건 바로 팔아. 0%면 전부 바로 팔고, 100%면 꽉 찰 때까지 모아. 배터리는 매분 조금씩 새.</p>
+    <p class="muted" style="margin:2px 0 8px">배터리를 이만큼까지 채우고 넘는 건 바로 팔아요. 0%면 전부 바로 팔고, 100%면 꽉 찰 때까지 모아요. 배터리는 매분 조금씩 새요.</p>
     <div class="row"><button class="btn primary" id="sellNow">💰 배터리 지금 다 팔기 (${won(s.bat * (o.price || 0))}원)</button></div>
     <h3 style="margin-top:12px">전기값 (원/kWh, 앞으로)</h3>
     <div class="hours">${[0, 3, 6, 9, 12, 15, 18, 21, 24].map((i) => `<div class="${P[i] === max ? "hi" : P[i] === min ? "lo" : ""}">${(h0 + i) % 24}시<br>${Math.round(P[i])}</div>`).join("")}</div>
-    <p class="muted">저녁 8시쯤 비싸고 아침 8시쯤 싸. 바람은 5분마다 바뀌고 해는 현실 아침 6~12시에만 떠.</p>
+    <p class="muted">저녁 8시쯤 비싸고 아침 8시쯤 싸요. 바람은 5분마다 바뀌고 해는 현실 아침 6~12시에만 떠요.</p>
     <h3 style="margin-top:10px">누적</h3>
     <div class="kv"><b>만든 전기</b><span>${kwh(s.st.made)}</span><b>판 전기</b><span>${kwh(s.st.sold)}</span><b>채굴에 댄 전기</b><span>${kwh(s.st.mined)}</span>
       <b>배터리 손실</b><span>${kwh(s.st.lost)}</span><b>번 돈</b><span>${won(s.st.earned)}원</span></div>`;
@@ -311,7 +311,7 @@ function invSum(b) { return Object.values(b.inv || {}).reduce((a, x) => a + x, 0
 function tabStore() {
   const sts = stores();
   const unfed = ST.s.b.filter((b) => { const f = ST.feed[b.id]; return f && Object.values(f).some((x) => !x.length); });
-  let h = sts.length ? "" : `<p class="warn">물질 저장고가 없어. 건설 → 물류에서 지어서 컨베이어로 기계까지 이어 줘.</p>`;
+  let h = sts.length ? "" : `<p class="warn">물질 저장고가 없어요. 건설 → 물류에서 지어서 컨베이어로 기계까지 이어 주세요.</p>`;
   h += unfed.length ? `<p class="warn">저장고와 안 이어진 기계: ${unfed.map((b) => esc(D.defs[b.k].name)).join(", ")}</p>` : "";
   if (sts.length) h += `<div class="row" style="margin-bottom:8px"><b>넣을 저장고</b><select id="buySt" class="n" style="width:auto">${sts.map((b) =>
     `<option value="${b.id}">${esc(D.defs[b.k].name)} (${b.x},${b.y}) — ${Math.round(invSum(b)).toLocaleString()}/${D.defs[b.k].cap.toLocaleString()}</option>`).join("")}</select></div>`;
@@ -319,10 +319,10 @@ function tabStore() {
     const have = sts.reduce((a, b) => a + ((b.inv || {})[k] || 0), 0), use = ST.use[k] || 0;
     const left = use ? (have / use) : null;
     return `<div class="card" style="margin-bottom:8px;background:var(--surface-2)"><h3>${MATICON[k]} ${esc(it.name)} <span class="muted">개당 ${won(it.price)}원</span></h3>
-      <div class="kv"><b>저장고 합계</b><span>${have.toFixed(1)}</span><b>시간당 최대</b><span>${use}${left != null ? ` · 약 ${left < 1 ? Math.round(left * 60) + "분" : left.toFixed(1) + "시간"} 버팀` : ""}</span></div>
+      <div class="kv"><b>저장고 합계</b><span>${have.toFixed(1)}</span><b>시간당 최대</b><span>${use}${left != null ? ` · 약 ${left < 1 ? Math.round(left * 60) + "분" : left.toFixed(1) + "시간"} 버텨요` : ""}</span></div>
       <div class="row" style="margin-top:6px">${[10, 100, 1000].map((n) => `<button class="btn" data-buy="${k}" data-n="${n}" ${sts.length ? "" : "disabled"}>+${n} (${won(n * it.price)})</button>`).join("")}
         <input class="n" id="n_${k}" type="number" min="1" placeholder="개수"><button class="btn" data-buy="${k}" data-n="0" ${sts.length ? "" : "disabled"}>사기</button></div>
-      <label class="ck"><input type="checkbox" data-auto="${k}" ${ST.s.auto[k] ? "checked" : ""}> 자동으로 사기 (이어진 저장고에, 모자라기 전에)</label></div>`;
+      <label class="ck"><input type="checkbox" data-auto="${k}" ${ST.s.auto[k] ? "checked" : ""}> 자동으로 사기 (이어진 저장고에, 모자라기 전에 사요)</label></div>`;
   };
   const items = Object.entries(D.items);
   const used = ([k]) => (ST.use[k] || 0) > 0 || sts.some((b) => ((b.inv || {})[k] || 0) > 0.05) || ST.s.auto[k];
@@ -337,14 +337,14 @@ function tabUp() {
     (ai + 1 < A.length ? `<button class="btn" data-up="area" data-name="건설 구역 ${A[ai + 1][0]}×${A[ai + 1][1]}" data-price="${D.areaPrice[ai + 1]}">→ ${A[ai + 1][0]}×${A[ai + 1][1]} (${won(D.areaPrice[ai + 1])}원)</button>` : `<span class="muted">최대</span>`) + `</div>`;
   for (const [k, u] of Object.entries(D.ups)) {
     const l = lv[k];
-    h += `<div class="card" style="margin-bottom:8px;background:var(--surface-2)"><h3>${esc(u.name)} <span class="muted">Lv.${l}/${u.max}</span></h3><div class="muted">${esc(u.desc)} (레벨마다)</div>` +
+    h += `<div class="card" style="margin-bottom:8px;background:var(--surface-2)"><h3>${esc(u.name)} <span class="muted">Lv.${l}/${u.max}</span></h3><div class="muted">${esc(u.desc)} (레벨마다 올라요)</div>` +
       (l < u.max ? `<button class="btn" style="margin-top:6px" data-up="${k}" data-name="${esc(u.name)} Lv.${l + 1}" data-price="${u.prices[l]}">Lv.${l + 1} (${won(u.prices[l])}원)</button>` : `<span class="muted">최대</span>`) + `</div>`;
   }
   return h;
 }
 function tabLog() {
   const ev = (ST.s.ev || []).slice().reverse();
-  if (!ev.length) return `<p class="muted">아직 기록이 없어.</p>`;
+  if (!ev.length) return `<p class="muted">아직 기록이 없어요.</p>`;
   return `<div class="ev">${ev.map(([t, , m]) => `<div><time>${new Date(t * 1000).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>${esc(m)}</div>`).join("")}</div>`;
 }
 
@@ -359,20 +359,20 @@ function renderSel() {
   const durP = Math.max(0, b.d / max * 100), hot = b.T > d.Tmax, rate = o.rate || 0;
   const rep = Math.round(d.price * D.repair * (max - b.d) / max), refund = Math.round(d.price * D.refund * Math.max(0, b.d) / max);
   let info = `<b>내구도</b><span class="${durP < 50 ? "warn" : ""}">${durP.toFixed(0)}%</span>
-    <b>온도</b><span class="${hot ? "warn" : ""}">${b.T.toFixed(1)}℃ / 한계 ${d.Tmax}℃ · ${Math.abs(rate) < 0.05 ? "그대로" : (rate > 0 ? "▲" : "▼") + Math.abs(rate).toFixed(1) + "℃/분"}${rate > 0.05 && b.T > d.Tmax * 0.85 ? ' <span class="warn">⚠ 더 식혀야 해</span>' : ""}</span>
+    <b>온도</b><span class="${hot ? "warn" : ""}">${b.T.toFixed(1)}℃ / 한계 ${d.Tmax}℃ · ${Math.abs(rate) < 0.05 ? "그대로" : (rate > 0 ? "▲" : "▼") + Math.abs(rate).toFixed(1) + "℃/분"}${rate > 0.05 && b.T > d.Tmax * 0.85 ? ' <span class="warn">⚠ 더 식혀야 해요</span>' : ""}</span>
     <b>열 · 냉각</b><span>내는 열 ${(o.heat || 0).toFixed(1)} · 빼는 냉각 ${(o.cool || 0).toFixed(1)} kW</span>`;
   if (d.cat === "gen") info += `<b>출력</b><span>${kw(o.kw)} → 보냄 ${kw(o.sent)}</span>`;
   if (d.cat === "trans") info += `<b>부하</b><span class="${o.load > d.cap ? "warn" : ""}">${kw(o.load)} / ${kw(d.cap)}${o.load > d.cap ? " ⚠ 과부하" : ""}</span><b>연결</b><span>발전기 ${(ST.links[b.id] || [[], []])[0].length} · 배터리 ${(ST.links[b.id] || [[], []])[1].length}</span>`;
   if (d.cat === "store") info += `<b>보관</b><span>${Math.round(invSum(b)).toLocaleString()} / ${d.cap.toLocaleString()}</span><b>내용</b><span>${Object.entries(b.inv || {}).filter(([, v]) => v > 0.05).map(([m, v]) => `${MATICON[m]} ${D.items[m].name} ${v.toFixed(1)}`).join(" · ") || "비어 있음"}</span>`;
   const fd = ST.feed[b.id];
-  if (fd) for (const [m, ids] of Object.entries(fd)) info += `<b>${D.items[m].name} 공급</b><span class="${ids.length ? "" : "warn"}">${ids.length ? `저장고 ${ids.length}곳에서` : "컨베이어로 안 이어짐"}</span>`;
+  if (fd) for (const [m, ids] of Object.entries(fd)) info += `<b>${D.items[m].name} 공급</b><span class="${ids.length ? "" : "warn"}">${ids.length ? `저장고 ${ids.length}곳에서 받아요` : "컨베이어로 안 이어졌어요"}</span>`;
   if (o.why) info += `<b>상태</b><span class="warn">${esc(o.why)}</span>`;
   c.hidden = false;
   c.innerHTML = `<h3>${ICON[b.k]} ${esc(d.name)} <span class="muted">(${b.x}, ${b.y})</span></h3><div class="kv">${info}</div>
     <div class="row" style="margin-top:8px">${rep > 0 ? `<button class="btn" id="sRep">🔧 수리 ${won(rep)}원</button>` : ""}<button class="btn" id="sDem">🔨 철거 (+${won(refund)}원)</button><button class="btn" id="sRepAll">🔧 전부 수리</button><button class="btn" id="sX">닫기</button></div>`;
   if ($("sRep")) $("sRep").onclick = () => act("repair", { id: b.id });
   $("sRepAll").onclick = () => act("repair", { id: "all" });
-  $("sDem").onclick = () => { if (confirm(`${d.name}을(를) 철거할까? ${won(refund)}원 돌려받아${d.cat === "store" ? " (안에 든 물질은 없어져)" : ""}`)) { act("demolish", { id: b.id }); sel = null; } };
+  $("sDem").onclick = () => { act("demolish", { id: b.id }).then((ok) => { if (ok) toast(`${d.name}을(를) 철거했어요 (+${won(refund)}원)`); }); sel = null; };
   $("sX").onclick = () => { sel = null; renderSel(); draw(); };
 }
 
@@ -382,7 +382,7 @@ function renderFilter(c) {
   selFilter.rules = rules;
   c.hidden = false;
   c.innerHTML = `<h3>🔀 분류기 (${x}, ${y}) ${f ? "" : `<span class="muted">새로 놓기 ${won(D.filter)}원</span>`}</h3>
-    <p class="muted" style="margin:0 0 6px">이 칸에서 각 방향으로 나갈 수 있는 물질만 켜. 꺼진 물질은 그쪽으로 못 가.</p>
+    <p class="muted" style="margin:0 0 6px">이 칸에서 각 방향으로 나갈 수 있는 물질만 켜 주세요. 꺼진 물질은 그쪽으로 못 가요.</p>
     ${DIRS.map(([k, n]) => `<div style="margin-bottom:6px"><b style="font-size:12.5px">${n}</b><div class="chips" style="margin:2px 0 0">${mats.map((m) =>
       `<button data-fd="${k}" data-fm="${m}" aria-pressed="${rules[k].includes(m)}">${MATICON[m]} ${D.items[m].name}</button>`).join("")}</div></div>`).join("")}
     <div class="row"><button class="btn primary" id="fSave">${f ? "저장" : "놓기"}</button>${f ? `<button class="btn" id="fDel">분류기 빼기</button>` : ""}<button class="btn" id="fX">닫기</button></div>`;
@@ -553,8 +553,8 @@ function lineCells(a, b) { // a→b 사이 칸 (끊기지 않게)
 }
 function place(k, c) {
   const d = D.defs[k], x = c.x - Math.floor((d.w - 1) / 2), y = c.y - Math.floor((d.h - 1) / 2);
-  if (!fits(k, x, y)) return toast("거기엔 못 지어 (겹치거나 구역 밖)");
-  if (ST.money < d.price) return toast("돈이 모자라");
+  if (!fits(k, x, y)) return toast("거기엔 지을 수 없어요 (겹치거나 구역 밖)");
+  if (ST.money < d.price) return toast("돈이 모자라요");
   act("build", { k, x, y }).then((ok) => { if (ok) { const nb = ST.s.b[ST.s.b.length - 1]; sel = nb && nb.k === k ? nb.id : sel; renderSel(); draw(); } });
 }
 function bindCanvas() {
@@ -564,7 +564,7 @@ function bindCanvas() {
     e.preventDefault();
     if (buildKind) { drag = { kind: "tap", id: e.pointerId }; hover = c; draw(); return; }
     if (mode === "filter") {
-      if (!ST.s.conv.includes(c.y * D.maxw + c.x)) return toast("컨베이어 칸을 눌러 줘");
+      if (!ST.s.conv.includes(c.y * D.maxw + c.x)) return toast("컨베이어 칸을 눌러 주세요");
       selFilter = { x: c.x, y: c.y }; sel = null; renderSel(); draw(); return;
     }
     if (mode === "wire" || mode === "pipe" || mode === "conv" || mode === "erase") {
@@ -574,7 +574,8 @@ function bindCanvas() {
     const b = occ().get(c.y * D.maxw + c.x);
     if (mode === "demolish") {
       if (!b) return; const d = D.defs[b.k], refund = Math.round(d.price * D.refund * Math.max(0, b.d) / ST.max);
-      if (confirm(`${d.name}을(를) 철거할까? ${won(refund)}원 돌려받아`)) act("demolish", { id: b.id });
+      if (sel === b.id) sel = null;
+      act("demolish", { id: b.id }).then((ok) => { if (ok) toast(`${d.name}을(를) 철거했어요 (+${won(refund)}원)`); });
       return;
     }
     sel = b ? b.id : null; renderSel(); draw();
@@ -614,7 +615,7 @@ function bindCanvas() {
     if (d.kind === "move" && d.moved && c) {
       const b = bOf(d.bid), df = D.defs[b.k], x = c.x - Math.floor((df.w - 1) / 2), y = c.y - Math.floor((df.h - 1) / 2);
       hover = null;
-      if (fits(b.k, x, y, b.id)) act("move", { id: b.id, x, y }); else { toast("거기로는 못 옮겨"); draw(); }
+      if (fits(b.k, x, y, b.id)) act("move", { id: b.id, x, y }); else { toast("거기로는 옮길 수 없어요"); draw(); }
       return;
     }
     hover = null; draw();
