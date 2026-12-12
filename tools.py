@@ -3559,7 +3559,7 @@ def AI프롬프트(user_id, action, text=None):
     "buy_mining_rig", "sell_mining_rig", "list_coin_conversions", "convert_satoshi",
     "pay_electricity", "sell_all_stocks", "buy_stock_max", "sell_all_mining_rigs",
     "leverage_open", "leverage_close", "get_my_leverage",
-    "stock_order", "get_stock_events", "get_my_stock_tax", "get_etf_info",
+    "stock_order", "get_stock_events", "get_my_stock_tax", "get_etf_info", "power_plant",
 }
 RPG_툴 = {
     "rpg_status", "rpg_allocate_stat", "rpg_shop", "rpg_buy", "rpg_sell", "rpg_equip",
@@ -4185,6 +4185,71 @@ def 내_레버리지(user_id):
     return "\n".join(줄)
 
 
+
+# ============================================================
+# 발전소 (AI 툴 power_plant) — 발전소.py 를 그대로 읽어 요약. 관리자 차원 건물은 disguise 이름으로(남에게 안 드러나게)
+# ============================================================
+발전소_선언 = _선언(
+    "power_plant",
+    "웹 발전소 게임(/power) 상태를 본다. 전기 흐름·발전기·송전·배터리·냉각·온도·내구도·물질 저장고 재고·업그레이드·최근 사건·"
+    "문제(연결 안 됨·과열 등)를 정확한 수치로 준다. user 를 비우면 대화 중인 유저 본인, 주면 그 사람(닉네임·멘션·디코 ID). "
+    "'내 발전소 어때', '왜 전기가 안 들어와', '뭐가 뜨거워' 같은 질문에 쓴다. 짓기·철거는 웹에서만 된다고 안내.",
+    {"user": {"type": "string", "description": "볼 사람 (비우면 본인)"}},
+)
+
+
+def 발전소보기(user_id, user=None):
+    import 발전소 as P
+    uid = _RPG대상(user, str(user_id)) if user else str(user_id)
+    if not uid:
+        return f"'{user}' 사람을 못 찾았어요."
+    cursor.execute("SELECT 1 FROM power_plants WHERE user_id = ?", (uid,))
+    if not cursor.fetchone():
+        return "아직 발전소가 없어요. 웹 /power 에서 지을 수 있어요."
+    s, 오류, _ = P.진행(uid)
+    if 오류:
+        return f"발전소를 읽지 못했어요: {오류}"
+    D = P.DEFS
+    겉 = lambda k: D.get(D[k].get("disguise"), D[k])
+    o = s.get("out", {}).get("_", {})
+    st, 최대 = s["st"], P.최대내구(s)
+    W, H = P.크기(s)
+    줄 = [f"구역 {W}×{H} · 전기값 {o.get('price', 0):,.0f}원/kWh · 바람 {o.get('wind', 0) * 100:.0f}% · 해 {o.get('sun', 0) * 100:.0f}%",
+         f"들어오는 전기 {o.get('in', 0):,.1f} kW · 채굴기 {o.get('minekw', 0):,.1f} kW · 냉각 {o.get('coolkw', 0):,.1f} kW (냉각 전기 충족 {o.get('coolrate', 1) * 100:.0f}%)",
+         f"배터리 {s['bat']:,.1f} / {o.get('cap', 0):,} kWh (보관 비율 {s['keep']}%)",
+         f"누적: 만든 전기 {st['made']:,.0f} kWh · 판 전기 {st['sold']:,.0f} kWh · 번 돈 {st['earned']:,}원 · 채굴에 댄 전기 {st['mined']:,.0f} kWh"]
+    업 = [f"{v['name']} {s['lv'].get(k, 0)}/{v['max']}" for k, v in P.업글.items() if s["lv"].get(k)]
+    if 업:
+        줄.append("업그레이드: " + ", ".join(업))
+    줄.append(f"건물 {len(s['b'])}개:")
+    for b in s["b"][:80]:
+        d = 겉(b["k"]); 나 = s["out"].get(str(b["id"]), {})
+        조각 = [f"- {d['name']}({b['x']},{b['y']}) {d['w']}×{d['h']}"]
+        if d["cat"] == "gen":
+            조각.append(f"출력 {나.get('kw', 0):,.1f}/{d['kw']:,} kW")
+        elif d["cat"] == "trans":
+            조각.append(f"부하 {나.get('load', 0):,.1f}/{d['cap']:,} kW")
+        조각.append(f"{b['T']:.0f}℃/한계 {d['Tmax']}℃")
+        if 나.get("rate"):
+            조각.append(f"{나['rate']:+.1f}℃/분")
+        조각.append(f"내구 {b['d'] / 최대 * 100:.0f}%")
+        if b.get("inv"):
+            조각.append("재고 " + ", ".join(f"{P.물건[m]['name']} {n:,.0f}" for m, n in b["inv"].items() if n >= 0.5))
+        if 나.get("why"):
+            조각.append(f"⚠ {나['why']}")
+        줄.append(" · ".join(조각))
+    if len(s["b"]) > 80:
+        줄.append(f"… 외 {len(s['b']) - 80}개")
+    줄.append(f"전선 {len(s['wire'])}칸 · 파이프 {len(s['pipe'])}칸 · 컨베이어 {len(s['conv'])}칸 · 분류기 {len(s['filt'])}개")
+    자동 = [P.물건[k]["name"] for k, v in s["auto"].items() if v]
+    if 자동:
+        줄.append("자동 구매: " + ", ".join(자동))
+    if s["ev"]:
+        줄.append("최근 사건:")
+        for t, _, 글 in s["ev"][-8:]:
+            줄.append(f"- {datetime.fromtimestamp(t).strftime('%m-%d %H:%M')} {글}")
+    return "\n".join(줄)
+
 # ============================================================
 # 등록
 # ============================================================
@@ -4223,7 +4288,7 @@ def 내_레버리지(user_id):
     RPG장착_선언, RPG강화_선언, RPG환전_선언, RPG펫_선언, RPG업적_선언, RPG도감_선언,
     멤버역할_선언,
     음악방송_선언, 노래신청_선언, 노래리스트_선언, 플레이리스트_선언,
-    웹검색_선언, 웹페이지_선언, AI프롬프트_선언, 서버채팅검색_선언,
+    웹검색_선언, 웹페이지_선언, AI프롬프트_선언, 서버채팅검색_선언, 발전소_선언,
 ]
 
 # user_id 를 봇이 직접 주입해야 하는 함수들
@@ -4240,7 +4305,7 @@ USER_ID_필요 = {
     "rpg_enhance", "rpg_gold_exchange", "rpg_pet", "rpg_achievements", "rpg_info",
     "get_member_roles",
     "mc_player_info", "mc_player_inventory", "mc_link_account",
-    "music_broadcast", "request_song", "music_queue", "playlist", "ai_prompt",
+    "music_broadcast", "request_song", "music_queue", "playlist", "ai_prompt", "power_plant",
 }
 
 # 결과에 이미지가 딸려오는 함수들
@@ -4283,7 +4348,7 @@ USER_ID_필요 = {
     "get_member_roles": 멤버역할,
     "music_broadcast": 음악방송, "request_song": AI노래신청, "music_queue": 노래리스트, "playlist": AI플레이리스트,
     "web_search": 웹검색, "read_webpage": 웹페이지읽기, "ai_prompt": AI프롬프트,
-    "search_server_chat": 서버채팅검색,
+    "search_server_chat": 서버채팅검색, "power_plant": 발전소보기,
 }
 
 def 실행(이름, args, user_id, channel_id=None):
