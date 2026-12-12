@@ -149,7 +149,7 @@ async function api(path, body) {
 let busy = false;
 async function act(op, args) {
   if (busy) return; busy = true;
-  try { const j = await api("api/power/act", { op, args }); ST = j; render(); return true; }
+  try { const j = await api("api/power/act", { op, args }); j.admin = ST && ST.admin; ST = j; render(); return true; }
   catch (e) { toast(e.message); return false; }
   finally { busy = false; }
 }
@@ -217,20 +217,23 @@ function renderStats() {
 }
 
 const MODES = [["select", "👆 선택·옮기기"], ["wire", "〰️ 전선"], ["pipe", "🟦 파이프"], ["conv", "📦 컨베이어"], ["filter", "🔀 분류기"], ["erase", "🧽 선 지우기"], ["demolish", "🔨 철거"]];
+let selTemp = null;
 function renderTools() {
-  $("tools").innerHTML = MODES.map(([m, t]) => `<button class="btn ${mode === m ? "on" : ""}" data-m="${m}">${t}</button>`).join("") +
+  const modes = ST.admin ? MODES.concat([["temp", "🌡️ 온도 바꾸기 (관리자)"]]) : MODES;
+  $("tools").innerHTML = modes.map(([m, t]) => `<button class="btn ${mode === m ? "on" : ""}" data-m="${m}">${t}</button>`).join("") +
     `<span class="sep"></span><button class="btn ${overlay.heat ? "on" : ""}" id="tHeat">🌡️ 열 지도</button>` +
     (buildKind ? `<span class="sep"></span><span class="muted">짓기: ${ICON[buildKind]} ${esc(D.defs[buildKind].name)} — 칸을 누르거나 끌어다 놓으세요 <button class="btn" id="tCancel">취소</button></span>` : "") +
     (mode === "wire" ? `<span class="muted">칸 하나 ${won(D.wire)}원 · 끌어서 그리세요</span>` : mode === "pipe" ? `<span class="muted">칸 하나 ${won(D.pipe)}원 · 다른 냉각재 배관이 닿으면 오염돼요</span>`
+      : mode === "temp" ? `<span class="muted">끌어서 범위를 고르고 온도를 넣으세요</span>`
       : mode === "demolish" ? `<span class="muted">누르면 그 칸, 끌면 네모 안의 건물·전선·파이프·컨베이어를 전부 철거해요 (건물은 값의 절반 × 내구도를 돌려받아요)</span>`
       : mode === "conv" ? `<span class="muted">칸 하나 ${won(D.conv)}원 · 물질 저장고 → 기계로 물질을 날라요</span>` : mode === "filter" ? `<span class="muted">컨베이어 칸을 눌러 분류기를 놓거나 고치세요 (${won(D.filter)}원)</span>` : "");
-  $("tools").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { mode = b.dataset.m; buildKind = null; if (mode !== "filter") selFilter = null; renderTools(); renderSel(); draw(); });
+  $("tools").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { mode = b.dataset.m; buildKind = null; if (mode !== "filter") selFilter = null; if (mode !== "temp") selTemp = null; renderTools(); renderSel(); draw(); });
   $("tHeat").onclick = () => { overlay.heat = !overlay.heat; renderTools(); draw(); };
-  $("tHeat").title = "칸마다 공간 온도를 보여 줘요 — 차가우면 파랑, 뜨거우면 빨강";
+  $("tHeat").title = "칸마다 공간 온도를 보여 줘요 — 아주 차가우면 보라, 보통이면 초록, 뜨거우면 빨강";
   if ($("tCancel")) $("tCancel").onclick = () => { buildKind = null; renderTools(); renderTabs(); draw(); };
   $("legend").innerHTML = `<span><i style="background:#E8C547"></i>전선</span><span><i style="background:#B07A45"></i>컨베이어</span>` + Object.entries(FLUID).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join("") +
     `<span>칸 아래 막대 = 내구도, 오른쪽 막대 = 온도</span>` +
-    (overlay.heat ? `<span>공간 온도 <i style="width:120px;height:8px;background:linear-gradient(90deg,${[20, 30, 45, 70, 110, 170, 250].map((T) => heatColor(T)).join(",")})"></i> 20℃ → ${HEAT_TOP}℃+</span>` : "");
+    (overlay.heat ? `<span>공간 온도 -40℃ <i style="width:150px;height:8px;background:linear-gradient(90deg,${[-40, -20, 0, 20, 35, 60, 120, HEAT_TOP].map((T) => `rgb(${heatRGB(T)})`).join(",")})"></i> ${HEAT_TOP}℃+ · 보라 아주 차가움 · 초록 보통(20℃) · 빨강 뜨거움</span>` : "");
 }
 
 // ---------------------------------------------------------------- 옆 칸 (탭)
@@ -273,7 +276,7 @@ function tabBuild() {
       <span class="ic">${ICON[k]}</span><span><div class="nm">${esc(d.name)} <span class="muted">${d.w}×${d.h}</span></div><div class="ds">${desc(k)}</div></span>
       <span class="pr">${won(d.price)}</span></div>`).join("");
   return `<div class="chips">${cats}</div><div class="pal" id="pal">${items}</div>
-    <p class="muted" style="margin:6px 0 0">눌러서 고른 뒤 칸을 누르거나, 끌어서 칸에 놓으세요. 발전기 → 송전 시설 → 배터리로 이어져야 전기가 들어와요. 물질을 먹는 기계는 물질 저장고와 컨베이어로 이어 주세요.</p>`;
+    <p class="muted" style="margin:6px 0 0">눌러서 고른 뒤 칸을 누르거나, 끌어서 칸에 놓으세요. 송전탑·공랭 장치는 끌 때 영향 범위가 칠해져요. 발전기 → 송전 시설 → 배터리로 이어져야 전기가 들어와요. 물질을 먹는 기계는 물질 저장고와 컨베이어로 이어 주세요.</p>`;
 }
 function bindPalette() {
   $("tabBody").querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { cat = b.dataset.c; renderTabs(); });
@@ -354,6 +357,7 @@ function bOf(id) { return ST.s.b.find((b) => b.id === id); }
 function renderSel() {
   const c = $("selCard");
   if (selFilter) return renderFilter(c);
+  if (selTemp) return renderTemp(c);
   const b = sel != null && bOf(sel);
   if (!b) { c.hidden = true; return; }
   const d = D.defs[b.k], o = ST.s.out[b.id] || {}, max = ST.max;
@@ -377,6 +381,24 @@ function renderSel() {
   $("sX").onclick = () => { sel = null; renderSel(); draw(); };
 }
 
+function renderTemp(c) {
+  const { x1, y1, x2, y2 } = selTemp, n = (x2 - x1 + 1) * (y2 - y1 + 1);
+  let pins = 0; for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) if (ST.s.pin && ST.s.pin[y * D.maxw + x] != null) pins++;
+  c.hidden = false;
+  c.innerHTML = `<h3>🌡️ 온도 바꾸기 <span class="muted">(${x1},${y1}) ~ (${x2},${y2}) · ${n}칸${pins ? ` · 고정 ${pins}칸` : ""}</span></h3>
+    <div class="row"><input class="n" id="tVal" type="number" step="1" value="${selTemp.T ?? 20}"> ℃
+      <label class="ck" style="margin:0"><input type="checkbox" id="tPin" ${selTemp.pin ? "checked" : ""}> 계속 고정</label></div>
+    <p class="muted" style="margin:6px 0">고정하지 않으면 한 번 바꾼 뒤 주변과 섞이며 원래대로 돌아가요. 고정하면 풀 때까지 그 온도예요.</p>
+    <div class="row"><button class="btn primary" id="tSet">바꾸기</button><button class="btn" id="tUnpin" ${pins ? "" : "disabled"}>고정 풀기</button><button class="btn" id="tX">닫기</button></div>`;
+  const args = () => ({ x1, y1, x2, y2 });
+  $("tSet").onclick = () => {
+    const T = parseFloat($("tVal").value); if (!isFinite(T)) return toast("온도를 넣어 주세요");
+    selTemp.T = T; selTemp.pin = $("tPin").checked;
+    act("settemp", { ...args(), T, pin: selTemp.pin }).then((ok) => { if (ok) { toast(`${n}칸을 ${T}℃로 ${selTemp.pin ? "고정했어요" : "바꿨어요"}`); renderSel(); } });
+  };
+  $("tUnpin").onclick = () => act("settemp", { ...args(), unpin: true }).then((ok) => { if (ok) { toast("고정을 풀었어요"); renderSel(); } });
+  $("tX").onclick = () => { selTemp = null; renderSel(); draw(); };
+}
 function renderFilter(c) {
   const { x, y } = selFilter, key = String(y * D.maxw + x), f = ST.s.filt[key], mats = Object.keys(D.items);
   const rules = selFilter.rules || (f ? JSON.parse(JSON.stringify(f)) : Object.fromEntries(DIRS.map(([k]) => [k, mats.slice()])));
@@ -413,10 +435,23 @@ function occ() {
   return m;
 }
 const HEAT_TOP = 250;     // 이 온도 이상은 가장 빨강
-function heatT(T) { return Math.max(0, Math.min(1, Math.log(1 + Math.max(0, T - 20) / 10) / Math.log(1 + (HEAT_TOP - 20) / 10))); }
-function heatColor(T, a = 1) {   // 차가움 파랑 → 뜨거움 빨강
-  const t = heatT(T), r = Math.round(59 + (239 - 59) * t), g = Math.round(130 + (68 - 130) * t), b = Math.round(246 + (68 - 246) * t);
-  return `rgba(${r},${g},${b},${(0.28 + 0.55 * t) * a})`;
+const HEAT_STOPS = [[-40, [147, 51, 234]], [0, [59, 130, 246]], [20, [34, 197, 94]], [60, [234, 179, 8]], [HEAT_TOP, [239, 68, 68]]];   // 보라·(파랑)·초록·노랑·빨강
+function heatRGB(T) {
+  const S = HEAT_STOPS;
+  if (T <= S[0][0]) return S[0][1];
+  for (let i = 1; i < S.length; i++) {
+    if (T <= S[i][0]) {
+      const [t0, a] = S[i - 1], [t1, b] = S[i];
+      let f = (T - t0) / (t1 - t0);
+      if (t0 >= 20) f = Math.log(1 + f * 9) / Math.log(10);          // 뜨거운 쪽은 낮은 온도에서 빨리 변하게
+      return a.map((v, j) => Math.round(v + (b[j] - v) * f));
+    }
+  }
+  return S[S.length - 1][1];
+}
+function heatColor(T, a = 1) {
+  const [r, g, b] = heatRGB(T), far = Math.min(1, Math.abs(T - 20) / 60);
+  return `rgba(${r},${g},${b},${(0.32 + 0.4 * far) * a})`;
 }
 function draw() {
   if (!ST) return;
@@ -428,10 +463,7 @@ function draw() {
   for (let y = 0; y <= H; y++) { ctx.beginPath(); ctx.moveTo(0, y * C + .5); ctx.lineTo(W * C, y * C + .5); ctx.stroke(); }
   // 고른 송전 시설 반경·연결
   const sb = sel != null && bOf(sel);
-  if (sb && D.defs[sb.k].radius) {
-    const d = D.defs[sb.k], r = d.radius;
-    ctx.fillStyle = "rgba(61,214,245,.07)"; ctx.fillRect((sb.x - r) * C, (sb.y - r) * C, (d.w + 2 * r) * C, (d.h + 2 * r) * C);
-  }
+  if (sb && !(drag && drag.kind === "move" && drag.moved)) drawReach(ctx, sb.k, sb.x, sb.y, C, W, H);
   // 공간 열 지도
   if (overlay.heat && s.hf && s.hf.t) {
     const hw = s.hf.w;
@@ -442,7 +474,7 @@ function draw() {
       ctx.font = `600 ${Math.max(8, C * 0.24)}px Pretendard, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "rgba(255,255,255,.75)";
       const occM = occ();
       for (let y = 0; y < Math.min(H, s.hf.h); y++) for (let x = 0; x < Math.min(W, hw); x++) {
-        const T = s.hf.t[y * hw + x]; if (T < 25 || occM.has(y * D.maxw + x)) continue;
+        const T = s.hf.t[y * hw + x]; if (Math.abs(T - 20) < 5 || occM.has(y * D.maxw + x)) continue;
         ctx.fillText(Math.round(T) + "°", (x + .5) * C, (y + .5) * C);
       }
     }
@@ -480,6 +512,7 @@ function draw() {
     const k = buildKind || bOf(drag.bid).k, d = D.defs[k];
     const x = hover.x - Math.floor((d.w - 1) / 2), y = hover.y - Math.floor((d.h - 1) / 2);
     const ok = fits(k, x, y, drag && drag.kind === "move" ? drag.bid : null) && (!buildKind || ST.money >= d.price);
+    drawReach(ctx, k, x, y, C, W, H);
     ctx.fillStyle = ok ? "rgba(53,208,127,.28)" : "rgba(255,77,106,.3)"; ctx.fillRect(x * C, y * C, d.w * C, d.h * C);
     ctx.font = `${Math.min(d.w, d.h) * C * 0.55}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.globalAlpha = .7;
     ctx.fillText(ICON[k], (x + d.w / 2) * C, (y + d.h / 2) * C); ctx.globalAlpha = 1;
@@ -487,14 +520,33 @@ function draw() {
   // 철거 범위
   if (drag && drag.kind === "rect") {
     const x1 = Math.min(drag.a.x, drag.b.x), x2 = Math.max(drag.a.x, drag.b.x), y1 = Math.min(drag.a.y, drag.b.y), y2 = Math.max(drag.a.y, drag.b.y);
-    ctx.fillStyle = "rgba(255,77,106,.22)"; ctx.fillRect(x1 * C, y1 * C, (x2 - x1 + 1) * C, (y2 - y1 + 1) * C);
-    ctx.strokeStyle = "#FF4D6A"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(x1 * C + 1, y1 * C + 1, (x2 - x1 + 1) * C - 2, (y2 - y1 + 1) * C - 2); ctx.setLineDash([]);
+    ctx.fillStyle = drag.temp ? "rgba(147,51,234,.22)" : "rgba(255,77,106,.22)"; ctx.fillRect(x1 * C, y1 * C, (x2 - x1 + 1) * C, (y2 - y1 + 1) * C);
+    ctx.strokeStyle = drag.temp ? "#A855F7" : "#FF4D6A"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(x1 * C + 1, y1 * C + 1, (x2 - x1 + 1) * C - 2, (y2 - y1 + 1) * C - 2); ctx.setLineDash([]);
+  }
+  if (selTemp && !drag) {
+    const { x1, y1, x2, y2 } = selTemp;
+    ctx.strokeStyle = "#A855F7"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(x1 * C + 1, y1 * C + 1, (x2 - x1 + 1) * C - 2, (y2 - y1 + 1) * C - 2); ctx.setLineDash([]);
+  }
+  if (overlay.heat && s.pin) {      // 고정된 칸 표시
+    ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineWidth = 1;
+    for (const k of Object.keys(s.pin)) { const i = +k, x = i % MW, y = Math.floor(i / MW); if (x < W && y < H) { ctx.strokeRect(x * C + 3.5, y * C + 3.5, C - 7, C - 7); } }
   }
   // 지금 긋는 선
   if (drag && drag.cells) {
     ctx.fillStyle = mode === "erase" ? "rgba(255,77,106,.35)" : mode === "wire" ? "rgba(232,197,71,.35)" : mode === "conv" ? "rgba(176,122,69,.4)" : "rgba(59,130,246,.35)";
     for (const k of drag.cells) { const [x, y] = k.split(",").map(Number); ctx.fillRect(x * C, y * C, C, C); }
   }
+}
+function reachOf(k) { const d = D.defs[k]; return d.radius ? ["trans", d.radius] : d.cat === "cool" ? ["cool", d.r] : null; }
+function drawReach(ctx, k, x, y, C, W, H) {   // 송전탑 자동 연결 반경·공랭 장치 냉각 반경
+  const R = reachOf(k); if (!R) return;
+  const d = D.defs[k], r = R[1], x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), x1 = Math.min(W, x + d.w + r), y1 = Math.min(H, y + d.h + r);
+  const col = R[0] === "trans" ? [61, 214, 245] : [154, 208, 255];
+  ctx.fillStyle = `rgba(${col},.13)`; ctx.fillRect(x0 * C, y0 * C, (x1 - x0) * C, (y1 - y0) * C);
+  ctx.strokeStyle = `rgba(${col},.85)`; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+  ctx.strokeRect(x0 * C + 1, y0 * C + 1, (x1 - x0) * C - 2, (y1 - y0) * C - 2); ctx.setLineDash([]);
+  ctx.font = `700 ${Math.max(9, C * 0.26)}px Pretendard, sans-serif`; ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillStyle = `rgba(${col},.95)`;
+  ctx.fillText(R[0] === "trans" ? `자동 연결 ${r}칸` : `냉각 ${r}칸`, x0 * C + 4, y0 * C + 3);
 }
 function drawBuilding(ctx, b, C) {
   const d = D.defs[b.k], o = ST.s.out[b.id] || {}, x = b.x * C, y = b.y * C, w = d.w * C, h = d.h * C;
@@ -578,9 +630,9 @@ function bindCanvas() {
       cv.setPointerCapture(e.pointerId);
       drag = { kind: "line", last: c, cells: new Set([c.x + "," + c.y]) }; draw(); return;
     }
-    if (mode === "demolish") {
+    if (mode === "demolish" || mode === "temp") {
       cv.setPointerCapture(e.pointerId);
-      drag = { kind: "rect", a: c, b: c }; draw(); return;
+      drag = { kind: "rect", a: c, b: c, temp: mode === "temp" }; draw(); return;
     }
     const b = occ().get(c.y * D.maxw + c.x);
     sel = b ? b.id : null; renderSel(); draw();
@@ -606,6 +658,10 @@ function bindCanvas() {
   addEventListener("pointerup", (e) => {
     if (!drag) return;
     const d = drag, c = $("cv") ? cellAt(e) : null; drag = null; $("ghost").hidden = true;
+    if (d.kind === "rect" && d.temp) {
+      selTemp = { x1: Math.min(d.a.x, d.b.x), x2: Math.max(d.a.x, d.b.x), y1: Math.min(d.a.y, d.b.y), y2: Math.max(d.a.y, d.b.y), T: selTemp && selTemp.T, pin: selTemp && selTemp.pin };
+      sel = null; selFilter = null; overlay.heat = true; renderTools(); renderSel(); draw(); return;
+    }
     if (d.kind === "rect") {
       const x1 = Math.min(d.a.x, d.b.x), x2 = Math.max(d.a.x, d.b.x), y1 = Math.min(d.a.y, d.b.y), y2 = Math.max(d.a.y, d.b.y);
       const before = { b: ST.s.b.length, l: ST.s.wire.length + ST.s.pipe.length + ST.s.conv.length + Object.keys(ST.s.filt).length, m: ST.money };
@@ -638,7 +694,7 @@ function bindCanvas() {
     hover = null; draw();
   });
   addEventListener("pointercancel", () => { if (drag && drag.kind === "palette") { drag = null; $("ghost").hidden = true; } });
-  addEventListener("keydown", (e) => { if (e.key === "Escape") { buildKind = null; sel = null; selFilter = null; drag = null; renderTools(); renderSel(); renderTabs(); draw(); } });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") { buildKind = null; sel = null; selFilter = null; selTemp = null; drag = null; renderTools(); renderSel(); renderTabs(); draw(); } });
 }
 
 boot();

@@ -169,7 +169,7 @@ def 전기값(t, 레벨=0):
 # ---------------------------------------------------------------- 상태
 def 새상태(지금=None):
     return {"v": 1, "t": 지금 or time.time(), "lv": {"area": 0, "price": 0, "loss": 0, "cool": 0, "dur": 0},
-            "b": [], "wire": [], "pipe": [], "conv": [], "filt": {}, "bat": 0.0, "keep": 0,
+            "b": [], "wire": [], "pipe": [], "conv": [], "filt": {}, "pin": {}, "bat": 0.0, "keep": 0,
             "auto": {k: False for k in 물건},
             "mine": 0.0, "frac": 0.0, "st": {"made": 0.0, "sold": 0.0, "earned": 0, "mined": 0.0, "lost": 0.0},
             "ev": [], "evn": 0, "evd": 0, "nid": 1, "out": {}}
@@ -651,7 +651,14 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
     변화 = [흐름[c] / 용량칸[c] for c in range(N)]          # ℃/초
     if dt:
         for c in range(N):
-            T[c] = max(주변온도, T[c] + 변화[c] * dt)
+            새 = T[c] + 변화[c] * dt
+            if 뺌[c] > 0 and 새 < 주변온도 <= T[c]:      # 냉각 장치는 바깥 온도(20℃)까지만 식힘
+                새 = 주변온도
+            T[c] = 새
+        for k, v in s.get("pin", {}).items():          # 관리자가 고정한 칸
+            x, y = int(k) % MAXW, int(k) // MAXW
+            if x < 열판["W"] and y < 열판["H"]:
+                T[y * 열판["W"] + x] = v
     터짐 = []
     최대 = 최대내구(s)
     for i, b in enumerate(bs):
@@ -830,8 +837,8 @@ def _안(s, x, y, w=1, h=1):
     return 0 <= x and 0 <= y and x + w <= W and y + h <= H
 
 
-def 행동(uid, op, a):
-    """(상태, 오류)"""
+def 행동(uid, op, a, 관리자=False):
+    """(상태, 오류). 관리자면 settemp(구역 온도 바꾸기·고정)도 됨"""
     a = a or {}
     비용 = [0]
 
@@ -922,6 +929,39 @@ def 행동(uid, op, a):
             s[k] = [i for i in s[k] if i not in 칸]
         s["filt"] = {k: v for k, v in s["filt"].items() if int(k) not in 칸}
         비용[0] = -sum(int(DEFS[b["k"]]["price"] * 철거환급 * max(0, b["d"]) / 최대) for b in 뺄)
+
+    def 온도(s):
+        if not 관리자:
+            return "관리자만 할 수 있어요"
+        try:
+            x1, y1, x2, y2 = (int(a[k]) for k in ("x1", "y1", "x2", "y2"))
+            값 = None if a.get("unpin") else float(a.get("T"))
+        except Exception:
+            return "잘못된 값이에요"
+        if 값 is not None and not -273 <= 값 <= 10_000:
+            return "온도는 -273℃ ~ 10,000℃ 사이로 넣어 주세요"
+        x1, x2 = sorted((x1, x2))
+        y1, y2 = sorted((y1, y2))
+        W, H = 크기(s)
+        x1, y1, x2, y2 = max(0, x1), max(0, y1), min(W - 1, x2), min(H - 1, y2)
+        if x1 > x2 or y1 > y2:
+            return "구역 밖이에요"
+        T = _열장(s, 분석(s)["판"])
+        for y in range(y1, y2 + 1):
+            for x in range(x1, x2 + 1):
+                k = str(y * MAXW + x)
+                if 값 is None:
+                    s["pin"].pop(k, None)
+                    continue
+                T[y * W + x] = 값
+                if a.get("pin"):
+                    s["pin"][k] = 값
+                else:
+                    s["pin"].pop(k, None)
+        for b in s["b"]:          # 건물 온도도 바로 맞춤
+            칸 = [(y * W + x) for x, y in _칸들(b) if x < W and y < H]
+            if 칸:
+                b["T"] = sum(T[c] for c in 칸) / len(칸)
 
     def 지우기(s):
         칸들 = a.get("cells") or []
@@ -1031,7 +1071,7 @@ def 행동(uid, op, a):
             for b in s["b"]:
                 b["d"] *= 늘
 
-    표 = {"build": 짓기, "move": 옮기기, "demolish": 철거, "demolish_area": 구역철거, "wire": lambda s: 선(s, "wire", 전선값), "pipe": lambda s: 선(s, "pipe", 파이프값), "conveyor": lambda s: 선(s, "conv", 컨베이어값), "filter": 분류기, "erase": 지우기,
+    표 = {"build": 짓기, "move": 옮기기, "demolish": 철거, "demolish_area": 구역철거, "settemp": 온도, "wire": lambda s: 선(s, "wire", 전선값), "pipe": lambda s: 선(s, "pipe", 파이프값), "conveyor": lambda s: 선(s, "conv", 컨베이어값), "filter": 분류기, "erase": 지우기,
           "repair": 수리, "keep": 보관, "sell": 팔기, "buy": 사기, "auto": 자동, "upgrade": 올리기}
     if op not in 표:
         return None, "없는 행동이에요"

@@ -1899,7 +1899,7 @@ def 발전소상태(request: Request):
     uid = str(user["id"])
     _점검확인("경제", uid)
     s, 오류, _ = 발전소.진행(uid)
-    return {"loggedIn": True, "name": user["name"], **발전소.화면자료(uid, s)}
+    return {"loggedIn": True, "name": user["name"], "admin": _소설관리자(uid), **발전소.화면자료(uid, s)}
 
 
 @app.post("/api/power/act")
@@ -1915,7 +1915,8 @@ async def 발전소행동(request: Request):
             raise ValueError
     except Exception:
         raise HTTPException(status_code=400, detail="잘못된 요청이에요.")
-    s, 오류 = await asyncio.get_running_loop().run_in_executor(None, 발전소.행동, uid, op, a)
+    관리자 = op == "settemp" and _소설관리자(uid)
+    s, 오류 = await asyncio.get_running_loop().run_in_executor(None, 발전소.행동, uid, op, a, 관리자)
     if 오류:
         raise HTTPException(status_code=400, detail=오류)
     return {"ok": True, **발전소.화면자료(uid, s)}
