@@ -222,6 +222,7 @@ function renderTools() {
     `<span class="sep"></span><button class="btn ${overlay.heat ? "on" : ""}" id="tHeat">🌡️ 열 지도</button>` +
     (buildKind ? `<span class="sep"></span><span class="muted">짓기: ${ICON[buildKind]} ${esc(D.defs[buildKind].name)} — 칸을 누르거나 끌어다 놓으세요 <button class="btn" id="tCancel">취소</button></span>` : "") +
     (mode === "wire" ? `<span class="muted">칸 하나 ${won(D.wire)}원 · 끌어서 그리세요</span>` : mode === "pipe" ? `<span class="muted">칸 하나 ${won(D.pipe)}원 · 다른 냉각재 배관이 닿으면 오염돼요</span>`
+      : mode === "demolish" ? `<span class="muted">누르면 그 칸, 끌면 네모 안의 건물·전선·파이프·컨베이어를 전부 철거해요 (건물은 값의 절반 × 내구도를 돌려받아요)</span>`
       : mode === "conv" ? `<span class="muted">칸 하나 ${won(D.conv)}원 · 물질 저장고 → 기계로 물질을 날라요</span>` : mode === "filter" ? `<span class="muted">컨베이어 칸을 눌러 분류기를 놓거나 고치세요 (${won(D.filter)}원)</span>` : "");
   $("tools").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { mode = b.dataset.m; buildKind = null; if (mode !== "filter") selFilter = null; renderTools(); renderSel(); draw(); });
   $("tHeat").onclick = () => { overlay.heat = !overlay.heat; renderTools(); draw(); };
@@ -483,6 +484,12 @@ function draw() {
     ctx.font = `${Math.min(d.w, d.h) * C * 0.55}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.globalAlpha = .7;
     ctx.fillText(ICON[k], (x + d.w / 2) * C, (y + d.h / 2) * C); ctx.globalAlpha = 1;
   }
+  // 철거 범위
+  if (drag && drag.kind === "rect") {
+    const x1 = Math.min(drag.a.x, drag.b.x), x2 = Math.max(drag.a.x, drag.b.x), y1 = Math.min(drag.a.y, drag.b.y), y2 = Math.max(drag.a.y, drag.b.y);
+    ctx.fillStyle = "rgba(255,77,106,.22)"; ctx.fillRect(x1 * C, y1 * C, (x2 - x1 + 1) * C, (y2 - y1 + 1) * C);
+    ctx.strokeStyle = "#FF4D6A"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(x1 * C + 1, y1 * C + 1, (x2 - x1 + 1) * C - 2, (y2 - y1 + 1) * C - 2); ctx.setLineDash([]);
+  }
   // 지금 긋는 선
   if (drag && drag.cells) {
     ctx.fillStyle = mode === "erase" ? "rgba(255,77,106,.35)" : mode === "wire" ? "rgba(232,197,71,.35)" : mode === "conv" ? "rgba(176,122,69,.4)" : "rgba(59,130,246,.35)";
@@ -571,13 +578,11 @@ function bindCanvas() {
       cv.setPointerCapture(e.pointerId);
       drag = { kind: "line", last: c, cells: new Set([c.x + "," + c.y]) }; draw(); return;
     }
-    const b = occ().get(c.y * D.maxw + c.x);
     if (mode === "demolish") {
-      if (!b) return; const d = D.defs[b.k], refund = Math.round(d.price * D.refund * Math.max(0, b.d) / ST.max);
-      if (sel === b.id) sel = null;
-      act("demolish", { id: b.id }).then((ok) => { if (ok) toast(`${d.name}을(를) 철거했어요 (+${won(refund)}원)`); });
-      return;
+      cv.setPointerCapture(e.pointerId);
+      drag = { kind: "rect", a: c, b: c }; draw(); return;
     }
+    const b = occ().get(c.y * D.maxw + c.x);
     sel = b ? b.id : null; renderSel(); draw();
     if (b) { cv.setPointerCapture(e.pointerId); drag = { kind: "move", bid: b.id, start: c, moved: false }; }
   });
@@ -589,6 +594,7 @@ function bindCanvas() {
       if (drag.moved) { const g = $("ghost"); g.hidden = false; g.textContent = ICON[drag.k]; g.style.left = e.clientX + "px"; g.style.top = e.clientY + "px"; }
       hover = c; draw(); return;
     }
+    if (drag && drag.kind === "rect" && c) { if (c.x !== drag.b.x || c.y !== drag.b.y) { drag.b = c; draw(); } return; }
     if (drag && drag.kind === "line" && c) {
       for (const [x, y] of lineCells(drag.last, c)) drag.cells.add(x + "," + y);
       drag.last = c; draw(); return;
@@ -600,6 +606,17 @@ function bindCanvas() {
   addEventListener("pointerup", (e) => {
     if (!drag) return;
     const d = drag, c = $("cv") ? cellAt(e) : null; drag = null; $("ghost").hidden = true;
+    if (d.kind === "rect") {
+      const x1 = Math.min(d.a.x, d.b.x), x2 = Math.max(d.a.x, d.b.x), y1 = Math.min(d.a.y, d.b.y), y2 = Math.max(d.a.y, d.b.y);
+      const before = { b: ST.s.b.length, l: ST.s.wire.length + ST.s.pipe.length + ST.s.conv.length + Object.keys(ST.s.filt).length, m: ST.money };
+      act("demolish_area", { x1, y1, x2, y2 }).then((ok) => {
+        if (!ok) return draw();
+        const nb = before.b - ST.s.b.length, nl = before.l - (ST.s.wire.length + ST.s.pipe.length + ST.s.conv.length + Object.keys(ST.s.filt).length);
+        if (sel != null && !bOf(sel)) { sel = null; renderSel(); }
+        toast(`철거했어요 — 건물 ${nb}개${nl ? ` · 선 ${nl}칸` : ""} (+${won(Math.max(0, ST.money - before.m))}원)`);
+      });
+      draw(); return;
+    }
     if (d.kind === "palette") { if (d.moved && c) place(d.k, c); hover = null; draw(); return; }
     if (d.kind === "tap") { if (c) place(buildKind, c); return; }
     if (d.kind === "line") {

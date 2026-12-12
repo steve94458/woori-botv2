@@ -899,6 +899,30 @@ def 행동(uid, op, a):
         s[키] = sorted(있음)
         비용[0] = 새 * 값
 
+    def 구역철거(s):
+        try:
+            x1, y1, x2, y2 = (int(a[k]) for k in ("x1", "y1", "x2", "y2"))
+        except Exception:
+            return "잘못된 범위예요"
+        x1, x2 = sorted((x1, x2))
+        y1, y2 = sorted((y1, y2))
+        W, H = 크기(s)
+        x1, y1, x2, y2 = max(0, x1), max(0, y1), min(W - 1, x2), min(H - 1, y2)
+        if x1 > x2 or y1 > y2:
+            return "구역 밖이에요"
+        최대 = 최대내구(s)
+        뺄 = [b for b in s["b"] if any(x1 <= x <= x2 and y1 <= y <= y2 for x, y in _칸들(b))]
+        칸 = {y * MAXW + x for y in range(y1, y2 + 1) for x in range(x1, x2 + 1)}
+        선수 = sum(1 for k in ("wire", "pipe", "conv") for i in s[k] if i in 칸) + sum(1 for k in s["filt"] if int(k) in 칸)
+        if not 뺄 and not 선수:
+            return "그 범위엔 철거할 게 없어요"
+        for b in 뺄:
+            s["b"].remove(b)
+        for k in ("wire", "pipe", "conv"):
+            s[k] = [i for i in s[k] if i not in 칸]
+        s["filt"] = {k: v for k, v in s["filt"].items() if int(k) not in 칸}
+        비용[0] = -sum(int(DEFS[b["k"]]["price"] * 철거환급 * max(0, b["d"]) / 최대) for b in 뺄)
+
     def 지우기(s):
         칸들 = a.get("cells") or []
         if not isinstance(칸들, list) or len(칸들) > 2000:
@@ -1007,7 +1031,7 @@ def 행동(uid, op, a):
             for b in s["b"]:
                 b["d"] *= 늘
 
-    표 = {"build": 짓기, "move": 옮기기, "demolish": 철거, "wire": lambda s: 선(s, "wire", 전선값), "pipe": lambda s: 선(s, "pipe", 파이프값), "conveyor": lambda s: 선(s, "conv", 컨베이어값), "filter": 분류기, "erase": 지우기,
+    표 = {"build": 짓기, "move": 옮기기, "demolish": 철거, "demolish_area": 구역철거, "wire": lambda s: 선(s, "wire", 전선값), "pipe": lambda s: 선(s, "pipe", 파이프값), "conveyor": lambda s: 선(s, "conv", 컨베이어값), "filter": 분류기, "erase": 지우기,
           "repair": 수리, "keep": 보관, "sell": 팔기, "buy": 사기, "auto": 자동, "upgrade": 올리기}
     if op not in 표:
         return None, "없는 행동이에요"
