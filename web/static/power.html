@@ -175,7 +175,7 @@ function intro() {
     <p>발전기를 지어 전기를 만들고, 송전 시설로 배터리에 모아 <b>봇 돈(원)</b>으로 팔아.<br>
     전기는 <b>!채굴</b> 채굴기에 먼저 들어가고(그만큼 전기요금이 안 나감), 남으면 팔거나 배터리에 묵혀.<br>
     연료·밥·인광석·수소 같은 물질은 물질 저장고에 사 두고 컨베이어로 기계까지 날라. 분류기로 방향마다 보낼 물질을 고를 수 있어.<br>
-    모든 건물은 열이 나서 식혀야 하고, 너무 뜨거우면 터져. 접속 안 해도 계속 돌아가.</p>
+    모든 건물은 열을 주변 공간에 내뿜어. 열은 옆 칸으로 퍼지니 뜨거운 건 띄워 짓고 식혀야 해. 너무 뜨거우면 터져. 접속 안 해도 계속 돌아가.</p>
     <p><a class="login" href="login">디스코드로 로그인하고 시작</a></p></div>`;
 }
 
@@ -225,9 +225,11 @@ function renderTools() {
       : mode === "conv" ? `<span class="muted">칸 하나 ${won(D.conv)}원 · 물질 저장고 → 기계로 물질을 나름</span>` : mode === "filter" ? `<span class="muted">컨베이어 칸을 눌러 분류기 놓기·고치기 (${won(D.filter)}원)</span>` : "");
   $("tools").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { mode = b.dataset.m; buildKind = null; if (mode !== "filter") selFilter = null; renderTools(); renderSel(); draw(); });
   $("tHeat").onclick = () => { overlay.heat = !overlay.heat; renderTools(); draw(); };
+  $("tHeat").title = "칸마다 공간 온도 — 차가우면 파랑, 뜨거우면 빨강";
   if ($("tCancel")) $("tCancel").onclick = () => { buildKind = null; renderTools(); renderTabs(); draw(); };
   $("legend").innerHTML = `<span><i style="background:#E8C547"></i>전선</span><span><i style="background:#B07A45"></i>컨베이어</span>` + Object.entries(FLUID).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join("") +
-    `<span>칸 아래 막대 = 내구도, 오른쪽 막대 = 온도</span>`;
+    `<span>칸 아래 막대 = 내구도, 오른쪽 막대 = 온도</span>` +
+    (overlay.heat ? `<span>공간 온도 <i style="width:120px;height:8px;background:linear-gradient(90deg,${[20, 30, 45, 70, 110, 170, 250].map((T) => heatColor(T)).join(",")})"></i> 20℃ → ${HEAT_TOP}℃+</span>` : "");
 }
 
 // ---------------------------------------------------------------- 옆 칸 (탭)
@@ -354,11 +356,11 @@ function renderSel() {
   const b = sel != null && bOf(sel);
   if (!b) { c.hidden = true; return; }
   const d = D.defs[b.k], o = ST.s.out[b.id] || {}, max = ST.max;
-  const durP = Math.max(0, b.d / max * 100), hot = b.T > d.Tmax, eq = o.eq;
+  const durP = Math.max(0, b.d / max * 100), hot = b.T > d.Tmax, rate = o.rate || 0;
   const rep = Math.round(d.price * D.repair * (max - b.d) / max), refund = Math.round(d.price * D.refund * Math.max(0, b.d) / max);
   let info = `<b>내구도</b><span class="${durP < 50 ? "warn" : ""}">${durP.toFixed(0)}%</span>
-    <b>온도</b><span class="${hot ? "warn" : ""}">${b.T.toFixed(1)}℃ / 한계 ${d.Tmax}℃ · 가는 곳 ${eq != null ? eq.toFixed(0) + "℃" : "-"}${eq > d.Tmax ? ' <span class="warn">⚠ 더 식혀야 해</span>' : ""}</span>
-    <b>열 · 냉각</b><span>${(o.heat || 0).toFixed(1)} · ${(o.cool || 0).toFixed(1)}</span>`;
+    <b>온도</b><span class="${hot ? "warn" : ""}">${b.T.toFixed(1)}℃ / 한계 ${d.Tmax}℃ · ${Math.abs(rate) < 0.05 ? "그대로" : (rate > 0 ? "▲" : "▼") + Math.abs(rate).toFixed(1) + "℃/분"}${rate > 0.05 && b.T > d.Tmax * 0.85 ? ' <span class="warn">⚠ 더 식혀야 해</span>' : ""}</span>
+    <b>열 · 냉각</b><span>내는 열 ${(o.heat || 0).toFixed(1)} · 빼는 냉각 ${(o.cool || 0).toFixed(1)} kW</span>`;
   if (d.cat === "gen") info += `<b>출력</b><span>${kw(o.kw)} → 보냄 ${kw(o.sent)}</span>`;
   if (d.cat === "trans") info += `<b>부하</b><span class="${o.load > d.cap ? "warn" : ""}">${kw(o.load)} / ${kw(d.cap)}${o.load > d.cap ? " ⚠ 과부하" : ""}</span><b>연결</b><span>발전기 ${(ST.links[b.id] || [[], []])[0].length} · 배터리 ${(ST.links[b.id] || [[], []])[1].length}</span>`;
   if (d.cat === "store") info += `<b>보관</b><span>${Math.round(invSum(b)).toLocaleString()} / ${d.cap.toLocaleString()}</span><b>내용</b><span>${Object.entries(b.inv || {}).filter(([, v]) => v > 0.05).map(([m, v]) => `${MATICON[m]} ${D.items[m].name} ${v.toFixed(1)}`).join(" · ") || "비어 있음"}</span>`;
@@ -409,11 +411,11 @@ function occ() {
   for (const b of ST.s.b) { const d = D.defs[b.k]; for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) m.set((b.y + j) * D.maxw + b.x + i, b); }
   return m;
 }
-function heatColor(r) { // 0 차가움 → 1 한계
-  r = Math.max(0, Math.min(1.3, r));
-  if (r < 0.5) return `rgba(61,214,245,${0.15 + r * 0.3})`;
-  if (r < 1) return `rgba(255,176,32,${0.2 + (r - 0.5) * 0.6})`;
-  return `rgba(255,77,106,0.65)`;
+const HEAT_TOP = 250;     // 이 온도 이상은 가장 빨강
+function heatT(T) { return Math.max(0, Math.min(1, Math.log(1 + Math.max(0, T - 20) / 10) / Math.log(1 + (HEAT_TOP - 20) / 10))); }
+function heatColor(T, a = 1) {   // 차가움 파랑 → 뜨거움 빨강
+  const t = heatT(T), r = Math.round(59 + (239 - 59) * t), g = Math.round(130 + (68 - 130) * t), b = Math.round(246 + (68 - 246) * t);
+  return `rgba(${r},${g},${b},${(0.28 + 0.55 * t) * a})`;
 }
 function draw() {
   if (!ST) return;
@@ -428,6 +430,21 @@ function draw() {
   if (sb && D.defs[sb.k].radius) {
     const d = D.defs[sb.k], r = d.radius;
     ctx.fillStyle = "rgba(61,214,245,.07)"; ctx.fillRect((sb.x - r) * C, (sb.y - r) * C, (d.w + 2 * r) * C, (d.h + 2 * r) * C);
+  }
+  // 공간 열 지도
+  if (overlay.heat && s.hf && s.hf.t) {
+    const hw = s.hf.w;
+    for (let y = 0; y < Math.min(H, s.hf.h); y++) for (let x = 0; x < Math.min(W, hw); x++) {
+      ctx.fillStyle = heatColor(s.hf.t[y * hw + x]); ctx.fillRect(x * C, y * C, C, C);
+    }
+    if (C >= 28) {
+      ctx.font = `600 ${Math.max(8, C * 0.24)}px Pretendard, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "rgba(255,255,255,.75)";
+      const occM = occ();
+      for (let y = 0; y < Math.min(H, s.hf.h); y++) for (let x = 0; x < Math.min(W, hw); x++) {
+        const T = s.hf.t[y * hw + x]; if (T < 25 || occM.has(y * D.maxw + x)) continue;
+        ctx.fillText(Math.round(T) + "°", (x + .5) * C, (y + .5) * C);
+      }
+    }
   }
   // 건물
   for (const b of s.b) drawBuilding(ctx, b, C);
@@ -475,8 +492,9 @@ function draw() {
 function drawBuilding(ctx, b, C) {
   const d = D.defs[b.k], o = ST.s.out[b.id] || {}, x = b.x * C, y = b.y * C, w = d.w * C, h = d.h * C;
   const col = CAT[d.cat][1];
-  ctx.fillStyle = overlay.heat ? heatColor((b.T - 20) / (d.Tmax - 20)) : "#1F2836";
+  ctx.fillStyle = overlay.heat ? "rgba(16,21,30,.6)" : "#1F2836";
   rr(ctx, x + 2, y + 2, w - 4, h - 4, 6); ctx.fill();
+  if (overlay.heat) { ctx.fillStyle = heatColor(b.T, 0.9); rr(ctx, x + 2, y + 2, w - 4, h - 4, 6); ctx.fill(); }
   ctx.strokeStyle = col; ctx.lineWidth = 1.5; rr(ctx, x + 2, y + 2, w - 4, h - 4, 6); ctx.stroke();
   ctx.font = `${Math.min(w, h) * 0.5}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillText(ICON[b.k], x + w / 2, y + h / 2 - (h > C ? C * 0.15 : 0));
@@ -494,7 +512,7 @@ function drawBuilding(ctx, b, C) {
   ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(x + w - 6, y + 4, 3, h - 10);
   ctx.fillStyle = tr < 0.6 ? "#3DD6F5" : tr < 0.9 ? "#FFB020" : "#FF4D6A"; ctx.fillRect(x + w - 6, y + 4 + (h - 10) * (1 - tr), 3, (h - 10) * tr);
   // 경고
-  const bad = b.T > d.Tmax || (o.eq != null && o.eq > d.Tmax) || (d.cat === "trans" && o.load > d.cap);
+  const bad = b.T > d.Tmax || (o.rate > 0.05 && b.T > d.Tmax * 0.85) || (d.cat === "trans" && o.load > d.cap);
   if (bad || o.why) { ctx.font = `${C * 0.36}px sans-serif`; ctx.fillText(bad ? "⚠️" : "💤", x + C * 0.26, y + C * 0.26); }
 }
 function drawLines(ctx, set, C, colorOf, wFrac, MW) {

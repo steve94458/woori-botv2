@@ -19,7 +19,11 @@ MAXW = 64                     # 칸 번호 = y * MAXW + x (구역을 넓혀도 �
 최대따라잡기초 = 3 * 86400    # 이보다 오래 비었으면 앞부분은 버림 (봇이 사흘 넘게 꺼져 있던 경우)
 조각초 = 3600                 # 자동 구매는 이만큼씩 미리 사 두고 계산
 주변온도 = 20.0
-열시간초 = 600                # 온도가 평형으로 가는 시간 상수
+열시간초 = 600                # 칸 온도가 평형으로 가는 시간 상수
+빈칸방열 = 0.02               # 빈 칸이 바깥으로 빼는 열 (kW/℃)
+칸전도 = 0.03                 # 옆 칸으로 퍼지는 최소 전도 (kW/℃) — 건물 칸끼리는 방열판 절반만큼 더 잘 퍼짐
+냉각시간초 = 150              # 냉각 장치가 칸을 20℃로 끌어내리려는 시간 (원하는 냉각량 = 넘는 열 ÷ 이것)
+폭발열 = 80                   # 터지면 그 자리와 옆 1칸 공간 +80℃
 철거환급 = 0.5
 수리비율 = 0.3                # 수리비 = 값 × 이것 × 닳은 비율
 폭발피해 = 0.3                # 터지면 옆 칸(1칸 안) 건물 내구도 -30%
@@ -333,7 +337,78 @@ def 분석(s):
             v["mix"] = 유체
     공급 = _컨베이어공급(s, 점유)
     return {"점유": 점유, "전선묶음": 전선묶음, "배관묶음": 배관묶음, "연결": 연결, "발전송전": 발전송전,
-            "쓰는배터리": 쓰는배터리, "공랭": 공랭, "망": 망, "공급": 공급}
+            "쓰는배터리": 쓰는배터리, "공랭": 공랭, "망": 망, "공급": 공급, "판": _열판(s, 점유, 망, 배관묶음)}
+
+
+def _열판(s, 점유, 망, 배관묶음):
+    """공간 열: 칸마다 방열 k, 옆 칸 전도, 열용량, 건물 칸, 공랭 대상 칸, 배관망 칸 (칸 번호는 y*W+x)"""
+    bs = s["b"]
+    W, H = 크기(s)
+    N = W * H
+    주인 = [-1] * N
+    k = [빈칸방열] * N
+    건물칸 = [[] for _ in bs]
+    for i, b in enumerate(bs):
+        d = DEFS[b["k"]]
+        칸 = [(y * W + x) for x, y in _칸들(b) if x < W and y < H]
+        건물칸[i] = 칸
+        for c in 칸:
+            주인[c] = i
+            k[c] = d["P"] / (len(칸) * (d["Tmax"] - 주변온도))      # 건물 방열판: 칸들이 한계 온도일 때 합쳐서 P
+    이웃 = []                 # (a, b, g) 오른쪽·아래만
+    합g = [0.0] * N
+    for y in range(H):
+        for x in range(W):
+            a = y * W + x
+            for bx, by in ((x + 1, y), (x, y + 1)):
+                if bx < W and by < H:
+                    b2 = by * W + bx
+                    g = max(칸전도, 0.5 * max(k[a], k[b2]) if 주인[a] >= 0 and 주인[a] == 주인[b2] else 0.5 * min(k[a], k[b2]) + 칸전도)
+                    이웃.append((a, b2, g))
+                    합g[a] += g
+                    합g[b2] += g
+    용량 = [(k[c] + 합g[c]) * 열시간초 for c in range(N)]
+    공랭칸 = {}
+    for c, 대상 in _공랭범위(s, W, H).items():
+        d = DEFS[bs[c]["k"]]
+        공랭칸[c] = [i for i in 대상 if d.get("any") or 주인[i] < 0 or not DEFS[bs[주인[i]]["k"]].get("pipeOnly")]
+    망칸 = {}
+    for 칸, m in 배관묶음.items():
+        x, y = 칸 % MAXW, 칸 // MAXW
+        if x < W and y < H:
+            망칸.setdefault(m, []).append(y * W + x)
+    return {"W": W, "H": H, "N": N, "k": k, "이웃": 이웃, "용량": 용량, "건물칸": 건물칸, "주인": 주인, "공랭칸": 공랭칸, "망칸": 망칸}
+
+
+def _공랭범위(s, W, H):
+    out = {}
+    for i, b in enumerate(s["b"]):
+        d = DEFS[b["k"]]
+        if d["cat"] != "cool":
+            continue
+        r = d["r"]
+        out[i] = [y * W + x for y in range(max(0, b["y"] - r), min(H, b["y"] + d["h"] + r))
+                  for x in range(max(0, b["x"] - r), min(W, b["x"] + d["w"] + r))]
+    return out
+
+
+def _열장(s, 판):
+    """s['hf'] = {w, h, t:[칸 온도]} — 구역이 바뀌면 겹치는 칸만 옮김"""
+    W, H = 판["W"], 판["H"]
+    hf = s.get("hf")
+    if not hf or hf.get("w") != W or hf.get("h") != H:
+        새 = [주변온도] * (W * H)
+        if hf and hf.get("t"):
+            ow = hf["w"]
+            for y in range(min(H, hf["h"])):
+                for x in range(min(W, ow)):
+                    새[y * W + x] = hf["t"][y * ow + x]
+        else:       # 처음: 건물 온도로 채움
+            for i, 칸 in enumerate(판["건물칸"]):
+                for c in 칸:
+                    새[c] = s["b"][i].get("T", 주변온도)
+        s["hf"] = hf = {"w": W, "h": H, "t": 새}
+    return hf["t"]
 
 
 방향 = {"r": (1, 0), "l": (-1, 0), "d": (0, 1), "u": (0, -1)}
@@ -481,34 +556,43 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
             열[i] = L * d["hk"] + max(0, L - cap) * d["hk"] * 5
         elif d["cat"] == "bat":
             열[i] = d["heat"] if s["bat"] > 0 else 0
-    # 냉각 장치는 식힐 열만큼만 돌고 그만큼만 전기를 씀
+    # 냉각 장치는 칸 단위: 반경(공랭)·배관 칸의 넘는 열을 원하는 만큼(냉각시간초) 빼되 용량까지, 쓴 만큼만 전기
+    열판 = A["판"]
+    T = _열장(s, 열판)
+    용량칸 = 열판["용량"]
     배율 = 1 + 0.1 * lv["cool"]
-    일 = []          # (전기 kW, 대상, 줄 냉각량 kW)
-    for c, 대상 in A["공랭"].items():
+    일 = []          # (전기 kW, [(칸, 뺄 kW)])
+
+    def 원함(칸들):
+        return [(c, max(0.0, T[c] - 주변온도) * 용량칸[c] / 냉각시간초) for c in 칸들]
+
+    for c, 칸들 in 열판["공랭칸"].items():
         d = DEFS[bs[c]["k"]]
-        합 = sum(열[j] for j in 대상)
+        w = 원함(칸들)
+        합 = sum(x for _, x in w)
         C = d["C"] * 배율
         u = min(1.0, 합 / C) if C else 0
         if d.get("mat"):            # 물질을 쓰는 냉각기 (수소): 있는 만큼만
             필요물질 = d["use"] * u * 시간
             if not A["공급"].get(c, {}).get(d["mat"]):
-                C, u = 0.0, 0.0
+                u = 0.0
             elif dt and 필요물질 > 0:
-                받음 = _꺼내기(s, A, c, d["mat"], 필요물질)
-                r = 받음 / 필요물질
-                C, u = C * r, u * r
+                u *= _꺼내기(s, A, c, d["mat"], 필요물질) / 필요물질
             elif not dt and _재고(s, A, c, d["mat"]) <= 0:
-                C, u = 0.0, 0.0
-        일.append((d["pw"] * u, 대상, min(합, C)))
+                u = 0.0
+        r = (C * u / 합) if 합 > 0 else 0
+        일.append((d["pw"] * u, [(cc, x * min(1.0, r)) for cc, x in w]))
     for m, v in A["망"].items():
-        if not v["src"]:
+        if not v["src"] or m not in 열판["망칸"]:
             continue
-        합 = sum(열[j] for j in v["use"])
+        w = 원함(열판["망칸"][m])
+        합 = sum(x for _, x in w)
         C = sum(DEFS[bs[p]["k"]]["C"] for p in v["src"]) * 배율 * v["eff"]
         pw = sum(DEFS[bs[p]["k"]]["pw"] for p in v["src"])
         u = min(1.0, 합 / C) if C else 0
-        일.append((pw * u, v["use"], min(합, C)))
-    냉각전기 = sum(w for w, _, _ in 일)
+        r = (C * u / 합) if 합 > 0 else 0
+        일.append((pw * u, [(cc, x * min(1.0, r)) for cc, x in w]))
+    냉각전기 = sum(w for w, _ in 일)
     # 4. 전기 쓰기: 냉각 → 채굴 → 저장/판매
     용량 = sum(DEFS[bs[i]["k"]]["cap"] for i in A["쓰는배터리"])
     e = 들어옴 * 시간
@@ -545,21 +629,35 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
             벌이 = 판 * 값
             s["st"]["sold"] += 판
         s["st"]["made"] += 들어옴 * 시간
-    냉각 = [0.0] * n
-    for _, 대상, 줄 in 일:
-        합 = sum(열[j] for j in 대상)
-        if 합 > 0:
-            for j in 대상:
-                냉각[j] += 줄 * 냉각율 * 열[j] / 합
+    # 5. 공간 열: 건물 열을 자기 칸에 넣고, 옆 칸으로 퍼지고, 바깥으로 빠지고, 냉각이 뺌
+    N = 열판["N"]
+    들열 = [0.0] * N
+    for i, 칸 in enumerate(열판["건물칸"]):
+        if 열[i] and 칸:
+            q = 열[i] / len(칸)
+            for c in 칸:
+                들열[c] += q
+    뺌 = [0.0] * N
+    for _, 목록 in 일:
+        for c, x in 목록:
+            뺌[c] += x * 냉각율
+    흐름 = [들열[c] - 뺌[c] - 열판["k"][c] * (T[c] - 주변온도) for c in range(N)]
+    for a, b2, g in 열판["이웃"]:
+        f = g * (T[a] - T[b2])
+        흐름[a] -= f
+        흐름[b2] += f
+    변화 = [흐름[c] / 용량칸[c] for c in range(N)]          # ℃/초
+    if dt:
+        for c in range(N):
+            T[c] = max(주변온도, T[c] + 변화[c] * dt)
     터짐 = []
     최대 = 최대내구(s)
-    k = 1 - math.exp(-dt / 열시간초) if dt else 0
     for i, b in enumerate(bs):
         d = DEFS[b["k"]]
-        순열 = max(0.0, 열[i] - 냉각[i])
-        평형 = 주변온도 + 순열 / d["P"] * (d["Tmax"] - 주변온도)
+        칸 = 열판["건물칸"][i]
+        if 칸:
+            b["T"] = sum(T[c] for c in 칸) / len(칸)
         if dt:
-            b["T"] += (평형 - b["T"]) * k
             if b["T"] > d["Tmax"]:
                 넘음 = (b["T"] - d["Tmax"]) / (d["Tmax"] - 주변온도)
                 b["d"] -= 최대 * 과열피해_분당 / 100 * min(넘음, 3) * dt / 60
@@ -569,7 +667,8 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
                 터짐.append(i)
         if 기록:
             s["out"][str(b["id"])] = {"kw": round(출력[i], 3), "sent": round(보낸[i], 3), "load": round(부하.get(i, 0), 3),
-                                      "heat": round(열[i], 3), "cool": round(냉각[i], 3), "eq": round(평형, 1), "why": 상태[i]}
+                                      "heat": round(열[i], 3), "cool": round(sum(뺌[c] for c in 칸), 3),
+                                      "rate": round(sum(변화[c] for c in 칸) / len(칸) * 60, 2) if 칸 else 0, "why": 상태[i]}
     if 기록:
         s["out"]["_"] = {"in": round(들어옴, 3), "cap": 용량, "coolkw": round(냉각전기, 3), "coolrate": round(냉각율, 3), "minekw": 채굴kw,
                          "wind": round(풍, 3), "sun": round(해, 3), "price": round(값, 1)}
@@ -586,10 +685,14 @@ def _터뜨리기(s, 목록, t):
         b = bs[i]
         d = DEFS[b["k"]]
         _이벤트(s, "boom", f"💥 {d['name']}({b['x']},{b['y']})이(가) " + ("과부하로 박살났어요" if d["cat"] == "trans" and b["T"] <= d["Tmax"] else "과열로 터졌어요"), t)
+        hf = s.get("hf")
+        if hf:
+            for y in range(max(0, b["y"] - 1), min(hf["h"], b["y"] + d["h"] + 1)):
+                for x in range(max(0, b["x"] - 1), min(hf["w"], b["x"] + d["w"] + 1)):
+                    hf["t"][y * hf["w"] + x] += 폭발열
         for j, o in enumerate(bs):
             if j not in 없앨 and _거리(b, o) <= 1:
                 o["d"] -= 최대 * 폭발피해
-                o["T"] += 40
                 if o["d"] <= 0:
                     없앨.add(j)
                     _이벤트(s, "boom", f"💥 {DEFS[o['k']]['name']}({o['x']},{o['y']})이(가) 옆 폭발에 휘말려 부서졌어요", t)
@@ -597,7 +700,7 @@ def _터뜨리기(s, 목록, t):
 
 
 def 계산(s, 끝, 채굴kw):
-    """s['t'] → 끝 까지 진행. 번 돈(원, 소수)"""
+    """s['t'] → 끝 까지 진행. 번 돈(원, 소수). 공간 열(s['hf'])은 0.01℃ 로 반올림해 둠"""
     if 끝 - s["t"] > 최대따라잡기초:
         s["t"] = 끝 - 최대따라잡기초
     A = 분석(s)
@@ -612,6 +715,8 @@ def 계산(s, 끝, 채굴kw):
             A = 분석(s)
     s["out"] = {}
     _걸음(s, A, s["t"], 0, 채굴kw, 기록=True)
+    if s.get("hf"):
+        s["hf"]["t"] = [round(x, 2) for x in s["hf"]["t"]]
     return 벌이
 
 
