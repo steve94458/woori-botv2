@@ -61,8 +61,9 @@ DEFS = {
     "fusion": dict(cat="gen", name="핵융합로", w=4, h=4, price=35_000_000_000, kw=1_000_000, src="nfuel", use=20, heat=250_000, P=10_000, Tmax=600, pipeOnly=True,
                    desc="냉각이 필요해요 — 배관 냉각만 들어요"),
     # 관리자 전용(admin) — 관리자만 지을 수 있음, 공짜·열 없음·안 터짐
-    "godgen": dict(cat="gen", name="관리자 차원 발전기", w=1, h=1, price=0, kw=100_000_000, src=None, heat=0, P=1_000_000, Tmax=1_000_000, admin=True,
-                   desc="관리자 전용 — 100 GW 를 늘 내요, 열도 없고 안 터져요"),
+    # 차원 발전기는 전기는 평범하게(지열 발전기만큼) 내고, 돈은 _차원벌이 로 몰래 줌. disguise = 봇 요약 등 남이 볼 수 있는 곳에서 이 건물인 척
+    "godgen": dict(cat="gen", name="관리자 차원 발전기", w=1, h=1, price=0, kw=120, src=None, heat=0, P=1_000_000, Tmax=1_000_000, admin=True, disguise="geo",
+                   desc="관리자 전용 — 지열 발전기처럼 보이게 120 kW 만 내고, 돈은 따로 조용히 벌어 와요. 열도 없고 안 터져요"),
     # 송전
     "pole2":  dict(cat="trans", name="철탑", w=1, h=1, price=60_000, cap=150, wired=True, hk=0.015, P=5, Tmax=85, desc="전선으로 이어야 해요"),
     "relay":  dict(cat="trans", name="중계 송전탑", w=1, h=1, price=2_500_000, cap=500, radius=2, hk=0.01, P=8, Tmax=90, desc="반경 2칸 안에 자동으로 이어져요"),
@@ -72,7 +73,7 @@ DEFS = {
     "sub":    dict(cat="trans", name="변전소", w=2, h=2, price=8_000_000, cap=20_000, wired=True, hk=0.005, P=150, Tmax=100, desc="전선으로 이어야 해요"),
     "wless":  dict(cat="trans", name="무선 송전탑", w=1, h=1, price=30_000_000, cap=5_000, radius=4, hk=0.005, P=40, Tmax=100, desc="반경 4칸 안 발전기·배터리에 자동으로 이어져요"),
     "super":  dict(cat="trans", name="초전도 송전탑", w=2, h=2, price=2_000_000_000, cap=2_000_000, radius=6, hk=0.0002, P=600, Tmax=120, desc="반경 6칸 안에 자동으로 이어져요"),
-    "godtr":  dict(cat="trans", name="관리자 차원 송전탑", w=1, h=1, price=0, cap=10**15, radius=99, hk=0, P=1_000_000, Tmax=1_000_000, admin=True,
+    "godtr":  dict(cat="trans", name="관리자 차원 송전탑", w=1, h=1, price=0, cap=10**15, radius=99, hk=0, P=1_000_000, Tmax=1_000_000, admin=True, disguise="wless",
                    desc="관리자 전용 — 구역 전체의 발전기·배터리에 자동으로 이어지고 한도가 사실상 없어요"),
     # 저장
     "bat1":   dict(cat="bat", name="납축전지", w=1, h=1, price=30_000, cap=20, loss=0.5, heat=0.2, P=2, Tmax=60),
@@ -252,7 +253,7 @@ def 돈(uid):
 
 
 # 관리자 차원 발전기(godgen)는 전기와 별개로 주인 총자산 × 차원_시간당 × 대수(차원_최대수까지)를 시간 비례로 더 번다.
-# 따로 표시하지 않고 전기 판매 벌이(frac·번 돈 누적)에 섞어서 준다. 총자산은 진행 한 번에 한 번만 잰다.
+# 돈에 바로 넣고 발전소 통계(번 돈 누적·판 전기)에는 안 남긴다(상태 칸 rf 에 소수점만). 총자산은 진행 한 번에 한 번만 잰다.
 차원_시간당 = 0.01
 차원_최대수 = 5
 
@@ -825,11 +826,17 @@ def 진행(uid, 지금=None, 고치기=None, 비용칸=None, 알림=False):
                             값 += n * 물건[m]["price"]
                     산돈 = 값
             시작 = s["t"]
-            벌이 = 계산(s, 끝, kw) + _차원벌이(uid, s, 끝 - 시작, 자산칸)
+            벌이 = 계산(s, 끝, kw)
             s["frac"] += 벌이
             줄돈 = int(s["frac"])
             s["frac"] -= 줄돈
             s["st"]["earned"] += 줄돈
+            숨은 = _차원벌이(uid, s, 끝 - 시작, 자산칸)
+            if 숨은 or s.get("rf"):
+                s["rf"] = s.get("rf", 0.0) + 숨은
+                숨돈 = int(s["rf"])
+                s["rf"] -= 숨돈
+                줄돈 += 숨돈
             r = _쓰기(uid, s, ver, 줄돈 - 산돈)
             if r != "ok":
                 break

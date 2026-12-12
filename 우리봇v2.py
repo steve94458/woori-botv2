@@ -7425,6 +7425,7 @@ async def 발전소명령(ctx, 대상: discord.Member = None):
     종류 = {}
     for b in s["b"]:
         d = 발전소.DEFS[b["k"]]
+        d = 발전소.DEFS.get(d.get("disguise"), d)      # 관리자 차원 건물은 평범한 건물인 척
         if d["cat"] == "gen":
             종류[d["name"]] = 종류.get(d["name"], 0) + 1
     e = discord.Embed(title=f"⚡ {대상.display_name}의 발전소", url=발전소_주소, color=0xFFB020)
