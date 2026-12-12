@@ -94,7 +94,11 @@ input.n { width: 90px; background: var(--surface-2); border: 1px solid var(--lin
 .toast div { background: rgba(20,25,35,.96); border: 1px solid var(--hot); padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 14px; animation: fade 3.6s forwards; max-width: 90vw; }
 @keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 .ghost { position: fixed; pointer-events: none; z-index: 60; font-size: 26px; transform: translate(-50%, -50%); }
-@media (max-width: 980px) { .main { grid-template-columns: 1fr; } .pal { max-height: 340px; } }
+.zoom { display: inline-flex; gap: 4px; align-items: center; }
+.zoom .muted { min-width: 34px; text-align: center; }
+.main > div { min-width: 0; }
+.board { max-height: 80vh; }
+@media (max-width: 980px) { .main { grid-template-columns: minmax(0, 1fr); } .pal { max-height: 340px; } .board { max-height: 72vh; padding: 4px; } }
 @media (max-width: 760px) { header { padding: 10px 14px; gap: 10px; } .wrap { padding: 0 8px; } .stat { min-width: 0; flex: 1 1 40%; padding: 6px 10px; } .stat .v { font-size: 15px; white-space: normal; } }
 </style>
 </head>
@@ -167,7 +171,7 @@ async function refresh(first) {
     me = j.name; ST = j;
     $("loginBox").innerHTML = `<span class="muted">${esc(me)}</span>`;
     if (first || !$("cv")) layout();
-    render();
+    render(true);
   } catch (e) { if (first) $("app").innerHTML = `<p class="warn">${esc(e.message)}</p>`; }
 }
 function intro() {
@@ -198,9 +202,12 @@ function layout() {
   addEventListener("resize", () => { sizeCanvas(); draw(); });
 }
 
-function render() {
+function render(periodic) {
   if (!ST || !$("cv")) return;
-  renderStats(); renderTools(); renderTabs(); renderSel(); sizeCanvas(); draw();
+  const a = document.activeElement, typing = periodic && a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && ($("tabBody").contains(a) || $("selCard").contains(a));
+  renderStats();
+  if (!typing) { renderTools(); renderTabs(); renderSel(); }
+  sizeCanvas(); draw(); renderZoom();
 }
 
 function renderStats() {
@@ -222,6 +229,7 @@ function renderTools() {
   const modes = ST.admin ? MODES.concat([["temp", "🌡️ 온도 바꾸기 (관리자)"]]) : MODES;
   $("tools").innerHTML = modes.map(([m, t]) => `<button class="btn ${mode === m ? "on" : ""}" data-m="${m}">${t}</button>`).join("") +
     `<span class="sep"></span><button class="btn ${overlay.heat ? "on" : ""}" id="tHeat">🌡️ 열 지도</button>` +
+    `<span class="zoom"><button class="btn" id="zOut" title="축소">－</button><span class="muted" id="zLab"></span><button class="btn" id="zIn" title="확대">＋</button><button class="btn" id="zFit" title="판 전체가 보이게">맞춤</button></span>` +
     (buildKind ? `<span class="sep"></span><span class="muted">짓기: ${ICON[buildKind]} ${esc(D.defs[buildKind].name)} — 칸을 누르거나 끌어다 놓으세요 <button class="btn" id="tCancel">취소</button></span>` : "") +
     (mode === "wire" ? `<span class="muted">칸 하나 ${won(D.wire)}원 · 끌어서 그리세요</span>` : mode === "pipe" ? `<span class="muted">칸 하나 ${won(D.pipe)}원 · 다른 냉각재 배관이 닿으면 오염돼요</span>`
       : mode === "temp" ? `<span class="muted">끌어서 범위를 고르고 온도를 넣으세요</span>`
@@ -229,6 +237,8 @@ function renderTools() {
       : mode === "conv" ? `<span class="muted">칸 하나 ${won(D.conv)}원 · 물질 저장고 → 기계로 물질을 날라요</span>` : mode === "filter" ? `<span class="muted">컨베이어 칸을 눌러 분류기를 놓거나 고치세요 (${won(D.filter)}원)</span>` : "");
   $("tools").querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { mode = b.dataset.m; buildKind = null; if (mode !== "filter") selFilter = null; if (mode !== "temp") selTemp = null; renderTools(); renderSel(); draw(); });
   $("tHeat").onclick = () => { overlay.heat = !overlay.heat; renderTools(); draw(); };
+  $("zIn").onclick = () => setZoom((zoom || autoZoom()) * 1.4); $("zOut").onclick = () => setZoom((zoom || autoZoom()) / 1.4); $("zFit").onclick = () => setZoom(1);
+  renderZoom();
   $("tHeat").title = "칸마다 공간 온도를 보여 줘요 — 아주 차가우면 보라, 보통이면 초록, 뜨거우면 빨강";
   if ($("tCancel")) $("tCancel").onclick = () => { buildKind = null; renderTools(); renderTabs(); draw(); };
   $("legend").innerHTML = `<span><i style="background:#E8C547"></i>전선</span><span><i style="background:#B07A45"></i>컨베이어</span>` + Object.entries(FLUID).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join("") +
@@ -242,7 +252,10 @@ function renderTabs() {
   $("tabs").innerHTML = TABS.map(([k, t]) => `<button data-t="${k}" aria-pressed="${tab === k}">${t}</button>`).join("");
   $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { tab = b.dataset.t; renderTabs(); });
   const f = { build: tabBuild, power: tabPower, store: tabStore, up: tabUp, log: tabLog }[tab];
+  const same = renderTabs.last === tab, keepS = same ? [...$("tabBody").querySelectorAll(".pal, .ev")].map((e) => e.scrollTop) : [];
   $("tabBody").innerHTML = f();
+  renderTabs.last = tab;
+  if (same) $("tabBody").querySelectorAll(".pal, .ev").forEach((e, i) => { if (keepS[i] != null) e.scrollTop = keepS[i]; });
   if (tab === "build") bindPalette();
   if (tab === "power") {
     const r = $("keep"); r.oninput = () => $("keepV").textContent = r.value + "%"; r.onchange = () => act("keep", { v: +r.value });
@@ -420,10 +433,26 @@ function renderFilter(c) {
 }
 
 // ---------------------------------------------------------------- 격자 그리기
+// 확대: zoom = 화면 너비에 맞춘 칸 크기의 몇 배 (null = 자동 — 폰 22px·PC 18px 이상). 넓으면 판이 스크롤되고 빈 칸을 끌거나 두 손가락으로 옮김
+let zoom = null;
+try { const z = +localStorage.getItem("power_zoom"); if (z > 0) zoom = z; } catch (e) {}
+const ZOOM_MIN = 1, ZOOM_MAX = 8;
+function fitCell() { const [W] = ST.size; return Math.max(4, Math.min(44, ($("board").clientWidth - 18) / W)); }
+function autoZoom() { return Math.max(1, (matchMedia("(pointer: coarse)").matches ? 22 : 18) / fitCell()); }
+function setZoom(z, ax, ay) {   // ax, ay = 고정할 화면 점 (board 안 좌표)
+  const box = $("board"), old = cell;
+  zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+  try { localStorage.setItem("power_zoom", zoom); } catch (e) {}
+  if (ax == null) { ax = box.clientWidth / 2; ay = box.clientHeight / 2; }
+  const cx = (box.scrollLeft + ax) / old, cy = (box.scrollTop + ay) / old;
+  sizeCanvas(); draw();
+  box.scrollLeft = cx * cell - ax; box.scrollTop = cy * cell - ay;
+  renderZoom();
+}
+function renderZoom() { if ($("zLab")) $("zLab").textContent = Math.round(cell) + "px"; }
 function sizeCanvas() {
-  const [W, H] = ST.size, cv = $("cv"), box = $("board");
-  const avail = box.clientWidth - 18;
-  cell = Math.max(matchMedia("(pointer: coarse)").matches ? 22 : 18, Math.min(44, Math.floor(avail / W)));
+  const [W, H] = ST.size, cv = $("cv");
+  cell = Math.max(4, Math.min(64, Math.floor(fitCell() * (zoom || autoZoom()))));
   const dpr = Math.min(2, devicePixelRatio || 1);
   cv.style.width = W * cell + "px"; cv.style.height = H * cell + "px";
   cv.width = Math.round(W * cell * dpr); cv.height = Math.round(H * cell * dpr);
@@ -616,9 +645,20 @@ function place(k, c) {
   if (ST.money < d.price) return toast("돈이 모자라요");
   act("build", { k, x, y }).then((ok) => { if (ok) { const nb = ST.s.b[ST.s.b.length - 1]; sel = nb && nb.k === k ? nb.id : sel; renderSel(); draw(); } });
 }
+const touches = new Map();   // 화면에 닿은 손가락 (두 손가락 = 옮기기·확대)
+let pinch = null;
+function pinchInfo() { const p = [...touches.values()]; return { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) }; }
 function bindCanvas() {
   const cv = $("cv");
   cv.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size >= 2) {   // 두 번째 손가락: 하던 것 취소하고 옮기기·확대
+      e.preventDefault();
+      drag = null; hover = null; $("ghost").hidden = true;
+      const box = $("board"), m = pinchInfo();
+      pinch = { ...m, sl: box.scrollLeft, st: box.scrollTop, z: zoom || autoZoom() };
+      draw(); return;
+    }
     const c = cellAt(e); if (!c) return;
     e.preventDefault();
     if (buildKind) { drag = { kind: "tap", id: e.pointerId }; hover = c; draw(); return; }
@@ -636,10 +676,30 @@ function bindCanvas() {
     }
     const b = occ().get(c.y * D.maxw + c.x);
     sel = b ? b.id : null; renderSel(); draw();
-    if (b) { cv.setPointerCapture(e.pointerId); drag = { kind: "move", bid: b.id, start: c, moved: false }; }
+    cv.setPointerCapture(e.pointerId);
+    if (b) drag = { kind: "move", bid: b.id, start: c, moved: false };
+    else { const box = $("board"); drag = { kind: "pan", sx: e.clientX, sy: e.clientY, sl: box.scrollLeft, st: box.scrollTop }; }   // 빈 칸을 끌면 판 옮기기
   });
+  const up = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
+  addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  $("board").addEventListener("wheel", (e) => {   // Ctrl+휠 = 확대
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const r = $("board").getBoundingClientRect();
+    setZoom((zoom || autoZoom()) * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
   addEventListener("pointermove", (e) => {
     if (!ST || !$("cv")) return;
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && touches.size >= 2) {
+      const m = pinchInfo(), box = $("board"), r = box.getBoundingClientRect();
+      const z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, pinch.z * m.d / Math.max(1, pinch.d)));
+      if (Math.abs(z - (zoom || autoZoom())) > 0.02) setZoom(z, m.x - r.left, m.y - r.top);
+      box.scrollLeft += pinch.x - m.x; box.scrollTop += pinch.y - m.y;
+      pinch.x = m.x; pinch.y = m.y;
+      return;
+    }
+    if (drag && drag.kind === "pan") { const box = $("board"); box.scrollLeft = drag.sl - (e.clientX - drag.sx); box.scrollTop = drag.st - (e.clientY - drag.sy); return; }
     const c = cellAt(e);
     if (drag && drag.kind === "palette") {
       if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
@@ -658,6 +718,7 @@ function bindCanvas() {
   addEventListener("pointerup", (e) => {
     if (!drag) return;
     const d = drag, c = $("cv") ? cellAt(e) : null; drag = null; $("ghost").hidden = true;
+    if (d.kind === "pan") return;
     if (d.kind === "rect" && d.temp) {
       selTemp = { x1: Math.min(d.a.x, d.b.x), x2: Math.max(d.a.x, d.b.x), y1: Math.min(d.a.y, d.b.y), y2: Math.max(d.a.y, d.b.y), T: selTemp && selTemp.T, pin: selTemp && selTemp.pin };
       sel = null; selFilter = null; overlay.heat = true; renderTools(); renderSel(); draw(); return;
