@@ -1286,6 +1286,9 @@ async def on_ready():
         발전소루프.start()
     if not 무한돈채우기.is_running():
         무한돈채우기.start()
+    if not GC관리.is_running():
+        print(f"[{datetime.now()}] GC 얼리기 {GC얼리기():.0f}ms — 그 뒤 2세대 정리는 새 객체만 훑음")
+        GC관리.start()
     서버감시시작(bot, 알림받을사람=[100000000000000020], 관리자역할={관리자, 부관리자})
     tools.봇 = bot
     tools.기본_프롬프트 = 기본_프롬프트
@@ -4360,6 +4363,43 @@ if discord.__version__ == "2.7.1":                 # 다른 버전이면 _do_run
     discord.voice_client.AudioPlayer = 음악플레이어
 else:
     print(f"[음악] discord.py {discord.__version__} — 음악플레이어 패치 안 함 (2.7.1 기준)")
+
+# ── GC 멈춤 줄이기 (2026-12-12) ──────────────────────────────────────────
+# 남은 0.1초쯤 끊김(곡마다 0~2번)의 원인: 파이썬 GC 의 2세대 정리가 힙 전체를 훑는 동안 GIL 을 쥐어서 보내는 스레드도 멈춤
+# (봇 모듈만 불러도 한 번에 약 60ms, 실제 봇은 더 큼). 켤 때 살아 있는 객체를 gc.freeze() 로 정리 대상에서 빼고,
+# 음악이 안 나올 때만 `GC_정리분` 마다 풀어서 한 번 정리하고 다시 얼림. `GC_기록ms` 넘게 걸린 정리는 로그에 남김.
+import gc
+GC_정리분 = 20
+GC_기록ms = 30
+_gc시작 = [0.0]
+
+
+def _gc재기(단계, 정보):
+    if 단계 == "start":
+        _gc시작[0] = time.perf_counter()
+    else:
+        걸림 = (time.perf_counter() - _gc시작[0]) * 1000
+        if 걸림 >= GC_기록ms:
+            print(f"[{datetime.now()}] GC {정보.get('generation')}세대 정리 {걸림:.0f}ms (음악 끊김 원인일 수 있음)")
+
+
+gc.callbacks.append(_gc재기)
+
+
+def GC얼리기():
+    t = time.perf_counter()
+    gc.unfreeze()
+    gc.collect()
+    gc.freeze()
+    return (time.perf_counter() - t) * 1000
+
+
+@tasks.loop(minutes=GC_정리분)
+async def GC관리():
+    if any(음악재생중(vc) for vc in bot.voice_clients):
+        return          # 노래 중엔 안 함 (정리 자체가 끊김을 만드니까)
+    GC얼리기()
+
 
 _다음소리 = None                                 # (곡, 미리읽은소리) — 다음 곡을 미리 만들어 둔 것
 
