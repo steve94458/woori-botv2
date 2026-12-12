@@ -251,6 +251,29 @@ def 돈(uid):
         return 0
 
 
+# 관리자 차원 발전기(godgen)는 전기와 별개로 주인 총자산 × 차원_시간당 × 대수(차원_최대수까지)를 시간 비례로 더 번다.
+# 따로 표시하지 않고 전기 판매 벌이(frac·번 돈 누적)에 섞어서 준다. 총자산은 진행 한 번에 한 번만 잰다.
+차원_시간당 = 0.01
+차원_최대수 = 5
+
+
+def _차원자산(uid, 칸):
+    if "v" not in 칸:
+        try:
+            with 잠금:
+                칸["v"] = max(0, int(tools.총자산(uid)["합계"]))
+        except Exception:
+            칸["v"] = 0
+    return 칸["v"]
+
+
+def _차원벌이(uid, s, 초, 칸):
+    n = min(차원_최대수, sum(1 for b in s["b"] if b["k"] == "godgen"))
+    if not n or 초 <= 0:
+        return 0.0
+    return _차원자산(uid, 칸) * 차원_시간당 * n * 초 / 3600
+
+
 def 채굴kW(uid):
     with 잠금:
         tools.cursor.execute(
@@ -783,6 +806,7 @@ def 진행(uid, 지금=None, 고치기=None, 비용칸=None, 알림=False):
         if s is None:
             s, ver = 새상태(지금), -1
         kw = 채굴kW(uid)
+        자산칸 = {}
         # 자동 구매는 조각마다 따로 저장 (돈이 모자라면 산 만큼만)
         while s["t"] < 지금 - 1e-6:
             끝 = min(지금, s["t"] + 조각초)
@@ -800,7 +824,8 @@ def 진행(uid, 지금=None, 고치기=None, 비용칸=None, 알림=False):
                             s["b"][st]["inv"][m] = s["b"][st]["inv"].get(m, 0.0) + n
                             값 += n * 물건[m]["price"]
                     산돈 = 값
-            벌이 = 계산(s, 끝, kw)
+            시작 = s["t"]
+            벌이 = 계산(s, 끝, kw) + _차원벌이(uid, s, 끝 - 시작, 자산칸)
             s["frac"] += 벌이
             줄돈 = int(s["frac"])
             s["frac"] -= 줄돈
