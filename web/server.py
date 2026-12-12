@@ -14,6 +14,7 @@ import os
 import sys
 import time
 import secrets
+import shutil
 import threading
 import asyncio
 from datetime import date, datetime, timedelta
@@ -1986,6 +1987,224 @@ async def 통통볼기록저장(request: Request):
         tools.conn.commit()
     최고 = _조회("SELECT ms FROM bounce_records WHERE user_id = ? AND level = ?", (uid, 판))[0][0]
     return {"ok": True, "best": 최고, "top": _통통볼내표(_통통볼순위(판), uid).get(str(판), [])}
+
+
+# ---------- 통통볼 유저 맵 ----------
+# 맵은 bounce.html 과 같은 문자 지도 14줄 × 24칸. 올리기·기록은 플레이 입력(replay)을 통통볼검증.js(node, html 의 물리 그대로)로
+# 다시 돌려 정말 깨지는지 본다 — 만든 사람이 한 번 깨야 올라가고, 기록 시간도 서버가 다시 잰 값.
+통통볼_맵글자 = set(".#%^><x*o=")
+통통볼_맵최대 = 30            # 1인
+통통볼_이름최대 = 20
+통통볼_힌트최대 = 60
+통통볼_검증js = os.path.join(os.path.dirname(os.path.abspath(__file__)), "통통볼검증.js")
+_통통볼플레이 = {}             # (사람, 맵) → 마지막으로 센 시각
+
+with _db락:
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS bounce_maps (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, name TEXT, "
+                         "hint TEXT, map TEXT, created TEXT, updated TEXT, plays INTEGER DEFAULT 0, author_ms INTEGER)")
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS bounce_map_records (map_id INTEGER, user_id TEXT, ms INTEGER, deaths INTEGER, "
+                         "at TEXT, PRIMARY KEY (map_id, user_id))")
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS bounce_map_likes (map_id INTEGER, user_id TEXT, PRIMARY KEY (map_id, user_id))")
+    tools.conn.commit()
+
+
+def _통통볼맵검사(줄들):
+    if not isinstance(줄들, list) or len(줄들) != 14 or any(not isinstance(z, str) or len(z) != 24 for z in 줄들):
+        return "맵 크기가 잘못됐어요."
+    글 = "".join(줄들)
+    if set(글) - 통통볼_맵글자:
+        return "맵에 모르는 칸이 있어요."
+    if 글.count("o") != 1:
+        return "시작 위치(공)를 하나 놓아 주세요."
+    if not 1 <= 글.count("*") <= 30:
+        return "별은 1~30개여야 해요."
+    if 글.count("%") > 30:
+        return "부서지는 블록은 30개까지예요."
+    return None
+
+
+async def _통통볼검증(줄들, 리플레이):
+    if not isinstance(리플레이, list) or not 1 <= len(리플레이) <= 20000:
+        return None
+    node = shutil.which("node") or "/usr/bin/node"
+    try:
+        p = await asyncio.create_subprocess_exec(node, 통통볼_검증js, stdin=asyncio.subprocess.PIPE,
+                                                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        out, _ = await asyncio.wait_for(p.communicate(json.dumps({"map": 줄들, "replay": 리플레이}).encode()), 15)
+        r = json.loads(out or b"{}")
+    except Exception as e:
+        print(f"[{datetime.now()}] 통통볼 검증 실패: {e!r}")
+        return None
+    return r.get("ms") if r.get("ok") else None
+
+
+def _통통볼맵줄(row, 내):
+    id_, uid, 이름, 힌트, 맵, 만든, 플레이, 작가, 깸, 좋아요, 좋아함, 일등이름, 일등ms = row
+    return {"id": id_, "name": 이름, "hint": 힌트 or "", "map": 맵.split("\n"), "created": 만든, "plays": 플레이,
+            "author": 작가 or "익명", "mine": uid == 내, "clears": 깸, "likes": 좋아요, "liked": bool(좋아함),
+            "best": {"name": 일등이름 or "익명", "ms": 일등ms} if 일등ms is not None else None}
+
+
+_통통볼맵SQL = ("SELECT m.id, m.user_id, m.name, m.hint, m.map, m.created, m.plays, u.name, "
+               "(SELECT COUNT(*) FROM bounce_map_records r WHERE r.map_id = m.id), "
+               "(SELECT COUNT(*) FROM bounce_map_likes l WHERE l.map_id = m.id), "
+               "(SELECT COUNT(*) FROM bounce_map_likes l WHERE l.map_id = m.id AND l.user_id = ?), "
+               "(SELECT u2.name FROM bounce_map_records r JOIN users u2 ON u2.user_id = r.user_id WHERE r.map_id = m.id ORDER BY r.ms, r.at LIMIT 1), "
+               "(SELECT MIN(r.ms) FROM bounce_map_records r WHERE r.map_id = m.id) "
+               "FROM bounce_maps m LEFT JOIN users u ON u.user_id = m.user_id ")
+
+
+@app.get("/api/bounce/maps")
+def 통통볼맵목록(request: Request, sort: str = "new", mine: int = 0):
+    user = request.session.get("user")
+    내 = str(user["id"]) if user else ""
+    순서 = {"new": "m.id DESC", "popular": "m.plays DESC, m.id DESC",
+           "likes": "(SELECT COUNT(*) FROM bounce_map_likes l WHERE l.map_id = m.id) DESC, m.id DESC"}.get(sort, "m.id DESC")
+    조건, 인자 = ("WHERE m.user_id = ? ", (내, 내)) if mine and 내 else ("", (내,))
+    rows = _조회(_통통볼맵SQL + 조건 + f"ORDER BY {순서} LIMIT 120", 인자)
+    return {"loggedIn": bool(user), "maps": [_통통볼맵줄(r, 내) for r in rows],
+            "admin": bool(user and _소설관리자(user["id"])), "max": 통통볼_맵최대}
+
+
+@app.get("/api/bounce/maps/{map_id}")
+def 통통볼맵보기(request: Request, map_id: int):
+    user = request.session.get("user")
+    내 = str(user["id"]) if user else ""
+    rows = _조회(_통통볼맵SQL + "WHERE m.id = ?", (내, map_id))
+    if not rows:
+        raise HTTPException(status_code=404, detail="없는 맵이에요.")
+    d = _통통볼맵줄(rows[0], 내)
+    d["top"] = [{"name": n or "익명", "ms": ms, "me": u == 내} for u, n, ms in _조회(
+        "SELECT r.user_id, u.name, r.ms FROM bounce_map_records r LEFT JOIN users u ON u.user_id = r.user_id "
+        "WHERE r.map_id = ? ORDER BY r.ms, r.at LIMIT 10", (map_id,))]
+    나 = _조회("SELECT ms FROM bounce_map_records WHERE map_id = ? AND user_id = ?", (map_id, 내)) if 내 else []
+    d["myBest"] = 나[0][0] if 나 else None
+    return d
+
+
+@app.post("/api/bounce/maps")
+async def 통통볼맵올리기(request: Request):
+    """새로 올리기(id 없음) 또는 내 맵 고치기. replay = 만든 사람이 이 맵을 깬 입력."""
+    _쓰기요청_확인(request)
+    user = _로그인유저(request)
+    uid = str(user["id"])
+    _속도제한(("bounce-map", uid), 3)
+    try:
+        b = await request.json()
+        이름 = str(b.get("name") or "").strip()
+        힌트 = str(b.get("hint") or "").strip()
+        줄들 = b.get("map")
+        맵id = int(b["id"]) if b.get("id") else None
+    except Exception:
+        raise HTTPException(status_code=400, detail="잘못된 요청이에요.")
+    if not 1 <= len(이름) <= 통통볼_이름최대:
+        raise HTTPException(status_code=400, detail=f"이름은 1~{통통볼_이름최대}자로 써 주세요.")
+    if len(힌트) > 통통볼_힌트최대:
+        raise HTTPException(status_code=400, detail=f"힌트는 {통통볼_힌트최대}자까지예요.")
+    오류 = _통통볼맵검사(줄들)
+    if 오류:
+        raise HTTPException(status_code=400, detail=오류)
+    ms = await _통통볼검증(줄들, b.get("replay"))
+    if ms is None:
+        raise HTTPException(status_code=400, detail="직접 한 번 깬 기록이 있어야 올릴 수 있어요. 🧪 시험해 보기로 깨 주세요.")
+    맵글 = "\n".join(줄들)
+    지금 = datetime.now().isoformat(timespec="seconds")
+    with _db락:
+        if 맵id:
+            tools.cursor.execute("SELECT user_id, map FROM bounce_maps WHERE id = ?", (맵id,))
+            r = tools.cursor.fetchone()
+            if not r or r[0] != uid:
+                raise HTTPException(status_code=403, detail="내 맵만 고칠 수 있어요.")
+            tools.cursor.execute("UPDATE bounce_maps SET name = ?, hint = ?, map = ?, updated = ?, author_ms = ? WHERE id = ?",
+                                 (이름, 힌트, 맵글, 지금, ms, 맵id))
+            if r[1] != 맵글:     # 맵이 바뀌면 옛 기록은 의미가 없음
+                tools.cursor.execute("DELETE FROM bounce_map_records WHERE map_id = ?", (맵id,))
+        else:
+            tools.cursor.execute("SELECT COUNT(*) FROM bounce_maps WHERE user_id = ?", (uid,))
+            if tools.cursor.fetchone()[0] >= 통통볼_맵최대:
+                raise HTTPException(status_code=400, detail=f"맵은 한 사람당 {통통볼_맵최대}개까지예요. 안 쓰는 맵을 지워 주세요.")
+            tools.cursor.execute("INSERT INTO bounce_maps (user_id, name, hint, map, created, updated, author_ms) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                 (uid, 이름, 힌트, 맵글, 지금, 지금, ms))
+            맵id = tools.cursor.lastrowid
+        tools.cursor.execute(
+            "INSERT INTO bounce_map_records (map_id, user_id, ms, deaths, at) VALUES (?, ?, ?, 0, ?) "
+            "ON CONFLICT(map_id, user_id) DO UPDATE SET ms = excluded.ms, at = excluded.at WHERE excluded.ms < bounce_map_records.ms",
+            (맵id, uid, ms, 지금))
+        tools.conn.commit()
+    return {"ok": True, "id": 맵id, "ms": ms}
+
+
+@app.post("/api/bounce/maps/{map_id}/delete")
+def 통통볼맵지우기(request: Request, map_id: int):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    r = _조회("SELECT user_id FROM bounce_maps WHERE id = ?", (map_id,))
+    if not r:
+        raise HTTPException(status_code=404, detail="없는 맵이에요.")
+    if r[0][0] != uid and not _소설관리자(uid):
+        raise HTTPException(status_code=403, detail="내 맵만 지울 수 있어요.")
+    with _db락:
+        for 표 in ("bounce_map_records", "bounce_map_likes"):
+            tools.cursor.execute(f"DELETE FROM {표} WHERE map_id = ?", (map_id,))
+        tools.cursor.execute("DELETE FROM bounce_maps WHERE id = ?", (map_id,))
+        tools.conn.commit()
+    return {"ok": True}
+
+
+@app.post("/api/bounce/maps/{map_id}/play")
+def 통통볼맵플레이(request: Request, map_id: int):
+    user = request.session.get("user")
+    누구 = str(user["id"]) if user else (request.client.host if request.client else "?")
+    지금 = time.monotonic()
+    if 지금 - _통통볼플레이.get((누구, map_id), -1e9) > 600:      # 같은 사람은 10분에 한 번만 셈
+        _통통볼플레이[(누구, map_id)] = 지금
+        _실행("UPDATE bounce_maps SET plays = plays + 1 WHERE id = ?", (map_id,))
+    return {"ok": True}
+
+
+@app.post("/api/bounce/maps/{map_id}/like")
+def 통통볼맵좋아요(request: Request, map_id: int):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("bounce-like", uid), 0.5)
+    r = _조회("SELECT user_id FROM bounce_maps WHERE id = ?", (map_id,))
+    if not r:
+        raise HTTPException(status_code=404, detail="없는 맵이에요.")
+    if r[0][0] == uid:
+        raise HTTPException(status_code=400, detail="내 맵엔 좋아요를 못 눌러요.")
+    with _db락:
+        tools.cursor.execute("DELETE FROM bounce_map_likes WHERE map_id = ? AND user_id = ?", (map_id, uid))
+        if tools.cursor.rowcount == 0:
+            tools.cursor.execute("INSERT INTO bounce_map_likes (map_id, user_id) VALUES (?, ?)", (map_id, uid))
+            눌림 = True
+        else:
+            눌림 = False
+        tools.cursor.execute("SELECT COUNT(*) FROM bounce_map_likes WHERE map_id = ?", (map_id,))
+        수 = tools.cursor.fetchone()[0]
+        tools.conn.commit()
+    return {"ok": True, "liked": 눌림, "likes": 수}
+
+
+@app.post("/api/bounce/maps/{map_id}/record")
+async def 통통볼맵기록(request: Request, map_id: int):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("bounce", uid), 1)
+    try:
+        b = await request.json()
+        죽음 = max(0, min(100_000, int(b.get("deaths") or 0)))
+    except Exception:
+        raise HTTPException(status_code=400, detail="잘못된 기록이에요.")
+    r = _조회("SELECT map FROM bounce_maps WHERE id = ?", (map_id,))
+    if not r:
+        raise HTTPException(status_code=404, detail="없는 맵이에요.")
+    ms = await _통통볼검증(r[0][0].split("\n"), b.get("replay"))
+    if ms is None:
+        raise HTTPException(status_code=400, detail="기록을 확인하지 못했어요.")
+    _실행("INSERT INTO bounce_map_records (map_id, user_id, ms, deaths, at) VALUES (?, ?, ?, ?, ?) "
+         "ON CONFLICT(map_id, user_id) DO UPDATE SET ms = excluded.ms, deaths = excluded.deaths, at = excluded.at "
+         "WHERE excluded.ms < bounce_map_records.ms", (map_id, uid, ms, 죽음, datetime.now().isoformat(timespec="seconds")))
+    return {"ok": True, "ms": ms, **통통볼맵보기(request, map_id)}
 
 
 @app.get("/rocket")

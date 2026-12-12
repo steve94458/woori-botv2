@@ -87,6 +87,38 @@ canvas { display: block; width: 100%; height: 100%; border-radius: 12px; border:
 .toast { position: fixed; left: 50%; top: 74px; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
 .toast div { background: rgba(20,25,35,.96); border: 1px solid var(--hot); padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 14px; animation: fade 3.2s forwards; }
 @keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 유저 맵 */
+.tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.tabs button, .seg button { border: 0; background: none; color: var(--muted); font-weight: 700; padding: 5px 12px; border-radius: 8px; font-size: 14px; }
+.tabs button.on, .seg button.on { background: rgba(255,90,122,.16); color: var(--hot); }
+.umbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.seg { display: flex; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.chk { display: inline-flex; gap: 6px; align-items: center; color: var(--ink-2); font-size: 14px; }
+.mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.mcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px; text-align: left; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mcard:hover { border-color: var(--hot); }
+.mcard .nm { font-weight: 800; font-size: 15px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcard .by, .mcard .st { font-size: 12.5px; color: var(--ink-2); }
+.mcard .top1 { font-size: 12px; color: var(--muted); }
+canvas.th { height: auto; aspect-ratio: 24 / 14; border-radius: 8px; }
+.empty { padding: 30px; text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; }
+.detail { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; }
+.detail canvas.big { height: auto; aspect-ratio: 24 / 14; }
+.side { display: flex; flex-direction: column; gap: 8px; }
+.hintbox { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 14px; color: var(--ink-2); }
+.row2 { display: flex; gap: 8px; flex-wrap: wrap; }
+.rank.wide { max-width: none; margin: 4px 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+@media (max-width: 760px) { .detail { grid-template-columns: 1fr; } }
+.edrow { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.edrow input { flex: 1 1 200px; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; color: var(--ink); font: inherit; }
+.edrow input:focus { outline: none; border-color: var(--cyan); }
+.tools { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.tools button { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; font-size: 12px; color: var(--ink-2); min-width: 58px; }
+.tools button.on { border-color: var(--hot); background: rgba(255,90,122,.12); color: var(--ink); }
+.tools canvas { width: 28px; height: 28px; border: 0; border-radius: 4px; }
+.edstage canvas { cursor: crosshair; }
+.edinfo { margin-top: 6px; font-size: 13.5px; color: var(--ink-2); }
 </style>
 </head>
 <body>
@@ -418,8 +450,35 @@ const SFX = {
 };
 
 // ---------- 판 고르기 ----------
+const api = async (url, body) => {
+  const o = body === undefined ? { credentials: "same-origin" } : { method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-Requested-With": "uri-web" }, body: JSON.stringify(body) };
+  const r = await fetch(url, o);
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(j.detail || "요청이 실패했어요 (" + r.status + ")");
+  return j;
+};
+let tab = save.tab === "user" ? "user" : "base";
+let UM = { sort: "new", mine: false, maps: null, admin: false, max: 30 };
+
+function menuHead() {
+  return `<div class="title"><h1>🔴 통통볼</h1>
+      <div class="tabs"><button class="${tab === "base" ? "on" : ""}" data-tab="base">기본 판</button><button class="${tab === "user" ? "on" : ""}" data-tab="user">🛠️ 유저 맵</button></div>
+      <button class="btn" id="snd" style="margin-left:auto">${save.sound ? "🔊 소리 켬" : "🔈 소리 끔"}</button></div>`;
+}
+function bindHead() {
+  document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { tab = b.dataset.tab; save.tab = tab; keep(); showMenu(); });
+  $("snd").onclick = () => { save.sound = !save.sound; keep(); showMenu(); };
+}
+const LEGEND = `<div class="legend">
+        <span><i style="background:#3A475C"></i>블록</span><span><i style="background:#9A6A43"></i>부서짐 (한 번)</span>
+        <span><i style="background:var(--gold)"></i>스프링 (5칸)</span><span><i style="background:var(--cyan)"></i>대시 (벽까지)</span>
+        <span><i style="background:var(--bad)"></i>가시</span><span><i style="background:var(--gold);border-radius:50%"></i>별</span>
+      </div>`;
+
 function showMenu() {
-  stopGame();
+  stopGame(); closeEditor();
+  if (tab === "user") return showUserMaps();
   const cards = LEVELS.map((lv, i) => {
     const n = i + 1, best = save.best[n], top = (server.top[n] || [])[0];
     return `<button class="lv${best != null ? " done" : ""}" data-lv="${n}" ${unlocked(n) ? "" : "disabled"}>
@@ -428,49 +487,137 @@ function showMenu() {
       ${top ? `<span class="top1">🥇 ${esc(top.name)} ${fmt(top.ms)}</span>` : ""}</button>`;
   }).join("");
   const done = LEVELS.filter((_, i) => save.best[i + 1] != null).length;
-  $("app").innerHTML = `
-    <div class="title"><h1>🔴 통통볼</h1><span class="muted">${done} / ${LEVELS.length}판 깸 · 공은 멈추지 않고 계속 튀어</span>
-      <button class="btn" id="snd" style="margin-left:auto">${save.sound ? "🔊 소리 켬" : "🔈 소리 끔"}</button></div>
+  $("app").innerHTML = menuHead() + `
+    <div class="muted" style="margin:-6px 0 12px">${done} / ${LEVELS.length}판 깸 · 공은 멈추지 않고 계속 튀어</div>
     <div class="grid">${cards}</div>
     <div class="help">
       <b>조작</b> <span class="keys">← → 또는 A D 로 좌우 · R 다시 · Esc 목록 · Enter 다음 판</span><span class="touch">화면 아래 ◀ ▶ 버튼으로 좌우 · ↺ 다시</span><br>
       <b>목표</b> 판의 별을 전부 먹으면 클리어. 떨어지거나 가시에 닿으면 처음부터. 기록은 한 번에 깬 시간이고, ${me.loggedIn ? "로그인돼 있어서 순위에 올라가." : "로그인하면 순위에 올라가."}
-      <div class="legend">
-        <span><i style="background:#3A475C"></i>블록</span><span><i style="background:#9A6A43"></i>부서짐 (한 번)</span>
-        <span><i style="background:var(--gold)"></i>스프링 (5칸)</span><span><i style="background:var(--cyan)"></i>대시 (벽까지)</span>
-        <span><i style="background:var(--bad)"></i>가시</span><span><i style="background:var(--gold);border-radius:50%"></i>별</span>
+      ${LEGEND}
+    </div>`;
+  bindHead();
+  document.querySelectorAll(".lv").forEach((b) => b.onclick = () => startBase(+b.dataset.lv));
+}
+
+// ---------- 유저 맵 목록 ----------
+async function loadUserMaps() {
+  try {
+    const j = await api(`api/bounce/maps?sort=${UM.sort}&mine=${UM.mine ? 1 : 0}`);
+    UM.maps = j.maps; UM.admin = j.admin; UM.max = j.max;
+  } catch (e) { UM.maps = []; toast(e.message); }
+}
+function thumbHTML(i) { return `<canvas class="th" data-th="${i}"></canvas>`; }
+function drawThumbs(list) {
+  document.querySelectorAll("canvas[data-th]").forEach((cv) => {
+    const m = list[+cv.dataset.th]; if (!m) return;
+    drawMapStatic(cv, m.map, cv.clientWidth);
+  });
+}
+async function showUserMaps(reload = true) {
+  stopGame(); closeEditor();
+  const box = () => $("app").innerHTML = menuHead() + `
+    <div class="umbar">
+      <div class="seg">${[["new", "🆕 새 맵"], ["popular", "🔥 많이 한"], ["likes", "❤️ 좋아요"]].map(([k, t]) =>
+        `<button class="${UM.sort === k ? "on" : ""}" data-sort="${k}">${t}</button>`).join("")}</div>
+      <label class="chk"><input type="checkbox" id="umMine" ${UM.mine ? "checked" : ""} ${me.loggedIn ? "" : "disabled"}> 내 맵만</label>
+      <button class="btn primary" id="umNew" style="margin-left:auto">✏️ 맵 만들기</button>
+    </div>
+    ${UM.maps == null ? `<div class="muted">불러오는 중…</div>` : !UM.maps.length ? `<div class="empty">${UM.mine ? "아직 올린 맵이 없어." : "아직 올라온 맵이 없어. 첫 맵을 만들어 봐!"}</div>` :
+      `<div class="mgrid">${UM.maps.map((m, i) => `<button class="mcard" data-i="${i}">${thumbHTML(i)}
+        <span class="nm">${esc(m.name)}</span><span class="by">${esc(m.author)}${m.mine ? " · 내 맵" : ""}</span>
+        <span class="st">▶ ${m.plays} · ✅ ${m.clears} · ${m.liked ? "❤️" : "🤍"} ${m.likes}</span>
+        ${m.best ? `<span class="top1">🥇 ${esc(m.best.name)} ${fmt(m.best.ms)}</span>` : ""}</button>`).join("")}</div>`}
+    <div class="help"><b>유저 맵</b> 누구나 맵을 만들어 올릴 수 있어. 올리려면 만든 사람이 직접 한 번 깨야 해(기록은 서버가 플레이를 다시 돌려 확인). 맵을 고치면 그 맵 기록은 처음부터.${me.loggedIn ? "" : " 올리기·기록·좋아요는 로그인해야 돼."}</div>`;
+  if (reload || UM.maps == null) { UM.maps = null; box(); bindUM(); await loadUserMaps(); if (tab !== "user" || GM || ED) return; }
+  box(); bindUM(); drawThumbs(UM.maps || []);
+}
+function bindUM() {
+  bindHead();
+  document.querySelectorAll(".seg button").forEach((b) => b.onclick = () => { UM.sort = b.dataset.sort; showUserMaps(); });
+  $("umMine").onchange = (e) => { UM.mine = e.target.checked; showUserMaps(); };
+  $("umNew").onclick = () => openEditor(null);
+  document.querySelectorAll(".mcard").forEach((b) => b.onclick = () => showMapDetail(UM.maps[+b.dataset.i].id));
+}
+
+async function showMapDetail(id) {
+  stopGame(); closeEditor();
+  let m;
+  try { m = await api("api/bounce/maps/" + id); } catch (e) { toast(e.message); return showUserMaps(); }
+  history.replaceState(null, "", "bounce?m=" + id);
+  $("app").innerHTML = `
+    <div class="hud"><span class="nm">${esc(m.name)}</span><button class="btn" id="dBack">☰ 목록</button></div>
+    <div class="detail">
+      <canvas id="dCv" class="big"></canvas>
+      <div class="side">
+        <div class="muted">만든 사람 <b style="color:var(--ink)">${esc(m.author)}</b> · ${esc((m.created || "").slice(0, 10))}</div>
+        ${m.hint ? `<div class="hintbox">💬 ${esc(m.hint)}</div>` : ""}
+        <div class="muted">▶ ${m.plays}번 · ✅ ${m.clears}명 깸 · ⭐ ${m.map.join("").split("*").length - 1}개</div>
+        <div class="row2"><button class="btn primary" id="dPlay">▶ 플레이</button>
+          <button class="btn" id="dLike" ${me.loggedIn && !m.mine ? "" : "disabled"}>${m.liked ? "❤️" : "🤍"} ${m.likes}</button>
+          <button class="btn" id="dLink">🔗 링크</button></div>
+        ${m.mine || UM.admin ? `<div class="row2">${m.mine ? `<button class="btn" id="dEdit">✏️ 고치기</button>` : ""}<button class="btn" id="dDel">🗑️ 지우기</button></div>` : ""}
+        <div class="rank wide"><b>🏆 순위</b>${m.top.length ? m.top.map((t, i) => `<div class="${t.me ? "me" : ""}"><span>${i + 1}</span><span>${esc(t.name)}</span><span>${fmt(t.ms)}</span></div>`).join("")
+          : `<div class="muted">아직 기록이 없어</div>`}
+          ${m.myBest != null ? `<div class="muted" style="margin-top:4px">내 기록 ${fmt(m.myBest)}</div>` : ""}</div>
       </div>
     </div>`;
-  document.querySelectorAll(".lv").forEach((b) => b.onclick = () => startLevel(+b.dataset.lv));
-  $("snd").onclick = () => { save.sound = !save.sound; keep(); showMenu(); };
+  const cv = $("dCv"); drawMapStatic(cv, m.map, cv.clientWidth);
+  $("dBack").onclick = () => { history.replaceState(null, "", "bounce"); showUserMaps(); };
+  $("dPlay").onclick = () => startUser(m);
+  $("dLink").onclick = async () => {
+    const url = location.origin + location.pathname.replace(/bounce.*$/, "bounce") + "?m=" + m.id;
+    try { await navigator.clipboard.writeText(url); toast("링크를 복사했어"); } catch (e) { prompt("링크", url); }
+  };
+  $("dLike").onclick = async () => {
+    try { const j = await api(`api/bounce/maps/${m.id}/like`, {}); m.liked = j.liked; m.likes = j.likes; $("dLike").textContent = `${j.liked ? "❤️" : "🤍"} ${j.likes}`; }
+    catch (e) { toast(e.message); }
+  };
+  if ($("dEdit")) $("dEdit").onclick = () => openEditor(m);
+  if ($("dDel")) $("dDel").onclick = async () => {
+    if (!confirm(`'${m.name}' 맵을 지울까? 기록도 같이 없어져.`)) return;
+    try { await api(`api/bounce/maps/${m.id}/delete`, {}); toast("지웠어"); history.replaceState(null, "", "bounce"); showUserMaps(); }
+    catch (e) { toast(e.message); }
+  };
 }
 
 // ---------- 플레이 ----------
-let GM = null;   // 지금 판
+let GM = null;   // 지금 판 — spec: {kind: "base"|"user"|"test", n, id, name, hint, map}
 const input = { l: false, r: false, tl: false, tr: false };
 const dir = () => ((input.r || input.tr) ? 1 : 0) - ((input.l || input.tl) ? 1 : 0);
 
-function startLevel(n) {
-  stopGame();
-  const lv = LEVELS[n - 1];
+function startBase(n) { const lv = LEVELS[n - 1]; startPlay({ kind: "base", n, name: lv.name, hint: lv.hint, map: lv.map }); }
+function startUser(m) {
+  api(`api/bounce/maps/${m.id}/play`, {}).catch(() => {});
+  startPlay({ kind: "user", id: m.id, name: m.name, hint: m.hint, map: m.map, author: m.author, liked: m.liked, likes: m.likes, mine: m.mine });
+}
+function startPlay(spec) {
+  stopGame(); closeEditor();
+  const title = spec.kind === "base" ? `${spec.n}. ${esc(spec.name)}` : spec.kind === "test" ? `🧪 시험: ${esc(spec.name || "이름 없음")}` : `${esc(spec.name)} <span class="muted">by ${esc(spec.author)}</span>`;
   $("app").innerHTML = `
-    <div class="hud"><span class="nm">${n}. ${esc(lv.name)}</span>
+    <div class="hud"><span class="nm">${title}</span>
       <span class="chip" id="hStar"></span><span class="chip" id="hTime">0.00초</span><span class="chip" id="hDeath">💀 0</span>
-      <button class="btn" id="bRe" title="R">↺ 다시</button><button class="btn" id="bMenu" title="Esc">☰ 목록</button></div>
+      <button class="btn" id="bRe" title="R">↺ 다시</button><button class="btn" id="bMenu" title="Esc">${spec.kind === "test" ? "✏️ 편집" : "☰ 목록"}</button></div>
     <div class="playrow"><div class="stage" id="stage"><canvas id="cv"></canvas><div class="overlay" id="ov" hidden></div></div>
       <button class="pbtn l" id="pL" aria-label="왼쪽">◀</button><button class="pbtn r" id="pR" aria-label="오른쪽">▶</button></div>
-    <div class="hint" id="hint">${esc(lv.hint || "")}${PORTRAIT_TOUCH() ? `<br><span class="muted">폰은 가로로 돌리면 더 크게 보여</span>` : ""}</div>
+    <div class="hint" id="hint">${esc(spec.hint || "")}${PORTRAIT_TOUCH() ? `<br><span class="muted">폰은 가로로 돌리면 더 크게 보여</span>` : ""}</div>
 `;
-  const L = parseLevel(lv.map);
-  GM = { n, L, s: newState(L), deaths: 0, acc: 0, last: performance.now(), raf: 0, fx: [], squash: 0, deadT: 0, done: false, started: false };
+  const L = parseLevel(spec.map);
+  GM = { spec, n: spec.n, L, s: newState(L), rec: [], deaths: 0, acc: 0, last: performance.now(), raf: 0, fx: [], squash: 0, deadT: 0, done: false };
   $("bRe").onclick = () => restart();
-  $("bMenu").onclick = () => showMenu();
+  $("bMenu").onclick = () => leavePlay();
   bindPad($("pL"), "tl"); bindPad($("pR"), "tr");
   resize(); hud();
   GM.raf = requestAnimationFrame(loop);
 }
+function leavePlay() {
+  const sp = GM && GM.spec;
+  if (!sp || sp.kind === "base") return showMenu();
+  if (sp.kind === "test") return openEditor(undefined);
+  showMapDetail(sp.id);
+}
 function stopGame() { if (GM) cancelAnimationFrame(GM.raf); GM = null; input.tl = input.tr = false; }
-function restart() { if (!GM) return; GM.s = newState(GM.L); GM.fx = []; GM.deadT = 0; GM.done = false; $("ov").hidden = true; hud(); }
+function resetRun(g) { g.s = newState(g.L); g.rec = []; g.fx = []; }
+function restart() { if (!GM) return; resetRun(GM); GM.deadT = 0; GM.done = false; $("ov").hidden = true; hud(); }
 
 function bindPad(el, k) {
   const on = (e) => { e.preventDefault(); input[k] = true; el.classList.add("on"); };
@@ -482,6 +629,7 @@ function bindPad(el, k) {
 const PORTRAIT_TOUCH = () => matchMedia("(pointer: coarse) and (orientation: portrait)").matches;
 const LAND_TOUCH = () => matchMedia("(pointer: coarse) and (orientation: landscape)").matches;
 function resize() {
+  if (ED) return edResize();
   if (!GM) return;
   const stage = $("stage"), cv = $("cv"), row = stage.parentElement;
   const land = LAND_TOUCH(), touch = matchMedia("(pointer: coarse)").matches;
@@ -513,7 +661,9 @@ function loop(now) {
     g.acc += dt;
     while (g.acc >= DT) {
       g.acc -= DT;
-      step(g.L, g.s, dir());
+      const d = dir(), last = g.rec[g.rec.length - 1];     // 입력 기록 (서버가 다시 돌려 확인)
+      if (last && last[0] === d) last[1]++; else g.rec.push([d, 1]);
+      step(g.L, g.s, d);
       for (const e of g.s.ev) onEvent(e);
       g.s.ev = [];
       if (g.s.dead) { g.deadT = 0.7; g.deaths++; SFX.die(); burst(g.s.x, g.s.y, "#FF5A7A", 26, 6); break; }
@@ -521,7 +671,7 @@ function loop(now) {
     }
   } else if (g.deadT) {
     g.deadT -= dt;
-    if (g.deadT <= 0) { g.deadT = 0; g.s = newState(g.L); g.fx = []; }
+    if (g.deadT <= 0) { g.deadT = 0; resetRun(g); }
   }
   g.squash = Math.max(0, g.squash - dt * 6);
   for (const p of g.fx) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; p.life -= dt; }
@@ -543,39 +693,70 @@ function puff(x, y, n, col = "#A8B2C1") { for (let i = 0; i < n; i++) GM.fx.push
 function burst(x, y, col, n, sp) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = sp * (0.4 + Math.random() * 0.6); GM.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 6, life: 0.6, max: 0.6, col, r: 0.08 }); } }
 function debris(c, r) { for (let i = 0; i < 8; i++) GM.fx.push({ x: c + Math.random(), y: r + Math.random() * 0.5, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 3, g: 25, life: 0.8, max: 0.8, col: "#9A6A43", r: 0.1, sq: 1 }); }
 
+const rankHTML = (top) => top && top.length ? `<div class="rank">${top.slice(0, 5).map((t, i) => `<div class="${t.me ? "me" : ""}"><span>${i + 1}</span><span>${esc(t.name)}</span><span>${fmt(t.ms)}</span></div>`).join("")}</div>` : "";
 async function win() {
   const g = GM; g.done = true; SFX.win(); burst(g.s.x, g.s.y, "#FFB020", 40, 7);
-  const ms = Math.round(g.s.t * 1000), n = g.n;
-  const prev = save.best[n], newBest = prev == null || ms < prev;
+  const ms = Math.round(g.s.t * 1000), sp = g.spec, ov = $("ov"), replay = g.rec.map((x) => x.slice());
+  ov.hidden = false;
+  if (sp.kind === "test") {
+    edProof({ key: sp.map.join("\n"), replay, ms });
+    ov.innerHTML = `<div class="card"><h2>깼어!</h2><div class="big">${fmt(ms)}</div>
+      <div class="muted">이제 올릴 수 있어${me.loggedIn ? "" : " (올리려면 로그인)"}</div>
+      <div class="row"><button class="btn" id="oRe">↺ 다시</button><button class="btn" id="oEd">✏️ 편집으로</button>
+      ${me.loggedIn ? `<button class="btn primary" id="oPub">📤 바로 올리기</button>` : ""}</div></div>`;
+    $("oRe").onclick = () => restart(); $("oEd").onclick = () => openEditor(undefined);
+    if ($("oPub")) $("oPub").onclick = () => { openEditor(undefined); edPublish(); };
+    return;
+  }
+  if (sp.kind === "user") {
+    const render = (top, best, note) => {
+      ov.innerHTML = `<div class="card"><h2>클리어!</h2><div class="big">${fmt(ms)}</div>
+        <div class="muted">${note} · 💀 ${g.deaths}</div>${rankHTML(top)}
+        <div class="row"><button class="btn" id="oRe">↺ 다시</button><button class="btn" id="oMenu">☰ 맵 정보</button>
+        ${me.loggedIn && !sp.mine ? `<button class="btn" id="oLike">${sp.liked ? "❤️" : "🤍"} ${sp.likes}</button>` : ""}</div></div>`;
+      $("oRe").onclick = () => restart(); $("oMenu").onclick = () => showMapDetail(sp.id);
+      if ($("oLike")) $("oLike").onclick = async () => {
+        try { const j = await api(`api/bounce/maps/${sp.id}/like`, {}); sp.liked = j.liked; sp.likes = j.likes; $("oLike").textContent = `${j.liked ? "❤️" : "🤍"} ${j.likes}`; }
+        catch (e) { toast(e.message); }
+      };
+    };
+    render(null, null, me.loggedIn ? "기록 확인 중…" : "로그인하면 순위에 올라가");
+    if (!me.loggedIn) return;
+    try {
+      const j = await api(`api/bounce/maps/${sp.id}/record`, { replay, deaths: g.deaths });
+      if (GM === g && g.done) render(j.top, j.myBest, j.myBest === ms ? "내 최고 기록!" : "내 기록 " + fmt(j.myBest));
+    } catch (e) { if (GM === g && g.done) render(null, null, e.message); }
+    return;
+  }
+  const n = g.n, prev = save.best[n], newBest = prev == null || ms < prev;
   if (newBest) { save.best[n] = ms; keep(); }
-  const ov = $("ov");
   const render = (top) => {
     const next = n < LEVELS.length;
     ov.innerHTML = `<div class="card"><h2>클리어!</h2>
       <div class="big">${fmt(ms)}</div>
       <div class="muted">${newBest ? (prev == null ? "첫 기록" : "새 기록! 전에 " + fmt(prev)) : "내 기록 " + fmt(save.best[n])} · 💀 ${g.deaths}</div>
-      ${top && top.length ? `<div class="rank">${top.map((t, i) => `<div class="${t.me ? "me" : ""}"><span>${i + 1}</span><span>${esc(t.name)}</span><span>${fmt(t.ms)}</span></div>`).join("")}</div>`
-        : me.loggedIn ? "" : `<div class="muted" style="margin-top:8px">로그인하면 순위에 올라가</div>`}
+      ${top && top.length ? rankHTML(top) : me.loggedIn ? "" : `<div class="muted" style="margin-top:8px">로그인하면 순위에 올라가</div>`}
       <div class="row"><button class="btn" id="oRe">↺ 다시</button><button class="btn" id="oMenu">☰ 목록</button>
       ${next ? `<button class="btn primary" id="oNext">다음 판 ▶</button>` : ""}</div>
-      ${next ? "" : `<div class="muted" style="margin-top:8px">마지막 판까지 다 깼어 🎉</div>`}</div>`;
+      ${next ? "" : `<div class="muted" style="margin-top:8px">마지막 판까지 다 깼어 🎉 🛠️ 유저 맵도 해 봐</div>`}</div>`;
     $("oRe").onclick = () => restart(); $("oMenu").onclick = () => showMenu();
-    if (next) $("oNext").onclick = () => startLevel(n + 1);
+    if (next) $("oNext").onclick = () => startBase(n + 1);
   };
-  ov.hidden = false; render(server.top[n]);
+  render(server.top[n]);
   const j = await sendRecord(n, ms, g.deaths);
   if (GM === g && g.done && j && j.top) render(j.top);
 }
 
 addEventListener("keydown", (e) => {
-  if (e.target.tagName === "INPUT") return;
+  if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
   const k = e.key;
   if (k === "ArrowLeft" || k === "a" || k === "A") { input.l = true; if (GM) e.preventDefault(); }
   else if (k === "ArrowRight" || k === "d" || k === "D") { input.r = true; if (GM) e.preventDefault(); }
+  else if (ED && !GM) edKey(e);
   else if (!GM) return;
   else if (k === "r" || k === "R") restart();
-  else if (k === "Escape") showMenu();
-  else if (k === "Enter" && GM.done && GM.n < LEVELS.length) startLevel(GM.n + 1);
+  else if (k === "Escape") leavePlay();
+  else if (k === "Enter" && GM.done && GM.spec.kind === "base" && GM.n < LEVELS.length) startBase(GM.n + 1);
   else if (k === " " || k === "ArrowUp" || k === "ArrowDown") e.preventDefault();
 });
 addEventListener("keyup", (e) => {
@@ -584,6 +765,170 @@ addEventListener("keyup", (e) => {
   if (k === "ArrowRight" || k === "d" || k === "D") input.r = false;
 });
 addEventListener("blur", () => { input.l = input.r = input.tl = input.tr = false; });
+
+// ---------- 맵 만들기 ----------
+// 편집 중인 맵은 localStorage(bounce_edit_v1)에 늘 저장 — 창을 닫아도 남음. proof = 지금 맵 그대로 깬 입력(올릴 때 서버가 다시 돌려 봄)
+const ED_KEY = "bounce_edit_v1";
+const TOOLS = [["#", "블록"], ["%", "부서짐"], ["^", "스프링"], [">", "대시 →"], ["<", "대시 ←"], ["x", "가시"], ["*", "별"], ["o", "시작"], [".", "지우개"]];
+let ED = null;
+const blankMap = () => { const m = Array.from({ length: H }, () => ".".repeat(W)); m[H - 2] = "...o" + ".".repeat(W - 4); m[H - 1] = "#".repeat(W); m[H - 3] = "........*.......*......."; return m; };
+function edLoad() { try { return JSON.parse(localStorage.getItem(ED_KEY) || "null"); } catch (e) { return null; } }
+function edSave() { if (!ED) return; try { localStorage.setItem(ED_KEY, JSON.stringify({ id: ED.id, name: ED.name, hint: ED.hint, map: ED.map.map((r) => r.join("")), proof: ED.proof })); } catch (e) {} }
+const edMapRows = () => ED.map.map((r) => r.join(""));
+function edProof(p) { const d = edLoad() || {}; d.proof = p; try { localStorage.setItem(ED_KEY, JSON.stringify(d)); } catch (e) {} }
+function closeEditor() { if (ED) { edSave(); ED = null; } }
+
+// m: 서버 맵(고치기) / null: 새 맵(편집 중인 게 있으면 물어봄) / undefined: 저장된 편집 이어서
+function openEditor(m) {
+  stopGame();
+  let d = edLoad();
+  if (m) {
+    if (d && !(d.id === m.id) && d.map && d.map.join("") !== blankMap().join("") && !confirm("편집 중이던 맵이 있어. 버리고 이 맵을 고칠까?")) return;
+    d = { id: m.id, name: m.name, hint: m.hint, map: m.map, proof: null };
+  } else if (m === null) {
+    if (d && d.id) d = null;               // 올린 맵을 고치던 거면 새로
+    if (!d) d = { id: null, name: "", hint: "", map: blankMap(), proof: null };
+  } else if (!d) d = { id: null, name: "", hint: "", map: blankMap(), proof: null };
+  ED = { id: d.id || null, name: d.name || "", hint: d.hint || "", map: (d.map || blankMap()).map((r) => r.padEnd(W, ".").slice(0, W).split("")), proof: d.proof || null, tool: "#", painting: false, undo: [] };
+  while (ED.map.length < H) ED.map.push(".".repeat(W).split(""));
+  ED.map.length = H;
+  edSave();
+  $("app").innerHTML = `
+    <div class="hud"><span class="nm">✏️ ${ED.id ? "맵 고치기" : "맵 만들기"}</span>
+      <button class="btn" id="eTest">🧪 시험해 보기</button><button class="btn primary" id="ePub">📤 ${ED.id ? "고친 걸 올리기" : "올리기"}</button>
+      <button class="btn" id="eBack">☰ 목록</button></div>
+    <div class="edrow">
+      <input id="eName" maxlength="20" placeholder="맵 이름 (20자)" value="${esc(ED.name)}">
+      <input id="eHint" maxlength="60" placeholder="한 줄 힌트 (선택)" value="${esc(ED.hint)}">
+    </div>
+    <div class="tools">${TOOLS.map(([ch, t]) => `<button data-t="${esc(ch)}" title="${t}"><canvas data-tc="${esc(ch)}" width="56" height="56"></canvas><span>${t}</span></button>`).join("")}</div>
+    <div class="stage edstage" id="stage"><canvas id="ecv"></canvas></div>
+    <div class="edinfo" id="eInfo"></div>
+    <div class="row2" style="margin-top:8px"><button class="btn" id="eUndo">↶ 되돌리기</button><button class="btn" id="eClear">🧹 비우기</button>
+      ${ED.id ? `<button class="btn" id="eNewMap">🆕 새 맵으로</button>` : ""}</div>
+    <div class="help"><b>만들기</b> 도구를 고르고 칸을 누르거나 끌어서 칠해. <span class="keys">오른쪽 클릭은 지우기 · 1~9 도구 · Ctrl+Z 되돌리기 · T 시험.</span>
+      시작은 하나만(새로 놓으면 옮겨짐), 별은 1~30개. 맨 아래로 떨어지면 죽어. 다 만들면 🧪 시험해 보기로 직접 깨야 올릴 수 있어.</div>`;
+  document.querySelectorAll("canvas[data-tc]").forEach((cv) => drawToolIcon(cv, cv.dataset.tc));
+  document.querySelectorAll(".tools button").forEach((b) => b.onclick = () => { ED.tool = b.dataset.t; edTools(); });
+  $("eName").oninput = (e) => { ED.name = e.target.value; edSave(); };
+  $("eHint").oninput = (e) => { ED.hint = e.target.value; edSave(); };
+  $("eTest").onclick = edTest; $("ePub").onclick = edPublish;
+  $("eBack").onclick = () => { closeEditor(); tab = "user"; showUserMaps(); };
+  $("eUndo").onclick = edUndo;
+  $("eClear").onclick = () => { if (!confirm("맵을 다 비울까?")) return; edPush(); ED.map = blankMap().map((r) => r.split("")); edChanged(); };
+  if ($("eNewMap")) $("eNewMap").onclick = () => { if (!confirm("새 맵을 만들까? 지금 고치던 건 버려져 (올린 맵은 그대로).")) return; localStorage.removeItem(ED_KEY); ED = null; openEditor(null); };
+  const cv = $("ecv");
+  const cell = (e) => { const b = cv.getBoundingClientRect(); return [Math.floor((e.clientX - b.left) / b.width * W), Math.floor((e.clientY - b.top) / b.height * H)]; };
+  cv.addEventListener("contextmenu", (e) => e.preventDefault());
+  cv.addEventListener("pointerdown", (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); edPush(); ED.painting = e.button === 2 ? "." : ED.tool; edPaint(...cell(e)); });
+  cv.addEventListener("pointermove", (e) => { const [c, r] = cell(e); ED.hover = [c, r]; if (ED.painting && ED.painting !== "o") edPaint(c, r); else edDraw(); });
+  const up = () => { if (ED) { ED.painting = false; edSave(); } };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  cv.addEventListener("pointerleave", () => { if (ED) { ED.hover = null; edDraw(); } });
+  edTools(); edResize(); edChanged(true);
+}
+function edTools() { document.querySelectorAll(".tools button").forEach((b) => b.classList.toggle("on", b.dataset.t === ED.tool)); }
+function edPush() { ED.undo.push(edMapRows().join("\n")); if (ED.undo.length > 100) ED.undo.shift(); }
+function edUndo() { const p = ED.undo.pop(); if (p == null) return; ED.map = p.split("\n").map((r) => r.split("")); edChanged(); }
+function edPaint(c, r) {
+  if (c < 0 || c >= W || r < 0 || r >= H) return;
+  const t = ED.painting || ED.tool;
+  if (t === "o") for (const row of ED.map) for (let i = 0; i < W; i++) if (row[i] === "o") row[i] = ".";
+  if (ED.map[r][c] === t) return;
+  ED.map[r][c] = t;
+  edChanged();
+}
+function edCheck() {
+  const s = edMapRows().join(""), stars = s.split("*").length - 1, crumb = s.split("%").length - 1, start = s.split("o").length - 1;
+  const errs = [];
+  if (start !== 1) errs.push("시작(공)을 하나 놓아 줘");
+  if (stars < 1) errs.push("별을 하나 이상 놓아 줘");
+  if (stars > 30) errs.push("별은 30개까지");
+  if (crumb > 30) errs.push("부서지는 블록은 30개까지");
+  return { stars, crumb, errs };
+}
+function edChanged(first) {
+  if (!first) edSave();
+  edDraw();
+  const k = edCheck(), key = edMapRows().join("\n"), ok = ED.proof && ED.proof.key === key;
+  $("eInfo").innerHTML = `⭐ ${k.stars} · 부서짐 ${k.crumb} · ${ok ? `<span style="color:var(--ok)">✅ 깬 기록 ${fmt(ED.proof.ms)} — 올릴 수 있어</span>` : `<span class="muted">아직 이 모양으로 안 깸</span>`}`
+    + (k.errs.length ? ` · <span style="color:var(--bad)">${k.errs.join(", ")}</span>` : "");
+}
+function edResize() {
+  const stage = $("stage"), cv = $("ecv"); if (!stage || !cv) return;
+  const app = $("app"), cs = getComputedStyle(app);
+  const w = Math.min(app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), Math.max(200, (innerHeight - 140) * W / H));
+  stage.style.width = w + "px"; stage.style.height = (w * H / W) + "px";
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(w * dpr); cv.height = Math.round(w * H / W * dpr);
+  edDraw();
+}
+function edDraw() {
+  const cv = $("ecv"); if (!cv || !ED) return;
+  drawMapStatic(cv, edMapRows(), null, true);
+  if (ED.hover) {
+    const ctx = cv.getContext("2d"), S = cv.width / W, [c, r] = ED.hover;
+    ctx.setTransform(S, 0, 0, S, 0, 0); ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineWidth = 0.06; ctx.strokeRect(c + 0.03, r + 0.03, 0.94, 0.94);
+  }
+}
+function edKey(e) {
+  const k = e.key;
+  if ((e.ctrlKey || e.metaKey) && (k === "z" || k === "Z")) { e.preventDefault(); edUndo(); }
+  else if (/^[1-9]$/.test(k)) { ED.tool = TOOLS[+k - 1][0]; edTools(); }
+  else if (k === "t" || k === "T") edTest();
+}
+function edTest() {
+  const k = edCheck(); if (k.errs.length) return toast(k.errs[0]);
+  edSave();
+  startPlay({ kind: "test", name: ED.name, hint: ED.hint, map: edMapRows() });
+}
+async function edPublish() {
+  if (!ED) return;
+  if (!me.loggedIn) return toast("올리려면 로그인해 줘");
+  const k = edCheck(); if (k.errs.length) return toast(k.errs[0]);
+  const name = ED.name.trim(); if (!name) { $("eName").focus(); return toast("맵 이름을 써 줘"); }
+  const key = edMapRows().join("\n");
+  if (!ED.proof || ED.proof.key !== key) return toast("🧪 시험해 보기로 먼저 한 번 깨 줘");
+  try {
+    $("ePub").disabled = true;
+    const j = await api("api/bounce/maps", { id: ED.id, name, hint: ED.hint.trim(), map: edMapRows(), replay: ED.proof.replay });
+    toast(ED.id ? "고친 맵을 올렸어" : "맵을 올렸어!");
+    localStorage.removeItem(ED_KEY); ED = null;
+    tab = "user"; save.tab = "user"; keep();
+    showMapDetail(j.id);
+  } catch (e) { toast(e.message); if ($("ePub")) $("ePub").disabled = false; }
+}
+
+// 정지 그림 (목록 썸네일·맵 정보·편집기) — cssW 를 주면 그 너비에 맞춰 캔버스 크기를 잡음
+function drawMapStatic(cv, rows, cssW, grid) {
+  if (cssW) { const dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssW * H / W * dpr); }
+  const ctx = cv.getContext("2d"), S = cv.width / W, t = 0;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const bg = ctx.createLinearGradient(0, 0, 0, cv.height); bg.addColorStop(0, "#121826"); bg.addColorStop(1, "#0B0E15");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(S, 0, 0, S, 0, 0);
+  if (grid) { ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.lineWidth = 0.03; for (let c = 1; c < W; c++) { ctx.beginPath(); ctx.moveTo(c, 0); ctx.lineTo(c, H); ctx.stroke(); } for (let r = 1; r < H; r++) { ctx.beginPath(); ctx.moveTo(0, r); ctx.lineTo(W, r); ctx.stroke(); } }
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const ch = (rows[r] || "")[c] || ".";
+    if (ch === "*") drawStar(ctx, c + 0.5, r + 0.5, 1);
+    else if (ch === "o") drawBallIcon(ctx, c + 0.5, r + 0.5);
+    else if (ch !== ".") drawTile(ctx, ch, c, r, t);
+  }
+}
+function drawStar(ctx, x, y, k) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.beginPath();
+  for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rad = j % 2 ? 0.14 : 0.33; ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); }
+  ctx.closePath(); ctx.fillStyle = "#FFC94A"; ctx.fill(); ctx.restore();
+}
+function drawBallIcon(ctx, x, y) { ctx.beginPath(); ctx.arc(x, y, R, 0, 6.283); ctx.fillStyle = "#FF5A7A"; ctx.fill(); }
+function drawToolIcon(cv, ch) {
+  const ctx = cv.getContext("2d"); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(cv.width, 0, 0, cv.height, 0, 0);
+  if (ch === "*") drawStar(ctx, 0.5, 0.5, 1.2);
+  else if (ch === "o") drawBallIcon(ctx, 0.5, 0.5);
+  else if (ch === ".") { ctx.strokeStyle = "#A8B2C1"; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.moveTo(0.25, 0.25); ctx.lineTo(0.75, 0.75); ctx.moveTo(0.75, 0.25); ctx.lineTo(0.25, 0.75); ctx.stroke(); }
+  else drawTile(ctx, ch, 0, 0, 0);
+}
 
 // ---------- 그리기 ----------
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
@@ -661,8 +1006,9 @@ function drawTile(ctx, ch, c, r, t) {
   }
 }
 
-loadRecords().then(() => { if (!GM) showMenu(); });
-showMenu();
+const QM = +new URLSearchParams(location.search).get("m") || 0;
+$("app").innerHTML = `<div class="muted">불러오는 중…</div>`;
+loadRecords().then(() => { if (QM) { tab = "user"; showMapDetail(QM); } else showMenu(); });
 </script>
 </body>
 </html>
