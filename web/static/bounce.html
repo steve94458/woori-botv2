@@ -142,7 +142,11 @@ const MAX_VX = 6, AX = 45, DECEL = 35;     // 좌우 조종
 const DASH_V = 13;               // 대시 블록 가로 속도
 const MAX_VY = 22;
 const STAR_R = 0.6;              // 별 먹는 거리
-const SOLID = { "#": 1, "%": 1, "^": 1, ">": 1, "<": 1, "=": 1 };
+const SOLID = { "#": 1, "%": 1, "^": 1, ">": 1, "<": 1, "=": 1, "]": 1, "v": 1, "[": 1 };
+const KICK_V = 12, KICK_T = 0.35;  // 옆 스프링: 이 가로 속도로 이 시간(초) 동안 조종 없이 날아감
+const DOWN_V = 18;                 // 아래 스프링(천장): 부딪히면 이 속도로 내리꽂힘
+// 돌린 칸 (유저 맵 편집기): 스프링 ^ 위 · ] 오른쪽 · v 아래 · [ 왼쪽 — 그 면에 부딪히면 튕겨 냄 (다른 면은 보통 블록)
+// 가시 x 위 · j 오른쪽 · w 아래 · k 왼쪽 — 뾰족한 쪽 60% 가 위험
 // # 블록 · % 부서지는 블록(한 번 튀면 사라짐) · ^ 스프링 · > < 대시(그 방향으로 쭉 날아감, 벽에 닿을 때까지)
 // x 가시(아래 60%, 닿으면 죽음) · * 별 · o 시작 · = 단단한 블록(그림만 다름)
 
@@ -165,7 +169,7 @@ function parseLevel(rows) {
 }
 
 function newState(L) {
-  return { x: L.start.x, y: L.start.y, vx: 0, vy: 0, dash: 0, got: 0, broken: 0, dead: false, won: false, t: 0, ev: [] };
+  return { x: L.start.x, y: L.start.y, vx: 0, vy: 0, dash: 0, kick: 0, got: 0, broken: 0, dead: false, won: false, t: 0, ev: [] };
 }
 
 function tileAt(L, s, c, r) {
@@ -185,10 +189,12 @@ function overlaps(L, s, x, y) {
   return out;
 }
 
+const SPIKE_BOX = { x: [0.12, 0.88, 0.4, 1], w: [0.12, 0.88, 0, 0.6], j: [0, 0.6, 0.12, 0.88], k: [0.4, 1, 0.12, 0.88] };   // [x0, x1, y0, y1]
 // 한 걸음. input: -1 왼쪽, 0, 1 오른쪽
 function step(L, s, input) {
   s.t += DT;
   if (s.dash) { s.vx = s.dash * DASH_V; s.vy = 0; }
+  else if (s.kick > 0) { s.kick -= DT; s.vy = Math.min(MAX_VY, s.vy + G * DT); }
   else {
     if (input) s.vx = Math.max(-MAX_VX, Math.min(MAX_VX, s.vx + input * AX * DT));
     else { const d = DECEL * DT; s.vx = Math.abs(s.vx) <= d ? 0 : s.vx - Math.sign(s.vx) * d; }
@@ -198,10 +204,13 @@ function step(L, s, input) {
   s.x += s.vx * DT;
   let hit = overlaps(L, s, s.x, s.y);
   if (hit.length) {
-    if (s.vx > 0) s.x = Math.min(...hit.map((h) => h.c)) - R - 1e-6;
-    else s.x = Math.max(...hit.map((h) => h.c + 1)) + R + 1e-6;
+    let face;
+    if (s.vx > 0) { const c = Math.min(...hit.map((h) => h.c)); s.x = c - R - 1e-6; face = hit.some((h) => h.c === c && h.ch === "[") ? -1 : 0; }
+    else { const c = Math.max(...hit.map((h) => h.c)); s.x = c + 1 + R + 1e-6; face = hit.some((h) => h.c === c && h.ch === "]") ? 1 : 0; }
     if (s.dash) { s.dash = 0; s.ev.push("dashend"); }
     s.vx = 0;
+    if (face) { s.vx = face * KICK_V; s.kick = KICK_T; s.ev.push("spring"); }
+    else s.kick = 0;
   }
   // 세로
   s.y += s.vy * DT;
@@ -214,17 +223,19 @@ function step(L, s, input) {
       const pick = under.find((h) => s.x >= h.c && s.x < h.c + 1) || under[0];
       land(L, s, pick);
     } else {
-      s.y = Math.max(...hit.map((h) => h.r + 1)) + R + 1e-6;
-      s.vy = 0;
-      s.ev.push("bonk");
+      const bot = Math.max(...hit.map((h) => h.r));
+      s.y = bot + 1 + R + 1e-6;
+      if (hit.some((h) => h.r === bot && h.ch === "v")) { s.vy = DOWN_V; s.ev.push("spring"); }
+      else { s.vy = 0; s.ev.push("bonk"); }
     }
   }
-  // 가시
+  // 가시 (뾰족한 쪽 60%)
   const c0 = Math.floor(s.x - R), c1 = Math.floor(s.x + R), r0 = Math.floor(s.y - R), r1 = Math.floor(s.y + R);
   for (let r = r0; r <= r1 && !s.dead; r++) for (let c = c0; c <= c1; c++) {
-    if (tileAt(L, s, c, r) !== "x") continue;
+    const ch = tileAt(L, s, c, r), z = SPIKE_BOX[ch];
+    if (!z) continue;
     const k = R * 0.8;
-    if (s.x + k > c + 0.12 && s.x - k < c + 0.88 && s.y + k > r + 0.4 && s.y - k < r + 1) { s.dead = true; s.ev.push("spike"); break; }
+    if (s.x + k > c + z[0] && s.x - k < c + z[1] && s.y + k > r + z[2] && s.y - k < r + z[3]) { s.dead = true; s.ev.push("spike"); break; }
   }
   if (s.y - R > H + 0.5) { s.dead = true; s.ev.push("fall"); }
   // 별
@@ -238,7 +249,7 @@ function step(L, s, input) {
 
 function land(L, s, h) {
   if (h.ch === "^") { s.vy = -SPRING_V; s.ev.push("spring"); }
-  else if (h.ch === ">" || h.ch === "<") { s.dash = h.ch === ">" ? 1 : -1; s.vy = 0; s.ev.push("dash"); }
+  else if (h.ch === ">" || h.ch === "<") { s.dash = h.ch === ">" ? 1 : -1; s.kick = 0; s.vy = 0; s.ev.push("dash"); }
   else {
     s.vy = -BOUNCE_V;
     s.ev.push("bounce");
@@ -769,7 +780,11 @@ addEventListener("blur", () => { input.l = input.r = input.tl = input.tr = false
 // ---------- 맵 만들기 ----------
 // 편집 중인 맵은 localStorage(bounce_edit_v1)에 늘 저장 — 창을 닫아도 남음. proof = 지금 맵 그대로 깬 입력(올릴 때 서버가 다시 돌려 봄)
 const ED_KEY = "bounce_edit_v1";
-const TOOLS = [["#", "블록"], ["%", "부서짐"], ["^", "스프링"], [">", "대시 →"], ["<", "대시 ←"], ["x", "가시"], ["*", "별"], ["o", "시작"], [".", "지우개"]];
+const TOOLS = [["#", "블록"], ["%", "부서짐"], ["^", "스프링"], [">", "대시"], ["x", "가시"], ["*", "별"], ["o", "시작"], [".", "지우개"], ["@", "돌리기"]];
+const ROT_CYCLE = [["x", "j", "w", "k"], ["^", "]", "v", "["], [">", "<"]];   // 시계 방향
+const rotOf = (ch) => { for (const g of ROT_CYCLE) { const i = g.indexOf(ch); if (i >= 0) return g[(i + 1) % g.length]; } return ch; };
+const rotN = (ch, n) => { for (let i = 0; i < n; i++) ch = rotOf(ch); return ch; };
+const toolChar = (t) => ROT_CYCLE.some((g) => g[0] === t) ? rotN(t, ED.rot[t] || 0) : t;
 let ED = null;
 const blankMap = () => { const m = Array.from({ length: H }, () => ".".repeat(W)); m[H - 2] = "...o" + ".".repeat(W - 4); m[H - 1] = "#".repeat(W); m[H - 3] = "........*.......*......."; return m; };
 function edLoad() { try { return JSON.parse(localStorage.getItem(ED_KEY) || "null"); } catch (e) { return null; } }
@@ -789,7 +804,7 @@ function openEditor(m) {
     if (d && d.id) d = null;               // 올린 맵을 고치던 거면 새로
     if (!d) d = { id: null, name: "", hint: "", map: blankMap(), proof: null };
   } else if (!d) d = { id: null, name: "", hint: "", map: blankMap(), proof: null };
-  ED = { id: d.id || null, name: d.name || "", hint: d.hint || "", map: (d.map || blankMap()).map((r) => r.padEnd(W, ".").slice(0, W).split("")), proof: d.proof || null, tool: "#", painting: false, undo: [] };
+  ED = { id: d.id || null, name: d.name || "", hint: d.hint || "", map: (d.map || blankMap()).map((r) => r.padEnd(W, ".").slice(0, W).split("")), proof: d.proof || null, tool: "#", rot: {}, painting: false, undo: [] };
   while (ED.map.length < H) ED.map.push(".".repeat(W).split(""));
   ED.map.length = H;
   edSave();
@@ -804,17 +819,19 @@ function openEditor(m) {
     <div class="tools">${TOOLS.map(([ch, t]) => `<button data-t="${esc(ch)}" title="${t}"><canvas data-tc="${esc(ch)}" width="56" height="56"></canvas><span>${t}</span></button>`).join("")}</div>
     <div class="stage edstage" id="stage"><canvas id="ecv"></canvas></div>
     <div class="edinfo" id="eInfo"></div>
-    <div class="row2" style="margin-top:8px"><button class="btn" id="eUndo">↶ 되돌리기</button><button class="btn" id="eClear">🧹 비우기</button>
+    <div class="row2" style="margin-top:8px"><button class="btn" id="eRot" title="R">⟳ 방향 돌리기</button><button class="btn" id="eUndo">↶ 되돌리기</button><button class="btn" id="eClear">🧹 비우기</button>
       ${ED.id ? `<button class="btn" id="eNewMap">🆕 새 맵으로</button>` : ""}</div>
-    <div class="help"><b>만들기</b> 도구를 고르고 칸을 누르거나 끌어서 칠해. <span class="keys">오른쪽 클릭은 지우기 · 1~9 도구 · Ctrl+Z 되돌리기 · T 시험.</span>
+    <div class="help"><b>만들기</b> 도구를 고르고 칸을 누르거나 끌어서 칠해. <span class="keys">오른쪽 클릭은 지우기 · 1~9 도구 · R 방향 돌리기 · Ctrl+Z 되돌리기 · T 시험.</span>
+      스프링·대시·가시는 ⟳ 방향 돌리기(또는 같은 도구를 한 번 더 누르기)로 방향을 바꿔 놓고, 🔄 돌리기 도구로 이미 놓은 칸을 누르면 시계 방향으로 돌아가. 옆 스프링은 옆으로 튕겨 내고, 천장 스프링은 아래로 내리꽂아.
       시작은 하나만(새로 놓으면 옮겨짐), 별은 1~30개. 맨 아래로 떨어지면 죽어. 다 만들면 🧪 시험해 보기로 직접 깨야 올릴 수 있어.</div>`;
   document.querySelectorAll("canvas[data-tc]").forEach((cv) => drawToolIcon(cv, cv.dataset.tc));
-  document.querySelectorAll(".tools button").forEach((b) => b.onclick = () => { ED.tool = b.dataset.t; edTools(); });
+  document.querySelectorAll(".tools button").forEach((b) => b.onclick = () => { if (ED.tool === b.dataset.t) edRotTool(); else { ED.tool = b.dataset.t; edTools(); } });
   $("eName").oninput = (e) => { ED.name = e.target.value; edSave(); };
   $("eHint").oninput = (e) => { ED.hint = e.target.value; edSave(); };
   $("eTest").onclick = edTest; $("ePub").onclick = edPublish;
   $("eBack").onclick = () => { closeEditor(); tab = "user"; showUserMaps(); };
   $("eUndo").onclick = edUndo;
+  $("eRot").onclick = edRotTool;
   $("eClear").onclick = () => { if (!confirm("맵을 다 비울까?")) return; edPush(); ED.map = blankMap().map((r) => r.split("")); edChanged(); };
   if ($("eNewMap")) $("eNewMap").onclick = () => { if (!confirm("새 맵을 만들까? 지금 고치던 건 버려져 (올린 맵은 그대로).")) return; localStorage.removeItem(ED_KEY); ED = null; openEditor(null); };
   const cv = $("ecv");
@@ -822,17 +839,31 @@ function openEditor(m) {
   cv.addEventListener("contextmenu", (e) => e.preventDefault());
   cv.addEventListener("pointerdown", (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); edPush(); ED.painting = e.button === 2 ? "." : ED.tool; edPaint(...cell(e)); });
   cv.addEventListener("pointermove", (e) => { const [c, r] = cell(e); ED.hover = [c, r]; if (ED.painting && ED.painting !== "o") edPaint(c, r); else edDraw(); });
-  const up = () => { if (ED) { ED.painting = false; edSave(); } };
+  const up = () => { if (ED) { ED.painting = false; ED.rotDone = null; edSave(); } };
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
   cv.addEventListener("pointerleave", () => { if (ED) { ED.hover = null; edDraw(); } });
   edTools(); edResize(); edChanged(true);
 }
-function edTools() { document.querySelectorAll(".tools button").forEach((b) => b.classList.toggle("on", b.dataset.t === ED.tool)); }
+function edTools() {
+  document.querySelectorAll(".tools button").forEach((b) => b.classList.toggle("on", b.dataset.t === ED.tool));
+  document.querySelectorAll("canvas[data-tc]").forEach((cv) => drawToolIcon(cv, toolChar(cv.dataset.tc)));
+  if ($("eRot")) $("eRot").disabled = !ROT_CYCLE.some((g) => g[0] === ED.tool);
+}
+function edRotTool() {
+  if (!ROT_CYCLE.some((g) => g[0] === ED.tool)) return toast("스프링·대시·가시만 방향이 있어");
+  const g = ROT_CYCLE.find((g) => g[0] === ED.tool);
+  ED.rot[ED.tool] = ((ED.rot[ED.tool] || 0) + 1) % g.length; edTools();
+}
 function edPush() { ED.undo.push(edMapRows().join("\n")); if (ED.undo.length > 100) ED.undo.shift(); }
 function edUndo() { const p = ED.undo.pop(); if (p == null) return; ED.map = p.split("\n").map((r) => r.split("")); edChanged(); }
 function edPaint(c, r) {
   if (c < 0 || c >= W || r < 0 || r >= H) return;
-  const t = ED.painting || ED.tool;
+  let t = toolChar(ED.painting || ED.tool);
+  if (t === "@") {   // 놓인 칸 돌리기 (끄는 동안 같은 칸은 한 번만)
+    const key = c + "," + r; ED.rotDone = ED.rotDone || new Set();
+    if (ED.rotDone.has(key)) return; ED.rotDone.add(key);
+    t = rotOf(ED.map[r][c]); if (t === ED.map[r][c]) return;
+  }
   if (t === "o") for (const row of ED.map) for (let i = 0; i < W; i++) if (row[i] === "o") row[i] = ".";
   if (ED.map[r][c] === t) return;
   ED.map[r][c] = t;
@@ -875,6 +906,7 @@ function edKey(e) {
   const k = e.key;
   if ((e.ctrlKey || e.metaKey) && (k === "z" || k === "Z")) { e.preventDefault(); edUndo(); }
   else if (/^[1-9]$/.test(k)) { ED.tool = TOOLS[+k - 1][0]; edTools(); }
+  else if (k === "r" || k === "R") edRotTool();
   else if (k === "t" || k === "T") edTest();
 }
 function edTest() {
@@ -926,6 +958,8 @@ function drawToolIcon(cv, ch) {
   ctx.setTransform(cv.width, 0, 0, cv.height, 0, 0);
   if (ch === "*") drawStar(ctx, 0.5, 0.5, 1.2);
   else if (ch === "o") drawBallIcon(ctx, 0.5, 0.5);
+  else if (ch === "@") { ctx.strokeStyle = "#3DD6F5"; ctx.lineWidth = 0.08; ctx.lineCap = "round"; ctx.beginPath(); ctx.arc(0.5, 0.5, 0.26, -Math.PI * 0.4, Math.PI * 1.2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0.62, 0.2); ctx.lineTo(0.82, 0.22); ctx.lineTo(0.72, 0.4); ctx.closePath(); ctx.fillStyle = "#3DD6F5"; ctx.fill(); }
   else if (ch === ".") { ctx.strokeStyle = "#A8B2C1"; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.moveTo(0.25, 0.25); ctx.lineTo(0.75, 0.75); ctx.moveTo(0.75, 0.25); ctx.lineTo(0.25, 0.75); ctx.stroke(); }
   else drawTile(ctx, ch, 0, 0, 0);
 }
@@ -979,8 +1013,14 @@ function draw() {
     ctx.restore();
   }
 }
+const ROTATED = { j: ["x", 1], w: ["x", 2], k: ["x", 3], "]": ["^", 1], v: ["^", 2], "[": ["^", 3] };
 function drawTile(ctx, ch, c, r, t) {
   const p = 0.04;
+  if (ROTATED[ch]) {
+    const [base, n] = ROTATED[ch];
+    ctx.save(); ctx.translate(c + 0.5, r + 0.5); ctx.rotate(n * Math.PI / 2); ctx.translate(-c - 0.5, -r - 0.5);
+    drawTile(ctx, base, c, r, t); ctx.restore(); return;
+  }
   if (ch === "#" || ch === "=") {
     rr(ctx, c + p, r + p, 1 - 2 * p, 1 - 2 * p, 0.14); ctx.fillStyle = "#3A475C"; ctx.fill();
     ctx.fillStyle = "#56667F"; ctx.fillRect(c + 0.12, r + p, 0.76, 0.08);
