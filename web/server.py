@@ -1873,6 +1873,72 @@ async def 소설AI표지(nid: int, request: Request):
     return {"ok": True, "job": _소설AI시작(user, "cover", 일)}
 
 
+# ============================================================
+# 통통볼 (/bounce) — 계속 튀는 공으로 별 모으기. 게임은 static/bounce.html 이 다 하고 서버는 판별 최고 기록만.
+# 판 수가 바뀌면 통통볼_판수도 고친다. 기록은 브라우저 계산이라 조작은 못 막음(재미용).
+# ============================================================
+통통볼_판수 = 15
+통통볼_최소ms = 1500             # 이보다 빠른 기록은 거름 (가장 짧은 판도 2초 넘게 걸림)
+통통볼_순위수 = 5
+
+with _db락:
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS bounce_records (user_id TEXT, level INTEGER, ms INTEGER, deaths INTEGER, "
+                         "at TEXT, PRIMARY KEY (user_id, level))")
+    tools.conn.commit()
+
+
+def _통통볼순위(판=None):
+    """{판: [{name, ms, uid}]} — 판마다 빠른 순 통통볼_순위수 명"""
+    조건, 인자 = ("WHERE level = ?", (판,)) if 판 else ("", ())
+    rows = _조회("SELECT level, uid, name, ms FROM (SELECT b.level, b.user_id AS uid, COALESCE(u.name, '익명') AS name, b.ms, "
+                f"ROW_NUMBER() OVER (PARTITION BY b.level ORDER BY b.ms, b.at) AS n FROM bounce_records b "
+                f"LEFT JOIN users u ON u.user_id = b.user_id {조건}) WHERE n <= ? ORDER BY level, n", 인자 + (통통볼_순위수,))
+    out = {}
+    for 판번호, uid, 이름, ms in rows:
+        out.setdefault(str(판번호), []).append({"name": 이름, "ms": ms, "uid": uid})
+    return out
+
+
+def _통통볼내표(순위, 내):
+    return {k: [{"name": r["name"], "ms": r["ms"], "me": r["uid"] == 내} for r in v] for k, v in 순위.items()}
+
+
+@app.get("/bounce")
+def 통통볼화면():
+    return FileResponse(os.path.join(STATIC_DIR, "bounce.html"), headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/bounce/records")
+def 통통볼기록(request: Request):
+    user = request.session.get("user")
+    내 = str(user["id"]) if user else ""
+    mine = {str(lv): ms for lv, ms in _조회("SELECT level, ms FROM bounce_records WHERE user_id = ?", (내,))} if 내 else {}
+    return {"loggedIn": bool(user), "name": user["name"] if user else None, "mine": mine, "top": _통통볼내표(_통통볼순위(), 내)}
+
+
+@app.post("/api/bounce/record")
+async def 통통볼기록저장(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _속도제한(("bounce", uid), 1)
+    try:
+        b = await request.json()
+        판, ms, 죽음 = int(b.get("level")), int(b.get("ms")), int(b.get("deaths") or 0)
+    except Exception:
+        raise HTTPException(status_code=400, detail="잘못된 기록이에요.")
+    if not 1 <= 판 <= 통통볼_판수 or not 통통볼_최소ms <= ms <= 3_600_000 or not 0 <= 죽음 <= 100_000:
+        raise HTTPException(status_code=400, detail="잘못된 기록이에요.")
+    with _db락:
+        tools.cursor.execute(
+            "INSERT INTO bounce_records (user_id, level, ms, deaths, at) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(user_id, level) DO UPDATE SET ms = excluded.ms, deaths = excluded.deaths, at = excluded.at "
+            "WHERE excluded.ms < bounce_records.ms",
+            (uid, 판, ms, 죽음, datetime.now().isoformat(timespec="seconds")))
+        tools.conn.commit()
+    최고 = _조회("SELECT ms FROM bounce_records WHERE user_id = ? AND level = ?", (uid, 판))[0][0]
+    return {"ok": True, "best": 최고, "top": _통통볼내표(_통통볼순위(판), uid).get(str(판), [])}
+
+
 @app.get("/rocket")
 def 로켓화면():
     return FileResponse(os.path.join(STATIC_DIR, "rocket.html"), headers={"Cache-Control": "no-cache"})
