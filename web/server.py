@@ -1916,7 +1916,7 @@ async def 발전소행동(request: Request):
             raise ValueError
     except Exception:
         raise HTTPException(status_code=400, detail="잘못된 요청이에요.")
-    관리자 = op == "settemp" and _소설관리자(uid)
+    관리자 = op in ("settemp", "build") and _소설관리자(uid)
     s, 오류 = await asyncio.get_running_loop().run_in_executor(None, 발전소.행동, uid, op, a, 관리자)
     if 오류:
         raise HTTPException(status_code=400, detail=오류)

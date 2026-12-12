@@ -128,7 +128,7 @@ const kwh = (x) => { x = x || 0; return x >= 1e6 ? (x / 1e6).toFixed(2) + " GWh"
 
 const ICON = { wind1: "🌀", wind2: "🌬️", wind3: "🌊", sun1: "☀️", sun2: "🌞", sun3: "🛰️", bio1: "🐹", bio2: "🐄", bio3: "🌿", bio4: "🌳", geo: "🌋", tide: "🌗",
   h2cell: "🫧", coal: "🏭", fuel1: "⛽", fuel2: "🔥", nuke: "☢️", fusion: "⚛️",
-  pole: "🔌", pole2: "🗼", relay: "📶", xfmr: "🧲", sub: "🏗️", sub2: "🏯", wless: "📡", super: "💫", bat1: "🔋", bat2: "🔋", bat3: "🏦", bat4: "💠",
+  pole: "🔌", pole2: "🗼", relay: "📶", xfmr: "🧲", sub: "🏗️", sub2: "🏯", wless: "📡", super: "💫", godgen: "🌌", godtr: "👑", bat1: "🔋", bat2: "🔋", bat3: "🏦", bat4: "💠",
   bat5: "🎡", bat6: "🏞️", bat7: "🧿", fan: "🪭", fan2: "🌬", spray: "🚿", h2cool: "🥶", air: "❄️",
   water: "💧", water2: "🌊", h2pump: "🫙", freon: "🧪", ln2: "🧊", helium: "🎈", store1: "📦", store2: "🗃️", store3: "🏬" };
 const CAT = { gen: ["발전", "#FFB020"], trans: ["송전", "#3DD6F5"], bat: ["저장", "#35D07F"], cool: ["공랭", "#9AD0FF"], pump: ["배관 냉각", "#7C8CFF"], store: ["물류", "#C08A55"] };
@@ -284,7 +284,7 @@ function desc(k) {
 }
 function tabBuild() {
   const cats = Object.entries(CAT).map(([k, [n]]) => `<button data-c="${k}" aria-pressed="${cat === k}">${n}</button>`).join("");
-  const items = Object.entries(D.defs).filter(([, d]) => d.cat === cat).map(([k, d]) =>
+  const items = Object.entries(D.defs).filter(([, d]) => d.cat === cat && (!d.admin || ST.admin)).map(([k, d]) =>
     `<div class="item ${buildKind === k ? "sel" : ""} ${ST.money < d.price ? "poor" : ""}" data-k="${k}" role="button" tabindex="0">
       <span class="ic">${ICON[k]}</span><span><div class="nm">${esc(d.name)} <span class="muted">${d.w}×${d.h}</span></div><div class="ds">${desc(k)}</div></span>
       <span class="pr">${won(d.price)}</span></div>`).join("");

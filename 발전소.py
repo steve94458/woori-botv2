@@ -60,6 +60,9 @@ DEFS = {
                    desc="냉각이 필요해요 — 배관 냉각만 들어요"),
     "fusion": dict(cat="gen", name="핵융합로", w=4, h=4, price=35_000_000_000, kw=1_000_000, src="nfuel", use=20, heat=250_000, P=10_000, Tmax=600, pipeOnly=True,
                    desc="냉각이 필요해요 — 배관 냉각만 들어요"),
+    # 관리자 전용(admin) — 관리자만 지을 수 있음, 공짜·열 없음·안 터짐
+    "godgen": dict(cat="gen", name="관리자 차원 발전기", w=1, h=1, price=0, kw=100_000_000, src=None, heat=0, P=1_000_000, Tmax=1_000_000, admin=True,
+                   desc="관리자 전용 — 100 GW 를 늘 내요, 열도 없고 안 터져요"),
     # 송전
     "pole2":  dict(cat="trans", name="철탑", w=1, h=1, price=60_000, cap=150, wired=True, hk=0.015, P=5, Tmax=85, desc="전선으로 이어야 해요"),
     "relay":  dict(cat="trans", name="중계 송전탑", w=1, h=1, price=2_500_000, cap=500, radius=2, hk=0.01, P=8, Tmax=90, desc="반경 2칸 안에 자동으로 이어져요"),
@@ -69,6 +72,8 @@ DEFS = {
     "sub":    dict(cat="trans", name="변전소", w=2, h=2, price=8_000_000, cap=20_000, wired=True, hk=0.005, P=150, Tmax=100, desc="전선으로 이어야 해요"),
     "wless":  dict(cat="trans", name="무선 송전탑", w=1, h=1, price=30_000_000, cap=5_000, radius=4, hk=0.005, P=40, Tmax=100, desc="반경 4칸 안 발전기·배터리에 자동으로 이어져요"),
     "super":  dict(cat="trans", name="초전도 송전탑", w=2, h=2, price=2_000_000_000, cap=2_000_000, radius=6, hk=0.0002, P=600, Tmax=120, desc="반경 6칸 안에 자동으로 이어져요"),
+    "godtr":  dict(cat="trans", name="관리자 차원 송전탑", w=1, h=1, price=0, cap=10**15, radius=99, hk=0, P=1_000_000, Tmax=1_000_000, admin=True,
+                   desc="관리자 전용 — 구역 전체의 발전기·배터리에 자동으로 이어지고 한도가 사실상 없어요"),
     # 저장
     "bat1":   dict(cat="bat", name="납축전지", w=1, h=1, price=30_000, cap=20, loss=0.5, heat=0.2, P=2, Tmax=60),
     "bat2":   dict(cat="bat", name="리튬 배터리", w=1, h=1, price=400_000, cap=200, loss=0.2, heat=0.5, P=3, Tmax=60),
@@ -838,7 +843,7 @@ def _안(s, x, y, w=1, h=1):
 
 
 def 행동(uid, op, a, 관리자=False):
-    """(상태, 오류). 관리자면 settemp(구역 온도 바꾸기·고정)도 됨"""
+    """(상태, 오류). 관리자면 settemp(구역 온도 바꾸기·고정)와 관리자 전용 건물(admin) 짓기도 됨"""
     a = a or {}
     비용 = [0]
 
@@ -847,6 +852,8 @@ def 행동(uid, op, a, 관리자=False):
         if k not in DEFS:
             return "없는 건물이에요"
         d = DEFS[k]
+        if d.get("admin") and not 관리자:
+            return "관리자만 지을 수 있어요"
         x, y = int(a.get("x", -1)), int(a.get("y", -1))
         if not _안(s, x, y, d["w"], d["h"]):
             return "구역 밖이에요"
