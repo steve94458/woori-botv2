@@ -118,14 +118,20 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 function toast(t) { const d = document.createElement("div"); d.textContent = t; $("toast").appendChild(d); setTimeout(() => d.remove(), 3700); }
 function won(n) {
   n = Math.round(n || 0); const a = Math.abs(n), s = n < 0 ? "-" : "";
+  if (a >= 1e16) return s + (a / 1e16).toFixed(a >= 1e17 ? 1 : 2).replace(/\.?0+$/, "") + "경";
   if (a >= 1e12) return s + (a / 1e12).toFixed(a >= 1e13 ? 1 : 2).replace(/\.?0+$/, "") + "조";
   if (a >= 1e8) return s + (a / 1e8).toFixed(a >= 1e9 ? 1 : 2).replace(/\.?0+$/, "") + "억";
   if (a >= 1e4) return s + (a / 1e4).toFixed(a >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "만";
   return s + a.toLocaleString("ko-KR");
 }
-const kw = (x) => { x = x || 0; return x >= 1e6 ? (x / 1e6).toFixed(2) + " GW" : x >= 1e3 ? (x / 1e3).toFixed(2) + " MW" : x.toFixed(x < 10 ? 2 : 1) + " kW"; };
+const kw = (x) => { x = x || 0; return x >= 1e12 ? (x / 1e12).toFixed(2) + " PW" : x >= 1e9 ? (x / 1e9).toFixed(2) + " TW" : x >= 1e6 ? (x / 1e6).toFixed(2) + " GW" : x >= 1e3 ? (x / 1e3).toFixed(2) + " MW" : x.toFixed(x < 10 ? 2 : 1) + " kW"; };
 const kwh = (x) => { x = x || 0; return x >= 1e6 ? (x / 1e6).toFixed(2) + " GWh" : x >= 1e3 ? (x / 1e3).toFixed(2) + " MWh" : x.toFixed(x < 10 ? 2 : 1) + " kWh"; };
 
+const KWU = { W: 1e-3, kW: 1, MW: 1e3, GW: 1e6, TW: 1e9, PW: 1e12 };
+function kwUnitFor(v) {   // 저장한 단위가 있으면 그것, 없으면 값에 맞는 가장 큰 단위
+  try { const u = localStorage.getItem("power_kwunit"); if (u && KWU[u]) return u; } catch (e) {}
+  return Object.keys(KWU).filter((k) => v >= KWU[k]).pop() || "kW";
+}
 const ICON = { wind1: "🌀", wind2: "🌬️", wind3: "🌊", sun1: "☀️", sun2: "🌞", sun3: "🛰️", bio1: "🐹", bio2: "🐄", bio3: "🌿", bio4: "🌳", geo: "🌋", tide: "🌗",
   h2cell: "🫧", coal: "🏭", fuel1: "⛽", fuel2: "🔥", nuke: "☢️", fusion: "⚛️",
   pole: "🔌", pole2: "🗼", relay: "📶", xfmr: "🧲", sub: "🏗️", sub2: "🏯", wless: "📡", super: "💫", godgen: "🌌", admgen: "🎛️", godtr: "👑", bat1: "🔋", bat2: "🔋", bat3: "🏦", bat4: "💠",
@@ -380,7 +386,12 @@ function renderSel() {
     <b>온도</b><span class="${hot ? "warn" : ""}">${b.T.toFixed(1)}℃ / 한계 ${d.Tmax}℃ · ${Math.abs(rate) < 0.05 ? "그대로" : (rate > 0 ? "▲" : "▼") + Math.abs(rate).toFixed(1) + "℃/분"}${rate > 0.05 && b.T > d.Tmax * 0.85 ? ' <span class="warn">⚠ 더 식혀야 해요</span>' : ""}</span>
     <b>열 · 냉각</b><span>내는 열 ${(o.heat || 0).toFixed(1)} · 빼는 냉각 ${(o.cool || 0).toFixed(1)} kW</span>`;
   if (d.cat === "gen") info += `<b>출력</b><span>${kw(o.kw)} → 보냄 ${kw(o.sent)}</span>`;
-  if (d.adj && ST.admin) info += `<b>출력 정하기</b><span><input id="sKw" type="number" min="0" step="any" value="${b.kw ?? d.kw}" style="width:9em"> kW <button class="btn" id="sKwGo">적용</button></span>`;
+  if (d.adj && ST.admin) {
+    const cur = b.kw ?? d.kw, u = kwUnitFor(cur);
+    info += `<b>출력 정하기</b><span><input id="sKw" type="number" min="0" step="any" value="${+(cur / KWU[u]).toPrecision(12)}" style="width:8em">
+      <select id="sKwU">${Object.keys(KWU).map((k) => `<option ${k === u ? "selected" : ""}>${k}</option>`).join("")}</select> <button class="btn" id="sKwGo">적용</button></span>
+      <b>예상 수입</b><span id="sKwEst"></span>`;
+  }
   if (d.cat === "trans") info += `<b>부하</b><span class="${o.load > d.cap ? "warn" : ""}">${kw(o.load)} / ${kw(d.cap)}${o.load > d.cap ? " ⚠ 과부하" : ""}</span><b>연결</b><span>발전기 ${(ST.links[b.id] || [[], []])[0].length} · 배터리 ${(ST.links[b.id] || [[], []])[1].length}</span>`;
   if (d.cat === "store") info += `<b>보관</b><span>${Math.round(invSum(b)).toLocaleString()} / ${d.cap.toLocaleString()}</span><b>내용</b><span>${Object.entries(b.inv || {}).filter(([, v]) => v > 0.05).map(([m, v]) => `${MATICON[m]} ${D.items[m].name} ${v.toFixed(1)}`).join(" · ") || "비어 있음"}</span>`;
   const fd = ST.feed[b.id];
@@ -390,7 +401,19 @@ function renderSel() {
   c.innerHTML = `<h3>${ICON[b.k]} ${esc(d.name)} <span class="muted">(${b.x}, ${b.y})</span></h3><div class="kv">${info}</div>
     <div class="row" style="margin-top:8px">${rep > 0 ? `<button class="btn" id="sRep">🔧 수리 ${won(rep)}원</button>` : ""}<button class="btn" id="sDem">🔨 철거 (+${won(refund)}원)</button><button class="btn" id="sRepAll">🔧 전부 수리</button><button class="btn" id="sX">닫기</button></div>`;
   if ($("sRep")) $("sRep").onclick = () => act("repair", { id: b.id });
-  if ($("sKwGo")) $("sKwGo").onclick = () => { const v = Number($("sKw").value); act("setkw", { id: b.id, kw: v }).then((ok) => { if (ok) toast(`출력을 ${kw(v)}로 바꿨어요`); }); };
+  if ($("sKwGo")) {
+    const val = () => Number($("sKw").value) * KWU[$("sKwU").value];
+    const est = () => {
+      const v = val(), P = ST.prices || [];
+      if (!isFinite(v) || v < 0) { $("sKwEst").textContent = "숫자를 넣어 주세요"; return; }
+      const day = P.slice(0, 24).reduce((a, p) => a + p, 0) * v;
+      $("sKwEst").innerHTML = `${kw(v)} · 지금 시간당 약 ${won(v * (P[0] || 0))}원 · 하루 약 ${won(day)}원 · 일주일 약 ${won(day * 7)}원<br><span class="muted">전부 판다고 친 값이에요 (채굴·배터리 보관·송전 한도만큼 줄어요)</span>`;
+    };
+    $("sKw").oninput = est;
+    $("sKwU").onchange = () => { try { localStorage.setItem("power_kwunit", $("sKwU").value); } catch (e) {} est(); };
+    est();
+    $("sKwGo").onclick = () => { const v = val(); act("setkw", { id: b.id, kw: v }).then((ok) => { if (ok) toast(`출력을 ${kw(v)}로 바꿨어요`); }); };
+  }
   $("sRepAll").onclick = () => act("repair", { id: "all" });
   $("sDem").onclick = () => { act("demolish", { id: b.id }).then((ok) => { if (ok) toast(`${d.name}을(를) 철거했어요 (+${won(refund)}원)`); }); sel = null; };
   $("sX").onclick = () => { sel = null; renderSel(); draw(); };
