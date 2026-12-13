@@ -707,7 +707,7 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
             if b["d"] <= 0:
                 터짐.append(i)
         if 기록:
-            s["out"][str(b["id"])] = {"kw": round(출력[i], 3), "sent": round(보낸[i], 3), "load": round(부하.get(i, 0), 3),
+            s["out"][str(b["id"])] = {"kw": round(출력[i], 6), "sent": round(보낸[i], 6), "load": round(부하.get(i, 0), 3),
                                       "heat": round(열[i], 3), "cool": round(sum(뺌[c] for c in 칸), 3),
                                       "rate": round(sum(변화[c] for c in 칸) / len(칸) * 60, 2) if 칸 else 0, "why": 상태[i]}
     if 기록:
