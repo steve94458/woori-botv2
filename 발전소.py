@@ -1093,6 +1093,28 @@ def 행동(uid, op, a, 관리자=False):
             return f"출력은 0 ~ {조절최대kW:,} kW 사이로 넣어 주세요"
         b["kw"] = v
 
+    def 초기화(s):
+        """내 발전소 전부 털기 — 건물·선·분류기·온도 고정·배터리·물질·채굴 버퍼를 비움. 건물은 철거처럼 환급, 배터리 전기는 지금 값에 팖.
+        구역·업그레이드·자동 구매·보관 비율·기록은 남김"""
+        if a.get("confirm") != "초기화":
+            return "확인 글자가 달라요"
+        if not s["b"] and not s["wire"] and not s["pipe"] and not s["conv"] and s["bat"] <= 0.0005:
+            return "털 게 없어요"
+        최대 = 최대내구(s)
+        환급 = sum(int(DEFS[b["k"]]["price"] * 철거환급 * max(0, b["d"]) / 최대) for b in s["b"])
+        판돈 = 0
+        if s["bat"] > 0.0005:
+            s["st"]["sold"] += s["bat"]
+            s["frac"] += s["bat"] * 전기값(s["t"], s["lv"]["price"])
+            판돈 = int(s["frac"])
+            s["frac"] -= 판돈
+            s["st"]["earned"] += 판돈
+        s.update({"b": [], "wire": [], "pipe": [], "conv": [], "filt": {}, "pin": {}, "bat": 0.0, "mine": 0.0, "out": {}})
+        s.pop("hf", None)
+        s["ev"].append([round(s["t"]), "reset", f"🧨 발전소를 전부 털었어요 (건물 환급 {환급:,}원 + 배터리 판매 {판돈:,}원)"])   # 알림(evn)은 안 셈
+        del s["ev"][:-이벤트최대]
+        비용[0] = -(환급 + 판돈)
+
     def 보관(s):
         s["keep"] = max(0, min(100, int(a.get("v", 0))))
 
@@ -1154,7 +1176,7 @@ def 행동(uid, op, a, 관리자=False):
                 b["d"] *= 늘
 
     표 = {"build": 짓기, "move": 옮기기, "demolish": 철거, "demolish_area": 구역철거, "settemp": 온도, "wire": lambda s: 선(s, "wire", 전선값), "pipe": lambda s: 선(s, "pipe", 파이프값), "conveyor": lambda s: 선(s, "conv", 컨베이어값), "filter": 분류기, "erase": 지우기,
-          "repair": 수리, "setkw": 출력정하기, "keep": 보관, "sell": 팔기, "buy": 사기, "auto": 자동, "upgrade": 올리기}
+          "repair": 수리, "reset": 초기화, "setkw": 출력정하기, "keep": 보관, "sell": 팔기, "buy": 사기, "auto": 자동, "upgrade": 올리기}
     if op not in 표:
         return None, "없는 행동이에요"
 

@@ -280,6 +280,14 @@ function renderTabs() {
   if (tab === "up") $("tabBody").querySelectorAll("[data-up]").forEach((b) => b.onclick = () => {
     if (confirm(`${b.dataset.name} — ${won(+b.dataset.price)}원을 낼까요?`)) act("upgrade", { u: b.dataset.up });
   });
+  if (tab === "up" && $("resetAll")) $("resetAll").onclick = () => {
+    const rf = resetRefund();
+    const t = prompt(`발전소를 전부 털어요. 건물 ${ST.s.b.length}개가 없어지고 되돌릴 수 없어요.\n건물 환급 약 ${won(rf.bld)}원 + 배터리 판매 약 ${won(rf.bat)}원을 받아요.\n\n하려면 '초기화'라고 적어 주세요.`);
+    if (t === null) return;
+    if (t.trim() !== "초기화") return toast("'초기화'라고 적어야 털 수 있어요");
+    sel = null;
+    act("reset", { confirm: "초기화" }).then((ok) => { if (ok) toast("발전소를 전부 털었어요"); });
+  };
 }
 function desc(k) {
   const d = D.defs[k], p = [];
@@ -366,7 +374,17 @@ function tabUp() {
     h += `<div class="card" style="margin-bottom:8px;background:var(--surface-2)"><h3>${esc(u.name)} <span class="muted">Lv.${l}/${u.max}</span></h3><div class="muted">${esc(u.desc)} (레벨마다 올라요)</div>` +
       (l < u.max ? `<button class="btn" style="margin-top:6px" data-up="${k}" data-name="${esc(u.name)} Lv.${l + 1}" data-price="${u.prices[l]}">Lv.${l + 1} (${won(u.prices[l])}원)</button>` : `<span class="muted">최대</span>`) + `</div>`;
   }
+  const rf = resetRefund();
+  h += `<div class="card" style="margin-top:14px;background:var(--surface-2);border:1px solid var(--bad)"><h3>🧨 발전소 전부 털기</h3>
+    <div class="muted">건물·전선·파이프·컨베이어·분류기·배터리 전기·저장고 물질을 전부 없애고 빈 구역으로 돌아가요. 건물은 철거처럼 ${Math.round(D.refund * 100)}%(내구도 비례) 돌려받고, 배터리 전기는 지금 값에 팔아요. 구역·업그레이드·기록은 남아요.</div>
+    <button class="btn" id="resetAll" style="margin-top:6px;border-color:var(--bad);color:var(--bad)">🧨 전부 털기 (+${won(rf.total)}원)</button></div>`;
   return h;
+}
+function resetRefund() {
+  const max = ST.max, s = ST.s;
+  const bld = s.b.reduce((a, b) => a + Math.floor(D.defs[b.k].price * D.refund * Math.max(0, b.d) / max), 0);
+  const bat = Math.floor(s.bat * ((s.out._ || {}).price || 0));
+  return { bld, bat, total: bld + bat };
 }
 function tabLog() {
   const ev = (ST.s.ev || []).slice().reverse();
