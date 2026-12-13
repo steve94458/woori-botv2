@@ -4294,7 +4294,7 @@ def 발전소보기(user_id, user=None):
         d = 겉(b["k"]); 나 = s["out"].get(str(b["id"]), {})
         조각 = [f"- {d['name']}({b['x']},{b['y']}) {d['w']}×{d['h']}"]
         if d["cat"] == "gen":
-            조각.append(f"출력 {나.get('kw', 0):,.1f}/{d['kw']:,} kW")
+            조각.append(f"출력 {나.get('kw', 0):,.1f}/{(b.get('kw', d['kw']) if d.get('adj') else d['kw']):,} kW")
         elif d["cat"] == "trans":
             조각.append(f"부하 {나.get('load', 0):,.1f}/{d['cap']:,} kW")
         조각.append(f"{b['T']:.0f}℃/한계 {d['Tmax']}℃")

@@ -64,6 +64,9 @@ DEFS = {
     # 차원 발전기는 전기를 궤도 태양광 수신기만큼(5 MW, 밤에도) 내고, 돈은 _차원벌이 로 몰래 줌. disguise = 봇 요약 등 남이 볼 수 있는 곳에서 이 건물인 척
     "godgen": dict(cat="gen", name="관리자 차원 발전기", w=1, h=1, price=0, kw=5_000, src=None, heat=0, P=1_000_000, Tmax=1_000_000, admin=True, disguise="sun3",
                    desc="관리자 전용 — 밤낮없이 5 MW 를 내고, 돈은 따로 조용히 벌어 와요. 열도 없고 안 터져요"),
+    # 조절 발전기 — 건물마다 b["kw"] 로 출력을 정함(op setkw, 관리자만, 0 ~ 조절최대kW). 전기만 내고 차원 벌이는 없음
+    "admgen": dict(cat="gen", name="관리자 조절 발전기", w=1, h=1, price=0, kw=1_000, src=None, heat=0, P=1_000_000, Tmax=1_000_000, admin=True, adj=True,
+                   desc="관리자 전용 — 출력을 마음대로 정해요(고른 건물 칸에서). 열도 없고 안 터져요"),
     # 송전
     "pole2":  dict(cat="trans", name="철탑", w=1, h=1, price=60_000, cap=150, wired=True, hk=0.015, P=5, Tmax=85, desc="전선으로 이어야 해요"),
     "relay":  dict(cat="trans", name="중계 송전탑", w=1, h=1, price=2_500_000, cap=500, radius=2, hk=0.01, P=8, Tmax=90, desc="반경 2칸 안에 자동으로 이어져요"),
@@ -550,7 +553,7 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
                     상태[g] = f"{물건[d['src']]['name']}이(가) 없어요"
                 elif dt and 있음 < 필요:
                     f = 있음 / 필요
-        출력[g] = d["kw"] * f
+        출력[g] = (bs[g].get("kw", d["kw"]) if d.get("adj") else d["kw"]) * f
     # 연료 쓰기 (실제로 내보낸 만큼은 아래에서 정해지지만, 태운 건 태운 것)
     if dt:
         for g in A["발전송전"]:
@@ -874,6 +877,9 @@ def _안(s, x, y, w=1, h=1):
     return 0 <= x and 0 <= y and x + w <= W and y + h <= H
 
 
+조절최대kW = 10**12   # 관리자 조절 발전기 한 대 최대 출력 (1 PW)
+
+
 def 행동(uid, op, a, 관리자=False):
     """(상태, 오류). 관리자면 settemp(구역 온도 바꾸기·고정)와 관리자 전용 건물(admin) 짓기도 됨"""
     a = a or {}
@@ -1050,6 +1056,20 @@ def 행동(uid, op, a, 관리자=False):
             return "고칠 게 없어요"
         비용[0] = 합
 
+    def 출력정하기(s):
+        if not 관리자:
+            return "관리자만 할 수 있어요"
+        b = next((b for b in s["b"] if b["id"] == a.get("id")), None)
+        if not b or not DEFS[b["k"]].get("adj"):
+            return "출력을 바꿀 수 있는 발전기가 아니에요"
+        try:
+            v = float(a.get("kw"))
+        except Exception:
+            return "잘못된 값이에요"
+        if not 0 <= v <= 조절최대kW:
+            return f"출력은 0 ~ {조절최대kW:,} kW 사이로 넣어 주세요"
+        b["kw"] = v
+
     def 보관(s):
         s["keep"] = max(0, min(100, int(a.get("v", 0))))
 
@@ -1111,7 +1131,7 @@ def 행동(uid, op, a, 관리자=False):
                 b["d"] *= 늘
 
     표 = {"build": 짓기, "move": 옮기기, "demolish": 철거, "demolish_area": 구역철거, "settemp": 온도, "wire": lambda s: 선(s, "wire", 전선값), "pipe": lambda s: 선(s, "pipe", 파이프값), "conveyor": lambda s: 선(s, "conv", 컨베이어값), "filter": 분류기, "erase": 지우기,
-          "repair": 수리, "keep": 보관, "sell": 팔기, "buy": 사기, "auto": 자동, "upgrade": 올리기}
+          "repair": 수리, "setkw": 출력정하기, "keep": 보관, "sell": 팔기, "buy": 사기, "auto": 자동, "upgrade": 올리기}
     if op not in 표:
         return None, "없는 행동이에요"
 
