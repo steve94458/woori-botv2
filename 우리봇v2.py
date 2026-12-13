@@ -7819,13 +7819,92 @@ async def AI채널(ctx, val:str=None, *, 채널: str = None):
         await ctx.reply("사용법: `!AI채널 [설정/해제] [채널]` (서버에선 채널을 비우면 지금 채널)")
         print(f"[{datetime.now()} {ctx.author}가 !채널 명령어 사용] 명령어의 사용법을 안내함")
 
-@bot.command()
+# 파산 (2026-12-13, 관리자 요청) — 현금만 0 이던 것을 경제 전부로: 현금·예금, 주식(보유·예약 주문·세금·배당 기록), 대출(빚도 없어짐),
+# 레버리지, 채굴(사토시·채굴기), 블랙잭 판, 복권, 허세·칭호, 발전소, 무한돈. RPG·로켓은 안 건드림. 미리보기 + 친 사람만 누르는 버튼.
+파산_표 = [("portfolio", "📈 주식 보유"), ("stock_orders", "📝 예약 주문"), ("loans", "🏦 대출"),
+          ("leverage_positions", "📊 레버리지"), ("leverage_history", None), ("stock_tax", None), ("stock_dividend_pay", None),
+          ("mining_balance", "⛏️ 채굴 잔고"), ("user_rigs", "⛏️ 채굴기"), ("blackjack_games", "🃏 블랙잭 판"),
+          ("blackjack_stats", None), ("lottery_tickets", "🎟️ 복권"), ("flex_items", "💎 허세 물건"), ("flex_spent", None),
+          ("user_titles", "🏷️ 칭호"), ("user_title_now", None), ("power_plants", "⚡ 발전소"), ("infinite_money", "♾️ 무한돈")]
+
+
+def _파산미리보기(uid):
+    자산 = tools.총자산(uid)
+    줄 = [f"💰 현금 {_현금(uid):,}원 · 순자산 {int(자산['합계']):,}원"]
+    for 표, 이름 in 파산_표:
+        if not 이름:
+            continue
+        try:
+            cursor.execute(f"SELECT COUNT(*) FROM {표} WHERE user_id = ?", (uid,))
+            n = cursor.fetchone()[0]
+        except sqlite3.Error:
+            continue
+        if n:
+            줄.append(f"{이름} {n}줄")
+    return 줄
+
+
+def _파산하기(uid):
+    """한 트랜잭션으로 그 사람 경제 전부 지움. 지운 줄 수"""
+    conn.commit()
+    cursor.execute("BEGIN IMMEDIATE")
+    try:
+        n = 0
+        for 표, _ in 파산_표:
+            try:
+                cursor.execute(f"DELETE FROM {표} WHERE user_id = ?", (uid,))
+                n += max(0, cursor.rowcount)
+            except sqlite3.OperationalError as e:
+                if "no such table" not in str(e):
+                    raise
+        cursor.execute("UPDATE users SET money = '0', balance = '0' WHERE user_id = ?", (uid,))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    _블랙잭_판.pop(uid, None)       # 하던 판은 버림 (건 돈도 돌려주지 않음)
+    return n
+
+
+class 파산확인(discord.ui.View):
+    def __init__(self, 요청자_id, 대상):
+        super().__init__(timeout=60)
+        self.요청자_id, self.대상 = 요청자_id, 대상
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if str(interaction.user.id) != self.요청자_id:
+            await interaction.response.send_message("명령어를 사용한 본인만 누를 수 있어요.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="파산시키기", style=discord.ButtonStyle.danger, emoji="💸")
+    async def 확인(self, interaction: discord.Interaction, button: discord.ui.Button):
+        self.stop()
+        uid = str(self.대상.id)
+        try:
+            n = _파산하기(uid)
+        except Exception as e:
+            return await interaction.response.edit_message(content=f"파산 처리 실패: {e}", embed=None, view=None)
+        await interaction.response.edit_message(
+            content=f"💸 {self.대상.mention}님을 파산시켰어요. 현금·주식·대출·레버리지·채굴·발전소 등 {n}줄을 지웠어요.",
+            embed=None, view=None, allowed_mentions=discord.AllowedMentions.none())
+        print(f"[{datetime.now()} {interaction.user}가 !파산] {self.대상} ({uid}) 경제 전부 지움 — {n}줄")
+
+    @discord.ui.button(label="취소", style=discord.ButtonStyle.secondary)
+    async def 취소(self, interaction: discord.Interaction, button: discord.ui.Button):
+        self.stop()
+        await interaction.response.edit_message(content="파산을 취소했어요.", embed=None, view=None)
+
+
+@bot.command(help="!파산 @유저 — 현금·주식·대출·레버리지·채굴·발전소 등 경제 전부 없애기 (관리자, RPG·로켓은 그대로)")
 @관리자만
 async def 파산(ctx, target: 관리멤버):
-    cursor.execute("UPDATE users SET money = ? WHERE user_id = ?", (str(0), str(target.id)))
-    conn.commit()
-    await ctx.reply(f"{target}을 파산시켰습니다.")
-    print(f"[{datetime.now()} {ctx.author}가 !파산 명령어 사용] {target}을 파산시킴")
+    uid = str(target.id)
+    get_or_create_user(uid)
+    embed = discord.Embed(title=f"💸 {target.display_name} 파산", color=0x992222,
+                          description="아래가 전부 없어져요. 대출 빚도 사라져요. 되돌릴 수 없어요.\n\n" + "\n".join(_파산미리보기(uid)))
+    embed.set_footer(text="RPG·로켓은 그대로 · 60초 안에 눌러 주세요")
+    await ctx.reply(embed=embed, view=파산확인(str(ctx.author.id), target))
 
 @bot.command()
 @관리자만
