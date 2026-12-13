@@ -1665,6 +1665,9 @@ def 소설지우기(nid: int, request: Request):
             tools.conn.commit()
         else:
             tools.소설삭제(nid)
+            tools.cursor.execute("DELETE FROM web_comments WHERE (kind = 'novel' AND target = ?) OR (kind = 'novel_ch' AND target LIKE ?)",
+                                 (str(nid), f"{nid}:%"))
+            tools.conn.commit()
     return {"ok": True}
 
 
@@ -2066,6 +2069,98 @@ def 통통볼맵목록(request: Request, sort: str = "new", mine: int = 0):
             "admin": bool(user and _소설관리자(user["id"])), "max": 통통볼_맵최대}
 
 
+# ============================================================
+# 댓글 (통통볼 유저 맵·라노벨 책·라노벨 화) — 표 web_comments 하나를 kind 로 나눠 씀
+댓글_최대글자 = 500
+댓글_간격초 = 5          # 같은 사람 연달아 쓰기
+댓글_목록최대 = 300
+with _db락:
+    tools.cursor.execute("CREATE TABLE IF NOT EXISTS web_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, target TEXT, "
+                         "user_id TEXT, text TEXT, at TEXT)")
+    tools.cursor.execute("CREATE INDEX IF NOT EXISTS web_comments_t ON web_comments (kind, target)")
+    tools.conn.commit()
+
+
+def _댓글대상(kind, target, user):
+    """(대상 주인 user_id, 정리한 target). 없거나 못 보는 것이면 404"""
+    try:
+        if kind == "bounce":
+            r = _조회("SELECT user_id FROM bounce_maps WHERE id = ?", (int(target),))
+            if not r:
+                raise HTTPException(status_code=404, detail="없는 맵이에요.")
+            return r[0][0], str(int(target))
+        if kind in ("novel", "novel_ch"):
+            nid, _, idx = str(target).partition(":")
+            nid = int(nid)
+            n = _소설가져오기(nid)
+            if n["hidden"] and not (user and _소설관리자(user["id"])):
+                raise HTTPException(status_code=404, detail="없는 소설이에요.")
+            if kind == "novel":
+                return str(n["author_id"]), str(nid)
+            idx = int(idx)
+            if not any(c["idx"] == idx for c in n["chapterList"]):
+                raise HTTPException(status_code=404, detail="없는 화예요.")
+            return str(n["author_id"]), f"{nid}:{idx}"
+    except (ValueError, TypeError):
+        pass
+    raise HTTPException(status_code=400, detail="잘못된 댓글 대상이에요.")
+
+
+@app.get("/api/comments")
+def 댓글목록(request: Request, kind: str, target: str):
+    user = request.session.get("user")
+    주인, target = _댓글대상(kind, target, user)
+    내 = str(user["id"]) if user else ""
+    관리자 = bool(user and _소설관리자(내))
+    rows = _조회("SELECT c.id, c.user_id, u.name, c.text, c.at FROM web_comments c LEFT JOIN users u ON u.user_id = c.user_id "
+                "WHERE c.kind = ? AND c.target = ? ORDER BY c.id DESC LIMIT ?", (kind, target, 댓글_목록최대))
+    return {"ok": True, "loggedIn": bool(user), "max": 댓글_최대글자,
+            "comments": [{"id": i, "name": n or "익명", "text": t, "at": at, "mine": u == 내, "owner": u == 주인,
+                          "canDelete": bool(내) and (u == 내 or 관리자 or 내 == 주인)} for i, u, n, t, at in rows]}
+
+
+@app.post("/api/comments")
+async def 댓글쓰기(request: Request):
+    _쓰기요청_확인(request)
+    user = _로그인유저(request)
+    uid = str(user["id"])
+    try:
+        b = await request.json()
+        kind, target, 글 = str(b.get("kind")), str(b.get("target")), str(b.get("text") or "")
+    except Exception:
+        raise HTTPException(status_code=400, detail="잘못된 요청이에요.")
+    글 = re.sub(r"\n{3,}", "\n\n", 글.replace("\r", "")).strip()
+    if not 글:
+        raise HTTPException(status_code=400, detail="댓글 내용을 적어 주세요.")
+    if len(글) > 댓글_최대글자:
+        raise HTTPException(status_code=400, detail=f"댓글은 {댓글_최대글자}자까지예요.")
+    _, target = _댓글대상(kind, target, user)
+    _속도제한(("comment", uid), 댓글_간격초)
+    _유저등록(uid, user.get("name") or "익명")
+    _실행("INSERT INTO web_comments (kind, target, user_id, text, at) VALUES (?, ?, ?, ?, ?)",
+         (kind, target, uid, 글, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
+    return {"ok": True}
+
+
+@app.post("/api/comments/{cid}/delete")
+def 댓글삭제(request: Request, cid: int):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    r = _조회("SELECT kind, target, user_id FROM web_comments WHERE id = ?", (cid,))
+    if not r:
+        raise HTTPException(status_code=404, detail="없는 댓글이에요.")
+    kind, target, 쓴이 = r[0]
+    if 쓴이 != uid and not _소설관리자(uid):
+        try:
+            주인, _ = _댓글대상(kind, target, {"id": uid})
+        except HTTPException:
+            주인 = None
+        if 주인 != uid:
+            raise HTTPException(status_code=403, detail="내 댓글이나 내 작품의 댓글만 지울 수 있어요.")
+    _실행("DELETE FROM web_comments WHERE id = ?", (cid,))
+    return {"ok": True}
+
+
 @app.get("/api/bounce/maps/{map_id}")
 def 통통볼맵보기(request: Request, map_id: int):
     user = request.session.get("user")
@@ -2147,6 +2242,7 @@ def 통통볼맵지우기(request: Request, map_id: int):
         for 표 in ("bounce_map_records", "bounce_map_likes"):
             tools.cursor.execute(f"DELETE FROM {표} WHERE map_id = ?", (map_id,))
         tools.cursor.execute("DELETE FROM bounce_maps WHERE id = ?", (map_id,))
+        tools.cursor.execute("DELETE FROM web_comments WHERE kind = 'bounce' AND target = ?", (str(map_id),))
         tools.conn.commit()
     return {"ok": True}
 
