@@ -5461,6 +5461,10 @@ async def 대출(ctx, 금액: str = None):
     if 대출_조회(user_id):
         await ctx.reply("이미 대출이 있습니다. 먼저 상환해주세요. (`!내대출` 로 확인)")
         return
+    남은 = tools.대출_남은텀(user_id, cursor)
+    if 남은:
+        await ctx.reply(f"아직 다시 빌릴 수 없어요. **{tools.대출_텀글(남은)}** 뒤에 빌릴 수 있어요. (빌릴수록 기다리는 시간이 길어져요)")
+        return
  
     if 금액 is None:
         await ctx.reply(
@@ -5497,6 +5501,7 @@ async def 대출(ctx, 금액: str = None):
         conn.rollback()
         await ctx.reply("이미 대출이 있습니다. 먼저 상환해주세요.")
         return
+    횟수 = tools.대출_텀기록(user_id, cursor)
     _돈(user_id, 금액)
     새잔액 = _현금(user_id)
  
@@ -5507,6 +5512,7 @@ async def 대출(ctx, 금액: str = None):
         name="이자", value=f"10분마다 {int(금액 * 대출_이자율):,}원 (단리)", inline=False
     )
     embed.add_field(name="상환 기한", value=기한.strftime("%Y-%m-%d %H:%M"), inline=False)
+    embed.add_field(name="다음 대출", value=f"{tools.대출_텀글(tools.대출_텀초(횟수))} 뒤부터 (빌릴수록 길어져요)", inline=False)
     embed.set_footer(text="기한을 넘기면 전 재산이 압류되고 대출이 영구 차단됩니다")
     await ctx.send(embed=embed)
  
@@ -5535,6 +5541,9 @@ async def 내대출(ctx):
  
     if 대출정보 is None:
         메시지 = "현재 대출이 없습니다."
+        남은 = tools.대출_남은텀(user_id, cursor)
+        if 남은:
+            메시지 += f"\n다음 대출까지 {tools.대출_텀글(남은)} 남았어요."
         if 사유:
             메시지 += f"\n(대출 차단 상태 — 사유: {사유})"
         await ctx.reply(메시지)

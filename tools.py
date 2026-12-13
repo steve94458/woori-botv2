@@ -1449,6 +1449,58 @@ def 기억_요약(user_id):
 # 12. 대출 (조회 / 실행 / 상환)
 # ============================================================
 
+# 대출 텀 (2026-12-13, 관리자 요청) — 대출을 받은 뒤 다음 대출까지 기다려야 하는 시간이 빌릴수록 길어짐.
+# n = 지금까지 받은 횟수(쉬면 대출_텀_줄기일마다 1씩 줄어듦). 다음 텀 = 대출_텀_처음 × 대출_텀_배수^(n-1), 최대 대출_텀_최대.
+# 마지막으로 빌린 시각부터 잼. 레버리지 빚(자동 충전·_빚내기)은 상관없음.
+대출_텀_처음 = 3600            # 첫 대출 뒤 1시간
+대출_텀_배수 = 2.0
+대출_텀_최대 = 7 * 86400
+대출_텀_줄기일 = 3
+cursor.execute("CREATE TABLE IF NOT EXISTS loan_gap (user_id TEXT PRIMARY KEY, n INTEGER, last REAL)")
+conn.commit()
+
+
+def _대출횟수(n, last, 지금):
+    return max(0, n - int((지금 - last) // (대출_텀_줄기일 * 86400)))
+
+
+def 대출_텀초(n):
+    """n 번 빌린 뒤 기다릴 시간(초)"""
+    return 0 if n <= 0 else min(대출_텀_최대, 대출_텀_처음 * 대출_텀_배수 ** (n - 1))
+
+
+def 대출_남은텀(user_id, cur=None):
+    """다음 대출까지 남은 초 (0 이면 지금 됨)"""
+    c = cur or cursor
+    c.execute("SELECT n, last FROM loan_gap WHERE user_id = ?", (str(user_id),))
+    행 = c.fetchone()
+    if not 행:
+        return 0
+    지금 = time.time()
+    n = _대출횟수(행[0], 행[1], 지금)
+    return max(0, int(행[1] + 대출_텀초(n) - 지금))
+
+
+def 대출_텀기록(user_id, cur=None):
+    """대출이 된 같은 트랜잭션에서 부름 — 횟수 +1, 시각 지금"""
+    c = cur or cursor
+    지금 = time.time()
+    c.execute("SELECT n, last FROM loan_gap WHERE user_id = ?", (str(user_id),))
+    행 = c.fetchone()
+    n = (_대출횟수(행[0], 행[1], 지금) if 행 else 0) + 1
+    c.execute("INSERT OR REPLACE INTO loan_gap (user_id, n, last) VALUES (?, ?, ?)", (str(user_id), n, 지금))
+    return n
+
+
+def 대출_텀글(초):
+    초 = int(초)
+    if 초 >= 86400:
+        return f"{초 // 86400}일 {초 % 86400 // 3600}시간"
+    if 초 >= 3600:
+        return f"{초 // 3600}시간 {초 % 3600 // 60}분"
+    return f"{max(1, 초 // 60)}분"
+
+
 def _대출_조회(user_id):
     cursor.execute(
         "SELECT principal, interest, due_at FROM loans WHERE user_id = ?", (user_id,)
@@ -1545,6 +1597,9 @@ def 대출하기(user_id, amount):
 
     if _대출_조회(user_id):
         return "이미 대출이 있습니다. 먼저 상환해야 다시 빌릴 수 있습니다."
+    남은 = 대출_남은텀(user_id)
+    if 남은:
+        return f"아직 다시 빌릴 수 없습니다. {대출_텀글(남은)} 뒤에 빌릴 수 있습니다 (빌릴수록 기다리는 시간이 길어집니다)."
 
     try:
         amount = int(amount)
@@ -1571,13 +1626,15 @@ def 대출하기(user_id, amount):
     if cursor.rowcount == 0:                 # 그 사이 다른 곳에서 대출을 받았다
         conn.rollback()
         return "이미 대출이 있습니다. 먼저 상환해야 다시 빌릴 수 있습니다."
+    n = 대출_텀기록(user_id)
     돈변경(user_id, amount)
     새잔액 = _get_money(user_id) or 0
 
     return (
         f"{amount:,}원을 대출했습니다. 현재 잔액 {새잔액:,}원.\n"
         f"10분마다 {int(amount * 대출_이자율):,}원씩 이자가 붙습니다.\n"
-        f"상환 기한은 {기한.strftime('%Y-%m-%d %H:%M')} ({대출_기한_일}일 후)입니다."
+        f"상환 기한은 {기한.strftime('%Y-%m-%d %H:%M')} ({대출_기한_일}일 후)입니다.\n"
+        f"다음 대출은 {대출_텀글(대출_텀초(n))} 뒤부터 됩니다."
     )
 
 
