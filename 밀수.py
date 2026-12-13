@@ -29,14 +29,22 @@ import tools
     "chip":  dict(name="리마킹 반도체", icon="💾", price=1_500_000, vol=1, risk=1.1, depth=600),
     "gold":  dict(name="출처 불명 금괴", icon="🪙", price=5_000_000, vol=1, risk=1.4, depth=120),
     "art":   dict(name="도난 미술품", icon="🖼️", price=30_000_000, vol=3, risk=2.0, depth=25),
+    # 2026-12-13 추가 (사용자 요청)
+    "liquor": dict(name="밀주", icon="🍶", price=80_000, vol=2, risk=0.7, depth=4_000),
+    "tonic": dict(name="가짜 보약", icon="🍵", price=120_000, vol=1, risk=0.7, depth=2_500),
+    "ammo":  dict(name="탄약 상자", icon="🧨", price=250_000, vol=1, risk=1.4, depth=800),
+    "watch": dict(name="짝퉁 명품 시계", icon="⌚", price=1_200_000, vol=1, risk=1.0, depth=400),
+    "gun":   dict(name="밀수 총기", icon="🔫", price=2_500_000, vol=2, risk=1.8, depth=150),
+    "ginseng": dict(name="밀수 산삼", icon="🌱", price=3_000_000, vol=1, risk=1.0, depth=100),
+    "diamond": dict(name="블러드 다이아몬드", icon="💎", price=15_000_000, vol=1, risk=1.6, depth=40),
 }
 # 항구마다 물건이 싸거나 비싼 경향 (-면 산지라 쌈)
 항구경향 = {
-    "busan":   {"game": 0.03, "cig": -0.03, "spice": 0.072, "bag": 0.06, "chip": -0.072, "gold": 0.03, "art": 0.048},
-    "incheon": {"game": 0.06, "cig": 0.048, "spice": 0.03, "bag": 0.072, "chip": -0.048, "gold": 0.048, "art": 0.072},
-    "vlad":    {"game": 0.036, "cig": -0.072, "spice": 0.06, "bag": 0.036, "chip": 0.06, "gold": -0.06, "art": -0.03},
-    "macau":   {"game": -0.072, "cig": 0.024, "spice": -0.06, "bag": -0.084, "chip": 0.036, "gold": 0.06, "art": 0.03},
-    "high":    {"game": -0.03, "cig": -0.024, "spice": -0.03, "bag": -0.024, "chip": 0.0, "gold": -0.024, "art": -0.072},
+    "busan":   {"game": 0.03, "cig": -0.03, "spice": 0.072, "bag": 0.06, "chip": -0.072, "gold": 0.03, "art": 0.048, "liquor": 0.03, "tonic": 0.036, "ammo": 0.048, "watch": 0.036, "gun": 0.06, "ginseng": -0.048, "diamond": 0.036},
+    "incheon": {"game": 0.06, "cig": 0.048, "spice": 0.03, "bag": 0.072, "chip": -0.048, "gold": 0.048, "art": 0.072, "liquor": 0.048, "tonic": -0.03, "ammo": 0.06, "watch": 0.048, "gun": 0.072, "ginseng": -0.072, "diamond": 0.048},
+    "vlad":    {"game": 0.036, "cig": -0.072, "spice": 0.06, "bag": 0.036, "chip": 0.06, "gold": -0.06, "art": -0.03, "liquor": -0.084, "tonic": 0.048, "ammo": -0.06, "watch": 0.03, "gun": -0.084, "ginseng": 0.06, "diamond": 0.024},
+    "macau":   {"game": -0.072, "cig": 0.024, "spice": -0.06, "bag": -0.084, "chip": 0.036, "gold": 0.06, "art": 0.03, "liquor": 0.036, "tonic": 0.06, "ammo": 0.03, "watch": -0.084, "gun": 0.03, "ginseng": 0.072, "diamond": -0.03},
+    "high":    {"game": -0.03, "cig": -0.024, "spice": -0.03, "bag": -0.024, "chip": 0.0, "gold": -0.024, "art": -0.072, "liquor": -0.024, "tonic": -0.036, "ammo": -0.03, "watch": -0.024, "gun": -0.03, "ginseng": 0.03, "diamond": -0.072},
 }
 시세폭 = 0.10                 # 날마다 ±10% 흔들림 (+ 항구 경향 + 3시간마다 ±5%)
 사고팔기차 = 0.03             # 살 때 +3%, 팔 때 -3%
@@ -61,6 +69,9 @@ import tools
     "cig":  dict(name="짝퉁 담배 공장", price=60_000_000, rate=100, unit=22_000, wage=500_000, sus=3.5),
     "bag":  dict(name="위조 명품 공방", price=400_000_000, rate=15, unit=360_000, wage=2_000_000, sus=4.0),
     "chip": dict(name="반도체 리마킹 공장", price=1_500_000_000, rate=20, unit=650_000, wage=5_000_000, sus=4.5),
+    "liquor": dict(name="밀주 양조장", price=30_000_000, rate=60, unit=35_000, wage=300_000, sus=2.5),
+    "tonic": dict(name="가짜 보약 제조소", price=40_000_000, rate=50, unit=50_000, wage=400_000, sus=3.0),
+    "gun":  dict(name="총기 밀조 공방", price=2_000_000_000, rate=8, unit=1_100_000, wage=4_000_000, sus=6.0),
 }
 공장_최대 = 3
 공장_정비감소_시간당 = 3.0    # 정비도 100 → 0 까지 약 33시간
