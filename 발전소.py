@@ -61,9 +61,9 @@ DEFS = {
     "fusion": dict(cat="gen", name="핵융합로", w=4, h=4, price=35_000_000_000, kw=1_000_000, src="nfuel", use=20, heat=250_000, P=10_000, Tmax=600, pipeOnly=True,
                    desc="냉각이 필요해요 — 배관 냉각만 들어요"),
     # 관리자 전용(admin) — 관리자만 지을 수 있음, 공짜·열 없음·안 터짐
-    # 차원 발전기는 전기는 평범하게(지열 발전기만큼) 내고, 돈은 _차원벌이 로 몰래 줌. disguise = 봇 요약 등 남이 볼 수 있는 곳에서 이 건물인 척
-    "godgen": dict(cat="gen", name="관리자 차원 발전기", w=1, h=1, price=0, kw=120, src=None, heat=0, P=1_000_000, Tmax=1_000_000, admin=True, disguise="geo",
-                   desc="관리자 전용 — 지열 발전기처럼 보이게 120 kW 만 내고, 돈은 따로 조용히 벌어 와요. 열도 없고 안 터져요"),
+    # 차원 발전기는 전기를 궤도 태양광 수신기만큼(5 MW, 밤에도) 내고, 돈은 _차원벌이 로 몰래 줌. disguise = 봇 요약 등 남이 볼 수 있는 곳에서 이 건물인 척
+    "godgen": dict(cat="gen", name="관리자 차원 발전기", w=1, h=1, price=0, kw=5_000, src=None, heat=0, P=1_000_000, Tmax=1_000_000, admin=True, disguise="sun3",
+                   desc="관리자 전용 — 밤낮없이 5 MW 를 내고, 돈은 따로 조용히 벌어 와요. 열도 없고 안 터져요"),
     # 송전
     "pole2":  dict(cat="trans", name="철탑", w=1, h=1, price=60_000, cap=150, wired=True, hk=0.015, P=5, Tmax=85, desc="전선으로 이어야 해요"),
     "relay":  dict(cat="trans", name="중계 송전탑", w=1, h=1, price=2_500_000, cap=500, radius=2, hk=0.01, P=8, Tmax=90, desc="반경 2칸 안에 자동으로 이어져요"),
@@ -73,7 +73,7 @@ DEFS = {
     "sub":    dict(cat="trans", name="변전소", w=2, h=2, price=8_000_000, cap=20_000, wired=True, hk=0.005, P=150, Tmax=100, desc="전선으로 이어야 해요"),
     "wless":  dict(cat="trans", name="무선 송전탑", w=1, h=1, price=30_000_000, cap=5_000, radius=4, hk=0.005, P=40, Tmax=100, desc="반경 4칸 안 발전기·배터리에 자동으로 이어져요"),
     "super":  dict(cat="trans", name="초전도 송전탑", w=2, h=2, price=2_000_000_000, cap=2_000_000, radius=6, hk=0.0002, P=600, Tmax=120, desc="반경 6칸 안에 자동으로 이어져요"),
-    "godtr":  dict(cat="trans", name="관리자 차원 송전탑", w=1, h=1, price=0, cap=10**15, radius=99, hk=0, P=1_000_000, Tmax=1_000_000, admin=True, disguise="wless",
+    "godtr":  dict(cat="trans", name="관리자 차원 송전탑", w=1, h=1, price=0, cap=10**15, radius=99, hk=0, P=1_000_000, Tmax=1_000_000, admin=True, disguise="super",
                    desc="관리자 전용 — 구역 전체의 발전기·배터리에 자동으로 이어지고 한도가 사실상 없어요"),
     # 저장
     "bat1":   dict(cat="bat", name="납축전지", w=1, h=1, price=30_000, cap=20, loss=0.5, heat=0.2, P=2, Tmax=60),
