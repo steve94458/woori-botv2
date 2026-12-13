@@ -1182,7 +1182,13 @@ async def on_message(message):
                     for 호출 in 호출들:
                         print(f"[{datetime.now()}] AI 함수 호출: {호출.name} {dict(호출.args or {})}")
                         인자 = dict(호출.args or {})
-                        if 호출.name in 스레드툴:
+                        금 = tools.픽시브_금기어찾기(인자.get("query")) if 호출.name == "search_pixiv" else None
+                        if 금:          # 픽시브 금기어 — 검색 안 하고 경고
+                            n, 처벌 = await 경고주기(message.author, f"AI 픽시브 금기어 검색: {금}")
+                            결과텍스트, 첨부 = (f"금기어가 들어간 검색이라 검색하지 않았다. 요청한 사람은 경고 1회를 받았다(누적 {n}회"
+                                             + (f", {처벌} 타임아웃" if 처벌 else "") + "). 이 사실을 짧게 알려 줘라. 다시 검색하지 마라."), None
+                            print(f"[{datetime.now()} {message.author} AI 픽시브 금기어 검색] {인자.get('query')!r} → 경고 누적 {n}")
+                        elif 호출.name in 스레드툴:
                             # 오래 걸리는 툴(다운로드·검색)은 이벤트 루프에서 돌리면 봇 전체가 멈춘다. DB 를 안 쓰는 것만 여기 넣는다
                             결과텍스트, 첨부 = await loop.run_in_executor(
                                 None, lambda h=호출, a=인자: tools.실행(h.name, a, user_id, channel_id=str(message.channel.id)))
@@ -5255,7 +5261,7 @@ DM_관리자_명령 = {
     "역할지급", "화이트리스트", "킥", "밴", "돈주기", "압류", "채널", "AI채널", "파산", "db확인", "경고", "경고제거",
     "AI기억비우기", "AI모델변경", "백업", "일순", "명령실행", "대출차단해제", "주식제거", "채굴기제거", "시세조정", "유통량",
     "주식추가", "채굴기추가", "업종", "배당", "시스템", "마크연동", "서버켜기", "서버끄기",
-    "마크채널", "무한돈",
+    "마크채널", "무한돈", "픽시브금기어",
 }
 
 
@@ -7941,27 +7947,43 @@ async def 경고(ctx, target: 관리멤버=None):
             embed.add_field(name=이름, value=f"{row[1]}회", inline=False)
         await ctx.send(embed=embed)
     else:
-        get_or_create_user(str(target.id))
-        cursor.execute("SELECT warn_count FROM users WHERE user_id = ?",(str(target.id),))
-        now_warn = cursor.fetchone()[0]
-        cursor.execute("UPDATE users SET warn_count=? WHERE user_id = ?",(now_warn+1, str(target.id)))
-        conn.commit()
-        cursor.execute("SELECT warn_count FROM users WHERE user_id = ?",(str(target.id),))
-        now_warn = cursor.fetchone()[0]
+        now_warn, 처벌 = await 경고주기(target, f"{ctx.author}가 !경고")
         await ctx.reply(f"{target}님의 경고를 추가했습니다.(현재 누적 경고: {now_warn})")
         print(f"[{datetime.now()} {ctx.author}가 !경고 명령어 사용] {target}의 경고를 추가함, 누적 {now_warn}회.")
-        if now_warn == 2 or now_warn == 3:
-            await target.timeout(timedelta(hours=1))
-            await ctx.reply(f"{target}님의 누적 경고가 {now_warn}이 되어 1시간 동안 타임아웃 시켰습니다")
-            print(f"[{datetime.now()} {target}이 처벌됨] {target}이 1시간 동안 타임아웃됨.")
-        elif now_warn == 4 or now_warn ==5 :
-            await target.timeout(timedelta(days=1))
-            await ctx.reply(f"{target}님의 누적 경고가 {now_warn}이 되어 1일 동안 타임아웃 시켰습니다")
-            print(f"[{datetime.now()} {target}이 처벌됨] {target}이 1일 동안 타임아웃됨.")
-        elif now_warn >= 6:
-            await target.timeout(timedelta(days=7))
-            await ctx.reply(f"{target}님의 누적 경고가 {now_warn}이 되어 1주일 동안 타임아웃 시켰습니다")
-            print(f"[{datetime.now()} {target}이 처벌됨] {target}이 1주일 동안 타임아웃됨.")
+        if 처벌:
+            await ctx.reply(f"{target}님의 누적 경고가 {now_warn}이 되어 {처벌} 동안 타임아웃 시켰습니다")
+
+
+def _경고처벌(n):
+    """누적 경고 n 일 때 타임아웃 (기간, 글) 또는 None"""
+    if n in (2, 3):
+        return timedelta(hours=1), "1시간"
+    if n in (4, 5):
+        return timedelta(days=1), "1일"
+    if n >= 6:
+        return timedelta(days=7), "1주일"
+    return None
+
+
+async def 경고주기(대상, 사유=""):
+    """경고 1회 + 누적에 맞는 타임아웃 (!경고 와 같은 규칙). 대상은 Member 또는 User — User 면 봇이 있는 서버마다 찾아 타임아웃.
+    (누적 경고, 타임아웃 글 또는 None)"""
+    uid = str(대상.id)
+    get_or_create_user(uid)
+    cursor.execute("UPDATE users SET warn_count = COALESCE(warn_count, 0) + 1 WHERE user_id = ?", (uid,))
+    conn.commit()
+    cursor.execute("SELECT warn_count FROM users WHERE user_id = ?", (uid,))
+    n = cursor.fetchone()[0]
+    처벌 = _경고처벌(n)
+    if 처벌:
+        멤버들 = [대상] if isinstance(대상, discord.Member) else [m for g in bot.guilds if (m := g.get_member(int(uid)))]
+        for m in 멤버들:
+            try:
+                await m.timeout(처벌[0], reason=사유[:400] or None)
+            except Exception as e:
+                print(f"[{datetime.now()}] 경고 타임아웃 실패 {m} ({m.guild}): {e}")
+        print(f"[{datetime.now()} {대상}이 처벌됨] {처벌[1]} 동안 타임아웃 ({사유})")
+    return n, (처벌[1] if 처벌 else None)
 
 @bot.command()
 @관리자만

@@ -956,6 +956,17 @@ def 픽시브검색(query=None, latest=False, kind="illust"):
     return {"text": "이 버전의 봇에는 픽시브 기능이 없어요."}
 
 
+def 픽시브_금기어찾기(글=None):
+    return None
+
+
+
+
+# 픽시브 금기어 (2026-12-13, 관리자 요청) — 관리자가 !픽시브금기어 로 정함. 검색어에 들어 있으면(띄어쓰기·기호·대소문자 무시)
+# 검색을 안 하고 검색한 사람에게 경고 1회 (봇 !픽시브·AI 툴 search_pixiv 둘 다, 경고는 봇의 경고주기)
+cursor.execute("CREATE TABLE IF NOT EXISTS pixiv_banned_words (word TEXT PRIMARY KEY, by TEXT, at TEXT)")
+conn.commit()
+
 
 
 # ============================================================
