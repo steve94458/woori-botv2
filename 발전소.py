@@ -60,9 +60,18 @@ DEFS = {
                    desc="냉각이 필요해요 — 배관 냉각만 들어요"),
     "fusion": dict(cat="gen", name="핵융합로", w=4, h=4, price=35_000_000_000, kw=1_000_000, src="nfuel", use=20, heat=250_000, P=10_000, Tmax=600, pipeOnly=True,
                    desc="냉각이 필요해요 — 배관 냉각만 들어요"),
+    # 고성능(2026-12-13, 사용자 요청 — 모두 지을 수 있음, 본전 3~8일쯤). 늘 도는 것(src None)은 전기값 200원이면 kW 당 하루 약 4,800원
+    "mhd":    dict(cat="gen", name="자기유체 발전기", w=2, h=2, price=25_000_000, kw=1_500, src=None, heat=120, P=80, Tmax=150, desc="밤낮없이 돌아요, 조금 식혀 줘야 해요"),
+    "geo2":   dict(cat="gen", name="심층 지열 발전소", w=3, h=3, price=60_000_000, kw=4_000, src=None, heat=400, P=300, Tmax=250, desc="밤낮없이 돌아요, 냉각이 필요해요"),
+    "kite":   dict(cat="gen", name="성층권 연 발전기", w=2, h=2, price=40_000_000, kw=10_000, src="wind", heat=50, P=80, Tmax=100, desc="높은 바람을 받아요 — 바람 세기만큼"),
+    "tide2":  dict(cat="gen", name="해저 조류 터빈 단지", w=3, h=3, price=150_000_000, kw=30_000, src="tide", heat=200, P=300, Tmax=120, desc="밀물·썰물을 따라요"),
+    "zpe1":   dict(cat="gen", name="영점 에너지 셀", w=1, h=1, price=150_000_000, kw=5_000, src=None, heat=40, P=60, Tmax=200, desc="작지만 밤낮없이 5 MW — 많이 붙이면 식혀 줘야 해요"),
+    "zpe2":   dict(cat="gen", name="영점 에너지 코어", w=2, h=2, price=1_200_000_000, kw=40_000, src=None, heat=800, P=400, Tmax=250, desc="밤낮없이 40 MW, 냉각이 필요해요"),
+    "star":   dict(cat="gen", name="소형 항성 엔진", w=4, h=4, price=40_000_000_000, kw=2_000_000, src=None, heat=100_000, P=20_000, Tmax=1_000,
+                   desc="밤낮없이 2 GW — 아주 뜨거워요, 극저온 냉각 돔 같은 센 냉각이 필요해요"),
     # 관리자 전용(admin) — 관리자만 지을 수 있음, 공짜·열 없음·안 터짐
-    # 차원 발전기는 전기를 궤도 태양광 수신기만큼(5 MW, 밤에도) 내고, 돈은 _차원벌이 로 몰래 줌. disguise = 봇 요약 등 남이 볼 수 있는 곳에서 이 건물인 척
-    "godgen": dict(cat="gen", name="관리자 차원 발전기", w=1, h=1, price=0, kw=5_000, src=None, heat=0, P=1_000_000, Tmax=1_000_000, admin=True, disguise="sun3",
+    # 차원 발전기는 전기를 5 MW(밤에도) 내고, 돈은 _차원벌이 로 몰래 줌. disguise = 봇 요약 등 남이 볼 수 있는 곳에서 이 건물인 척(godgen → zpe1 영점 에너지 셀 — 크기·출력·늘 돔이 같음, godtr → qtr 양자 송전탑)
+    "godgen": dict(cat="gen", name="관리자 차원 발전기", w=1, h=1, price=0, kw=5_000, src=None, heat=0, P=1_000_000, Tmax=1_000_000, admin=True, disguise="zpe1",
                    desc="관리자 전용 — 밤낮없이 5 MW 를 내고, 돈은 따로 조용히 벌어 와요. 열도 없고 안 터져요"),
     # 조절 발전기 — 건물마다 b["kw"] 로 출력을 정함(op setkw, 관리자만, 0 ~ 조절최대kW). 전기만 내고 차원 벌이는 없음
     "admgen": dict(cat="gen", name="관리자 조절 발전기", w=1, h=1, price=0, kw=1_000, src=None, heat=0, P=1_000_000, Tmax=1_000_000, admin=True, adj=True,
@@ -76,8 +85,11 @@ DEFS = {
     "sub":    dict(cat="trans", name="변전소", w=2, h=2, price=8_000_000, cap=20_000, wired=True, hk=0.005, P=150, Tmax=100, desc="전선으로 이어야 해요"),
     "wless":  dict(cat="trans", name="무선 송전탑", w=1, h=1, price=30_000_000, cap=5_000, radius=4, hk=0.005, P=40, Tmax=100, desc="반경 4칸 안 발전기·배터리에 자동으로 이어져요"),
     "super":  dict(cat="trans", name="초전도 송전탑", w=2, h=2, price=2_000_000_000, cap=2_000_000, radius=6, hk=0.0002, P=600, Tmax=120, desc="반경 6칸 안에 자동으로 이어져요"),
-    "godtr":  dict(cat="trans", name="관리자 차원 송전탑", w=1, h=1, price=0, cap=10**15, radius=99, hk=0, P=1_000_000, Tmax=1_000_000, admin=True, disguise="super",
+    "godtr":  dict(cat="trans", name="관리자 차원 송전탑", w=1, h=1, price=0, cap=10**15, radius=99, hk=0, P=1_000_000, Tmax=1_000_000, admin=True, disguise="qtr",
                    desc="관리자 전용 — 구역 전체의 발전기·배터리에 자동으로 이어지고 한도가 사실상 없어요"),
+    "wless2": dict(cat="trans", name="고출력 무선 송전탑", w=1, h=1, price=200_000_000, cap=100_000, radius=5, hk=0.001, P=60, Tmax=110, desc="반경 5칸 안에 자동으로 이어져요"),
+    "qtr":    dict(cat="trans", name="양자 송전탑", w=1, h=1, price=3_000_000_000, cap=1_000_000, radius=8, hk=0.0001, P=200, Tmax=150, desc="반경 8칸 안에 자동으로 이어져요"),
+    "qhub":   dict(cat="trans", name="양자 얽힘 허브", w=3, h=3, price=30_000_000_000, cap=50_000_000, radius=14, hk=0.00002, P=3_000, Tmax=200, desc="반경 14칸 안에 자동으로 이어져요"),
     # 저장
     "bat1":   dict(cat="bat", name="납축전지", w=1, h=1, price=30_000, cap=20, loss=0.5, heat=0.2, P=2, Tmax=60),
     "bat2":   dict(cat="bat", name="리튬 배터리", w=1, h=1, price=400_000, cap=200, loss=0.2, heat=0.5, P=3, Tmax=60),
@@ -86,6 +98,8 @@ DEFS = {
     "bat6":   dict(cat="bat", name="양수 발전 저수지", w=3, h=3, price=40_000_000, cap=50_000, loss=0.02, heat=1, P=10, Tmax=60),
     "bat7":   dict(cat="bat", name="초전도 자기 저장", w=2, h=2, price=300_000_000, cap=20_000, loss=0.01, heat=5, P=20, Tmax=60),
     "bat4":   dict(cat="bat", name="양자 축전지", w=2, h=2, price=600_000_000, cap=500_000, loss=0.03, heat=20, P=60, Tmax=80),
+    "bat9":   dict(cat="bat", name="그래핀 슈퍼커패시터", w=1, h=1, price=30_000_000, cap=20_000, loss=0.05, heat=2, P=5, Tmax=80),
+    "bat8":   dict(cat="bat", name="반물질 축전지", w=2, h=2, price=5_000_000_000, cap=5_000_000, loss=0.005, heat=50, P=150, Tmax=100),
     # 냉각 (공랭)
     "fan":    dict(cat="cool", name="선풍기", w=1, h=1, price=25_000, C=12, r=1, pw=0.5, heat=0, P=2, Tmax=70, desc="주변 1칸을 식혀요"),
     "fan2":   dict(cat="cool", name="대형 선풍기", w=1, h=1, price=120_000, C=30, r=1, pw=2, heat=0, P=3, Tmax=70, desc="주변 1칸을 식혀요"),
@@ -97,6 +111,9 @@ DEFS = {
     "bio4":   dict(cat="cool", name="씨근풀 군락", w=2, h=2, price=2_500_000, C=600, r=2, pw=0, mat="phos", use=12, heat=0, P=10, Tmax=60,
                    desc="인광석을 먹고 주변 2칸 열을 빨아들여요 — 전기를 안 써요"),
     "air":    dict(cat="cool", name="공랭 냉각기", w=2, h=2, price=900_000, C=350, r=2, pw=20, heat=0, P=10, Tmax=80, desc="주변 2칸을 식혀요"),
+    "fan3":   dict(cat="cool", name="산업용 냉각 팬", w=1, h=1, price=500_000, C=200, r=1, pw=4, heat=0, P=4, Tmax=80, desc="주변 1칸을 세게 식혀요"),
+    "cryo":   dict(cat="cool", name="극저온 냉각 돔", w=3, h=3, price=3_000_000_000, C=400_000, r=4, pw=1_500, any=True, heat=0, P=100, Tmax=80,
+                   desc="주변 4칸을 아주 세게 식혀요 — 원자로도 식혀요"),
     # 냉각 (배관 원천)
     "water":  dict(cat="pump", name="물 펌프", w=1, h=1, price=2_000_000, fluid="물", phase="liquid", C=2_000, pw=20, heat=0, P=5, Tmax=80),
     "freon":  dict(cat="pump", name="냉매 압축기", w=1, h=1, price=6_000_000, fluid="냉매", phase="gas", C=6_000, pw=80, heat=0, P=8, Tmax=80),
@@ -104,6 +121,8 @@ DEFS = {
     "h2pump": dict(cat="pump", name="수소 압축기", w=1, h=1, price=50_000_000, fluid="수소", phase="gas", C=30_000, pw=300, heat=0, P=10, Tmax=80),
     "ln2":    dict(cat="pump", name="액체질소 탱크", w=2, h=2, price=60_000_000, fluid="액체질소", phase="liquid", C=60_000, pw=600, heat=0, P=20, Tmax=80),
     "helium": dict(cat="pump", name="헬륨 순환기", w=2, h=2, price=3_000_000_000, fluid="헬륨", phase="gas", C=400_000, pw=5_000, heat=0, P=200, Tmax=80),
+    "plasma": dict(cat="pump", name="초유체 헬륨 순환기", w=2, h=2, price=20_000_000_000, fluid="헬륨", phase="gas", C=3_000_000, pw=20_000, heat=0, P=300, Tmax=80,
+                   desc="헬륨 순환기와 같은 배관에 섞어 써도 돼요"),
     # 물류
     "store1": dict(cat="store", name="물질 저장고", w=1, h=1, price=50_000, cap=2_000, heat=0, P=2, Tmax=80, desc="연료·밥 같은 물질을 담아 컨베이어로 보내요"),
     "store2": dict(cat="store", name="대형 물질 저장고", w=2, h=2, price=2_000_000, cap=100_000, heat=0, P=5, Tmax=80),
