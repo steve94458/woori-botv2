@@ -1927,6 +1927,52 @@ async def 발전소행동(request: Request):
 
 
 # ============================================================
+# 밀수 (/smuggle) — 엔진은 봇 폴더 밀수.py (봇 !밀수 와 같이 씀). 계산·돈·단속 판정은 전부 서버
+import 밀수  # noqa: E402
+밀수.잠금 = _db락
+
+
+@app.get("/smuggle")
+def 밀수화면():
+    return FileResponse(os.path.join(STATIC_DIR, "smuggle.html"), headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/smuggle/defs")
+def 밀수정의():
+    return 밀수.정의자료()
+
+
+@app.get("/api/smuggle/state")
+def 밀수상태(request: Request):
+    user = request.session.get("user")
+    if not user:
+        return {"loggedIn": False, "prices": 밀수.시세표(), "now": time.time()}
+    uid = str(user["id"])
+    _점검확인("경제", uid)
+    s, 오류, _ = 밀수.진행(uid)
+    return {"loggedIn": True, "name": user["name"], **밀수.화면자료(uid, s)}
+
+
+@app.post("/api/smuggle/act")
+async def 밀수행동(request: Request):
+    _쓰기요청_확인(request)
+    uid = str(_로그인유저(request)["id"])
+    _점검확인("경제", uid)
+    _속도제한(("smuggle", uid), 0.4)
+    try:
+        b = await request.json()
+        op, a = str(b.get("op")), b.get("args") or {}
+        if not isinstance(a, dict):
+            raise ValueError
+    except Exception:
+        raise HTTPException(status_code=400, detail="잘못된 요청이에요.")
+    s, 오류, 글 = await asyncio.get_running_loop().run_in_executor(None, 밀수.행동, uid, op, a)
+    if 오류:
+        raise HTTPException(status_code=400, detail=오류)
+    return {"ok": True, "msg": 글, **밀수.화면자료(uid, s)}
+
+
+# ============================================================
 # 통통볼 (/bounce) — 계속 튀는 공으로 별 모으기. 게임은 static/bounce.html 이 다 하고 서버는 판별 최고 기록만.
 # 판 수가 바뀌면 통통볼_판수도 고친다. 기록은 브라우저 계산이라 조작은 못 막음(재미용).
 # ============================================================

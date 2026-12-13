@@ -26,6 +26,7 @@ import RPG
 import inspect
 import 백업 as 백업모듈   # bot.db 등 매일 백업 (cron 이 돌리고 봇은 !백업·실패 알림)
 import 발전소           # 발전소 웹 게임 엔진 (/power) — 채굴 전기를 먼저 대 줌
+import 밀수             # 밀수 엔진 (!밀수, 웹 /smuggle)
 import 주식 as 주식모듈   # 주가 엔진·ETF·차트·레버리지·배당/예약 주문 (!주식 명령과 이름이 겹쳐서 별명)
 import sys
 import json
@@ -1290,6 +1291,8 @@ async def on_ready():
     마크잇기시작()
     if not 발전소루프.is_running():
         발전소루프.start()
+    if not 밀수루프.is_running():
+        밀수루프.start()
     if not 무한돈채우기.is_running():
         무한돈채우기.start()
     if not GC관리.is_running():
@@ -1746,7 +1749,7 @@ def _유저채굴기_검사(uid, 코드):
     "돈", "순위", "출석", "송금",
     "매수", "매도", "주식", "업종", "내주식", "주식추가", "주식제거", "레버리지",
     "채굴", "채굴기추가", "채굴기제거",
-    "대출", "상환", "복권", "허세", "칭호", "블랙잭", "발전소",
+    "대출", "상환", "복권", "허세", "칭호", "블랙잭", "발전소", "밀수",
 }
  
  
@@ -7454,6 +7457,176 @@ async def 발전소명령(ctx, 대상: discord.Member = None):
     await ctx.send(embed=e)
 
 
+# ============================================================
+# 밀수 (!밀수, 웹 /smuggle — 엔진은 밀수.py) — 1분마다 도착·단속·공장 알림을 DM
+# ============================================================
+밀수_주소 = "https://example.com/stock/smuggle"
+
+
+@tasks.loop(minutes=1)
+async def 밀수루프():
+    if not tools.시스템켜짐("경제"):
+        return
+    try:
+        새것 = await asyncio.get_running_loop().run_in_executor(None, 밀수.전부진행)
+    except Exception as e:
+        print(f"[{datetime.now()}] 밀수 루프 실패: {e}")
+        return
+    for uid, 목록 in 새것:
+        try:
+            유저 = await bot.fetch_user(int(uid))
+            await 유저.send(f"**🚢 밀수 알림**\n" + "\n".join(e[2] for e in 목록[-8:]) + f"\n{밀수_주소}")
+        except Exception:
+            pass
+
+
+def _밀수찾기(글, 표, 이름키="name"):
+    글 = (글 or "").strip().lower().replace(" ", "")
+    if not 글:
+        return None
+    for k, v in 표.items():
+        if 글 == k or 글 == v[이름키].replace(" ", "").lower():
+            return k
+    맞음 = [k for k, v in 표.items() if 글 in v[이름키].replace(" ", "").lower()]
+    return 맞음[0] if len(맞음) == 1 else None
+
+
+def _원(n):
+    return f"{int(n):,}원"
+
+
+def _밀수현황(uid, s, 이름):
+    M = 밀수
+    지금 = time.time()
+    e = discord.Embed(title=f"🚢 {이름}의 밀수", url=밀수_주소, color=0x3DD6F5)
+    v = s.get("voy")
+    if v:
+        짐 = ", ".join(f"{M.물건[g]['icon']}{M.물건[g]['name']} {n:,}" for g, n in v["cargo"].items()) or "빈 배"
+        배 = f"⛵ {M.항구[v['from']]['name']} → **{M.항구[v['to']]['name']}** · <t:{int(v['arr'])}:R> 도착\n{짐}"
+    else:
+        배 = f"⚓ **{M.항구[s['port']]['name']}**에 정박 중"
+    잠 = f"\n🕶️ 잠수 중 — <t:{int(s['lock'])}:R> 풀림" if s.get("lock", 0) > 지금 else ""
+    e.add_field(name="배", value=f"{배}\n화물칸 {M.배칸(s):,}칸 · 수배도 {M.수배도(s, 지금):.0f}/{M.수배_한계}{잠}", inline=False)
+    창 = []
+    for p, w in s["wh"].items():
+        if w:
+            창.append(f"**{M.항구[p]['name']}** " + ", ".join(f"{M.물건[g]['icon']}{n:,}" for g, n in w.items()))
+    e.add_field(name="창고", value="\n".join(창) or "비어 있음", inline=False)
+    if s["fac"]:
+        e.add_field(name="공장", value="\n".join(
+            f"`{f['id']}` {M.공장종류[f['kind']]['name']}({M.항구[f['port']]['name']}) 자금 {_원(f['fund'])} · 정비 {f['cond']:.0f}% · 의심 {f['sus']:.0f}"
+            for f in s["fac"]), inline=False)
+    st = s["st"]
+    e.add_field(name="누적", value=f"운송 {st['trips']}번 · 걸림 {st['caught']}번 · 산 돈 {_원(st['bought'])} · 판 돈 {_원(st['earned'])} · 벌금 {_원(st['fines'])}", inline=False)
+    e.set_footer(text="!밀수 시세 · 구매 · 판매 · 출발 · 업글 · 공장 — 웹에서 지도로도 해요")
+    return e
+
+
+@bot.command(name="밀수", help="!밀수 [시세/구매/판매/출발/업글/공장] — 항구 사이로 밀수품을 옮겨 시세차익을 남겨요 (웹 /smuggle)")
+async def 밀수명령(ctx, *, 글: str = ""):
+    M = 밀수
+    uid = str(ctx.author.id)
+    말 = 글.split()
+    할 = 말[0] if 말 else ""
+    실행 = lambda op, a: asyncio.get_running_loop().run_in_executor(None, M.행동, uid, op, a)
+
+    async def 결과(r):
+        s, 오류, 알림글 = r
+        await ctx.reply(f"❌ {오류}" if 오류 else f"✅ {알림글}")
+
+    if 할 in ("", "현황", "배", "창고"):
+        s, 오류, _ = await asyncio.get_running_loop().run_in_executor(None, M.진행, uid)
+        return await ctx.send(embed=_밀수현황(uid, s, ctx.author.display_name))
+    if 할 == "시세":
+        t = time.time()
+        표 = M.시세표(t)
+        포트 = list(M.항구)
+        줄 = ["```", "물건         " + " ".join(f"{M.항구[p]['name'][:4]:>7}" for p in 포트)]
+        for g, d in M.물건.items():
+            값 = [표[p][g] for p in 포트]
+            lo, hi = min(값), max(값)
+            칸 = []
+            for v in 값:
+                글자 = f"{v / 10000:,.0f}만" if v >= 10000 else f"{v:,}"
+                칸.append(f"{('▼' if v == lo else '▲' if v == hi else ' ') + 글자:>7}")
+            줄.append(f"{d['name'][:6]:<7}" + " ".join(칸))
+        줄.append("```")
+        e = discord.Embed(title="🚢 오늘의 밀수 시세", description="\n".join(줄) + "\n▼ 가장 쌈 · ▲ 가장 비쌈 · 살 때 +3%, 팔 때 -3% · 3시간마다 조금씩 바뀌어요",
+                          url=밀수_주소, color=0x3DD6F5)
+        return await ctx.send(embed=e)
+    if 할 in ("구매", "판매"):
+        if len(말) < 3:
+            return await ctx.reply(f"사용법: `!밀수 {할} [물건] [개수{'/전부' if 할 == '판매' else ''}]`")
+        g = _밀수찾기(" ".join(말[1:-1]), M.물건)
+        if not g:
+            return await ctx.reply("그런 물건이 없어요. `!밀수 시세`로 이름을 확인해 주세요.")
+        n = 말[-1]
+        if n == "전부" and 할 == "판매":
+            s, _, _ = await asyncio.get_running_loop().run_in_executor(None, M.진행, uid)
+            n = s["wh"].get(s["port"], {}).get(g, 0)
+        return await 결과(await 실행("buy" if 할 == "구매" else "sell", {"good": g, "n": n}))
+    if 할 == "출발":
+        if len(말) < 2:
+            return await ctx.reply("사용법: `!밀수 출발 [항구] [물건 개수]... [뇌물3/뇌물8]` — 예: `!밀수 출발 마카오 금괴 10 향신료 5 뇌물3`")
+        to = _밀수찾기(말[1], M.항구)
+        if not to:
+            return await ctx.reply("그런 항구가 없어요: " + ", ".join(p["name"] for p in M.항구.values()))
+        짐, 뇌, 나머지 = {}, 0, 말[2:]
+        i = 0
+        while i < len(나머지):
+            w = 나머지[i]
+            if w.startswith("뇌물"):
+                try:
+                    뇌 = int(w[2:].rstrip("%"))
+                except ValueError:
+                    return await ctx.reply("뇌물은 `뇌물3`·`뇌물8`처럼 적어 주세요")
+                i += 1
+                continue
+            g = _밀수찾기(w, M.물건)
+            if not g or i + 1 >= len(나머지):
+                return await ctx.reply(f"'{w}' 뒤에 개수를 적어 주세요 (물건 이름이 맞는지도 확인)")
+            짐[g] = 나머지[i + 1]
+            i += 2
+        return await 결과(await 실행("depart", {"to": to, "cargo": 짐, "bribe": 뇌}))
+    if 할 in ("업글", "업그레이드"):
+        u = _밀수찾기(말[1] if len(말) > 1 else "", M.배업글)
+        if not u:
+            s, _, _ = await asyncio.get_running_loop().run_in_executor(None, M.진행, uid)
+            return await ctx.reply("\n".join(f"**{v['name']}** Lv.{s['lv'][k]}/{v['max']} — {v['desc']}" +
+                                             (f" · 다음 {_원(M.업글값(k, s['lv'][k]))}" if s['lv'][k] < v['max'] else " · 최대")
+                                             for k, v in M.배업글.items()) + "\n`!밀수 업글 [화물칸/엔진/숨김칸]`")
+        return await 결과(await 실행("upgrade", {"u": u}))
+    if 할 == "공장":
+        세부 = 말[1] if len(말) > 1 else ""
+        if not 세부:
+            s, _, _ = await asyncio.get_running_loop().run_in_executor(None, M.진행, uid)
+            종류 = "\n".join(f"• **{k['name']}** {_원(k['price'])} — 시간당 {M.물건[g]['icon']}{k['rate']}개, 재료 {_원(k['unit'])}/개 + 월급 {_원(k['wage'])}/시간"
+                           for g, k in M.공장종류.items())
+            return await ctx.reply(embed=discord.Embed(title="🏭 밀수품 공장", url=밀수_주소, color=0xFFB020, description=(
+                f"{종류}\n\n돌보지 않으면 망해요: 운영 자금이 바닥나거나 정비도가 0%인 채로 {M.공장_망함_시간}시간 지나면 무너지고, 의심도가 100이면 급습당해요.\n"
+                f"`!밀수 공장 짓기 [종류] [항구]` · `자금 [번호] [금액]`(빼려면 -) · `정비 [번호]` · `입막음 [번호]` · `철거 [번호]`\n\n"
+                + ("\n".join(f"`{f['id']}` {M.공장종류[f['kind']]['name']}({M.항구[f['port']]['name']}) — 자금 {_원(f['fund'])} · 정비 {f['cond']:.0f}% · 의심 {f['sus']:.0f} · 만든 것 {f.get('made', 0):,}"
+                             for f in s['fac']) or "아직 공장이 없어요"))))
+        if 세부 == "짓기":
+            if len(말) < 4:
+                return await ctx.reply("사용법: `!밀수 공장 짓기 [종류] [항구]` — 종류: " + ", ".join(k["name"] for k in M.공장종류.values()))
+            k = _밀수찾기(" ".join(말[2:-1]), M.공장종류) or _밀수찾기(" ".join(말[2:-1]), M.물건)
+            p = _밀수찾기(말[-1], M.항구)
+            if k not in M.공장종류 or not p:
+                return await ctx.reply("공장 종류나 항구 이름을 확인해 주세요")
+            return await 결과(await 실행("fbuild", {"kind": k, "port": p}))
+        op = {"자금": "fund", "정비": "fix", "입막음": "hush", "철거": "fdemolish"}.get(세부)
+        if not op or len(말) < 3:
+            return await ctx.reply("`!밀수 공장 [짓기/자금/정비/입막음/철거] …`")
+        a = {"id": 말[2]}
+        if op == "fund":
+            if len(말) < 4:
+                return await ctx.reply("사용법: `!밀수 공장 자금 [번호] [금액]` (빼려면 -금액)")
+            a["amount"] = 말[3].replace(",", "")
+        return await 결과(await 실행(op, a))
+    await ctx.reply("`!밀수` · `!밀수 시세` · `!밀수 구매/판매 [물건] [개수]` · `!밀수 출발 [항구] [물건 개수]... [뇌물3]` · `!밀수 업글` · `!밀수 공장`\n" + 밀수_주소)
+
+
 def 마크잇기시작():
     """on_ready 에서"""
     if not 마크브리지루프.is_running():
@@ -7840,7 +8013,7 @@ async def AI채널(ctx, val:str=None, *, 채널: str = None):
           ("leverage_positions", "📊 레버리지"), ("leverage_history", None), ("stock_tax", None), ("stock_dividend_pay", None),
           ("mining_balance", "⛏️ 채굴 잔고"), ("user_rigs", "⛏️ 채굴기"), ("blackjack_games", "🃏 블랙잭 판"),
           ("blackjack_stats", None), ("lottery_tickets", "🎟️ 복권"), ("flex_items", "💎 허세 물건"), ("flex_spent", None),
-          ("user_titles", "🏷️ 칭호"), ("user_title_now", None), ("power_plants", "⚡ 발전소"), ("infinite_money", "♾️ 무한돈")]
+          ("user_titles", "🏷️ 칭호"), ("user_title_now", None), ("power_plants", "⚡ 발전소"), ("smuggle", "🚢 밀수"), ("infinite_money", "♾️ 무한돈")]
 
 
 def _파산미리보기(uid):

@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>밀수 · 우리거래소</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚢</text></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --bg: #0D1017; --surface: #151A23; --surface-2: #1D242F; --ink: #E8ECF2; --ink-2: #A8B2C1;
+  --muted: #6B7585; --line: #272F3C; --hot: #FF5A7A; --cyan: #3DD6F5; --gold: #FFB020; --ok: #35D07F; --bad: #FF4D6A;
+  --sea: #0F1B2A; --sea-2: #132338;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); overflow-x: hidden;
+  font: 14px/1.55 "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; border-radius: 6px; }
+header { display: flex; align-items: center; gap: 18px; padding: 12px 24px; background: var(--surface);
+  border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
+.brand { font-weight: 800; font-size: 18px; letter-spacing: -0.03em; }
+.brand span { color: var(--hot); }
+nav.menu { display: flex; gap: 4px; margin-right: auto; flex-wrap: wrap; }
+nav.menu a { padding: 6px 12px; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 700; font-size: 14px; }
+nav.menu a[aria-current="page"] { background: rgba(255,90,122,.14); color: var(--hot); }
+.login { background: #5865F2; color: #fff; padding: 7px 13px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 13px; }
+.muted { color: var(--muted); font-size: 12.5px; }
+.warn { color: var(--bad); }
+.good { color: var(--ok); }
+.wrap { max-width: 1300px; margin: 12px auto 40px; padding: 0 14px; }
+.btn { border: 1px solid var(--line); border-radius: 9px; padding: 6px 11px; font-weight: 700; background: var(--surface-2); color: var(--ink-2); display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.btn:hover:not(:disabled) { border-color: var(--muted); color: var(--ink); }
+.btn.primary { background: var(--hot); color: #fff; border-color: var(--hot); }
+.btn.small { padding: 3px 8px; font-size: 12px; }
+.btn:disabled { opacity: .4; cursor: default; }
+input[type=number], input[type=text], select { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; color: var(--ink); max-width: 100%; }
+.num { font-variant-numeric: tabular-nums; }
+.stats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 7px 12px; min-width: 120px; }
+.stat .k { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+.stat .v { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat .v small { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin-top: 3px; }
+.bar i { display: block; height: 100%; background: var(--cyan); }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 12px; align-items: start; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.card h3 { margin: 0 0 8px; font-size: 14px; }
+.side { display: flex; flex-direction: column; gap: 10px; }
+.map { position: relative; background: radial-gradient(ellipse at 30% 20%, var(--sea-2), var(--sea)); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.map svg { display: block; width: 100%; height: auto; }
+.map .port { cursor: pointer; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+.tabs button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 4px 10px; font-weight: 700; font-size: 13px; color: var(--ink-2); }
+.tabs button[aria-pressed="true"] { border-color: var(--hot); color: var(--ink); background: rgba(255,90,122,.14); }
+table.px { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+table.px th, table.px td { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.px th:first-child, table.px td:first-child { text-align: left; }
+table.px th { color: var(--muted); font-weight: 700; }
+table.px td.lo { color: var(--ok); font-weight: 800; }
+table.px td.hi { color: var(--gold); font-weight: 800; }
+table.px .here { background: rgba(61,214,245,.08); }
+.tbl-wrap { overflow-x: auto; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.item { border-top: 1px solid var(--line); padding: 8px 0; }
+.item:first-child { border-top: 0; }
+.item .t { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+.ev { max-height: 420px; overflow-y: auto; font-size: 13px; }
+.ev div { padding: 5px 0; border-bottom: 1px solid var(--line); }
+.ev time { color: var(--muted); margin-right: 8px; font-size: 12px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 13px; }
+.kv b { color: var(--muted); font-weight: 700; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 50; align-items: center; }
+.toast div { background: var(--surface-2); border: 1px solid var(--line); padding: 8px 14px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.intro { max-width: 640px; margin: 40px auto; text-align: center; }
+@media (max-width: 900px) { .main { grid-template-columns: minmax(0, 1fr); } header { padding: 10px 14px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">우리<span>거래소</span></div>
+  <nav class="menu"><a href="./">거래소</a><a href="rpg">RPG</a><a href="rocket">로켓</a><a href="bounce">통통볼</a><a href="power">발전소</a><a href="smuggle" aria-current="page">밀수</a><a href="novel">라노벨</a></nav>
+  <span id="loginBox"></span>
+</header>
+<div class="wrap" id="app"><p class="muted">불러오는 중…</p></div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function toast(t) { const d = document.createElement("div"); d.textContent = t; $("toast").appendChild(d); setTimeout(() => d.remove(), 3700); }
+function won(n) {
+  n = Math.round(n || 0); const a = Math.abs(n), s = n < 0 ? "-" : "";
+  if (a >= 1e12) return s + (a / 1e12).toFixed(a >= 1e13 ? 1 : 2).replace(/\.?0+$/, "") + "조";
+  if (a >= 1e8) return s + (a / 1e8).toFixed(a >= 1e9 ? 1 : 2).replace(/\.?0+$/, "") + "억";
+  if (a >= 1e4) return s + (a / 1e4).toFixed(a >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "만";
+  return s + a.toLocaleString("ko-KR");
+}
+const n0 = (n) => Math.round(n || 0).toLocaleString("ko-KR");
+async function api(url, body) {
+  const o = body === undefined ? { credentials: "same-origin" } : { method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-Requested-With": "uri-web" }, body: JSON.stringify(body) };
+  const r = await fetch(url, o);
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(j.detail || "요청이 실패했어요 (" + r.status + ")");
+  return j;
+}
+
+let D = null, ST = null, skew = 0, tab = "trade", dest = null, cargo = {}, bribe = 0;
+try { tab = localStorage.getItem("smug_tab") || "trade"; } catch (e) {}
+const now = () => Date.now() / 1000 + skew;
+
+async function boot() {
+  try { D = await api("api/smuggle/defs"); } catch (e) { $("app").innerHTML = `<p class="warn">${esc(e.message)}</p>`; return; }
+  await refresh(true);
+  setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+  requestAnimationFrame(animShip);
+}
+async function refresh(first) {
+  try {
+    const j = await api("api/smuggle/state");
+    skew = j.now - Date.now() / 1000;
+    if (!j.loggedIn) { $("loginBox").innerHTML = `<a class="login" href="login">디스코드 로그인</a>`; intro(j); return; }
+    ST = j;
+    $("loginBox").innerHTML = `<span class="muted">${esc(j.name)}</span>`;
+    if (first || !$("mapBox")) layout();
+    render(!first);
+  } catch (e) { if (first) $("app").innerHTML = `<p class="warn">${esc(e.message)}</p>`; }
+}
+async function act(op, args) {
+  try {
+    const j = await api("api/smuggle/act", { op, args });
+    ST = { ...j, name: ST.name, loggedIn: true };
+    if (j.msg) toast(j.msg);
+    render();
+    return true;
+  } catch (e) { toast(e.message); return false; }
+}
+function intro(j) {
+  $("app").innerHTML = `<div class="intro"><h1>🚢 밀수</h1>
+    <p>항구마다 밀수품 시세가 달라요. 싼 곳에서 사서 배에 싣고 비싼 곳으로 옮겨 팔면 차익이 남아요.<br>
+    도착할 때 세관 단속에 걸리면 화물을 뺏기고 벌금을 내요. 공장을 지어 직접 만들 수도 있지만, 돌보지 않으면 망해요.</p>
+    <p><a class="login" href="login">디스코드로 로그인</a></p>
+    <div class="card" style="text-align:left;margin-top:20px"><h3>오늘의 시세</h3>${priceTable(j.prices, null)}</div></div>`;
+}
+function layout() {
+  $("app").innerHTML = `<div class="stats" id="stats"></div>
+    <div class="main">
+      <div>
+        <div class="map" id="mapBox"></div>
+        <div class="card" style="margin-top:10px"><h3>📈 항구별 시세 <span class="muted">초록 = 가장 쌈 · 노랑 = 가장 비쌈 · 살 때 +3% · 팔 때 -3% · 3시간마다 조금씩 바뀌어요</span></h3><div class="tbl-wrap" id="prices"></div></div>
+      </div>
+      <div class="side"><div class="card"><div class="tabs" id="tabs"></div><div id="tabBody"></div></div></div>
+    </div>`;
+}
+function render(periodic) {
+  if (!ST || !$("mapBox")) return;
+  const a = document.activeElement, typing = periodic && a && /INPUT|SELECT/.test(a.tagName) && $("tabBody").contains(a);
+  renderStats(); drawMap(); $("prices").innerHTML = priceTable(ST.prices, ST.s.voy ? null : ST.s.port);
+  if (!typing) renderTabs();
+}
+function renderStats() {
+  const s = ST.s, v = s.voy, heat = ST.heat;
+  const lock = s.lock > now();
+  $("stats").innerHTML = `
+    <div class="stat"><div class="k">내 돈</div><div class="v">${won(ST.money)}<small>원</small></div></div>
+    <div class="stat"><div class="k">배</div><div class="v">${v ? `⛵ → ${esc(D.ports[v.to].name)}` : `⚓ ${esc(D.ports[s.port].name)}`}</div>${v ? `<div class="muted" id="eta"></div>` : ""}</div>
+    <div class="stat"><div class="k">수배도${lock ? " · 🕶️ 잠수 중" : ""}</div><div class="v">${heat.toFixed(0)}<small> / ${D.heatMax}</small></div><div class="bar"><i style="width:${Math.min(100, heat / D.heatMax * 100)}%;background:${heat > 60 ? "var(--bad)" : heat > 30 ? "var(--gold)" : "var(--ok)"}"></i></div></div>
+    <div class="stat"><div class="k">화물칸</div><div class="v">${n0(ST.cargoCap)}<small>칸</small></div></div>
+    <div class="stat"><div class="k">운송 · 걸림</div><div class="v">${n0(s.st.trips)}<small>번 · ${n0(s.st.caught)}번</small></div></div>
+    <div class="stat"><div class="k">판 돈 − 산 돈</div><div class="v ${s.st.earned - s.st.bought < 0 ? "warn" : ""}">${won(s.st.earned - s.st.bought)}<small>원</small></div></div>`;
+}
+function priceTable(P, here) {
+  const ps = Object.keys(D.ports);
+  let h = `<table class="px"><tr><th>물건</th>${ps.map((p) => `<th class="${p === here ? "here" : ""}">${esc(D.ports[p].name)}${p === here ? " ⚓" : ""}</th>`).join("")}</tr>`;
+  for (const [g, d] of Object.entries(D.goods)) {
+    const vals = ps.map((p) => P[p][g]), lo = Math.min(...vals), hi = Math.max(...vals);
+    h += `<tr><td>${d.icon} ${esc(d.name)}</td>${ps.map((p) => `<td class="${P[p][g] === lo ? "lo" : P[p][g] === hi ? "hi" : ""} ${p === here ? "here" : ""}">${won(P[p][g])}</td>`).join("")}</tr>`;
+  }
+  return h + `</table>`;
+}
+
+// ---------------------------------------------------------------- 지도
+function shipPos() {
+  const s = ST.s, v = s.voy, P = D.ports;
+  if (!v) return [P[s.port].x, P[s.port].y, 0];
+  const k = Math.max(0, Math.min(1, (now() - v.dep) / (v.arr - v.dep)));
+  const a = P[v.from], b = P[v.to];
+  return [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, k];
+}
+function drawMap() {
+  const s = ST.s, P = D.ports, here = s.voy ? null : s.port;
+  let lines = "";
+  if (here) for (const [p, r] of Object.entries(ST.routes)) {
+    const sel = p === dest;
+    lines += `<line x1="${P[here].x}" y1="${P[here].y}" x2="${P[p].x}" y2="${P[p].y}" stroke="${sel ? "#FF5A7A" : "rgba(168,178,193,.25)"}" stroke-width="${sel ? 0.7 : 0.35}" stroke-dasharray="1.5 1.2"/>
+      <text x="${(P[here].x + P[p].x) / 2}" y="${(P[here].y + P[p].y) / 2 - 1}" font-size="2.6" fill="${sel ? "#FF5A7A" : "#6B7585"}" text-anchor="middle">${Math.round(r.min)}분</text>`;
+  }
+  if (s.voy) { const a = P[s.voy.from], b = P[s.voy.to]; lines += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#3DD6F5" stroke-width="0.6" stroke-dasharray="1.5 1.2"/>`; }
+  const facAt = {}; for (const f of s.fac) facAt[f.port] = (facAt[f.port] || 0) + 1;
+  const ports = Object.entries(P).map(([k, p]) => `<g class="port" data-p="${k}">
+      <circle cx="${p.x}" cy="${p.y}" r="${k === here ? 3.2 : 2.4}" fill="${k === here ? "#3DD6F5" : k === dest ? "#FF5A7A" : "#A8B2C1"}" stroke="#0D1017" stroke-width="0.5"/>
+      <text x="${p.x}" y="${p.y + (p.y > 80 ? -4.5 : 6.5)}" font-size="3.2" font-weight="700" fill="#E8ECF2" text-anchor="middle">${esc(p.name)}${facAt[k] ? " 🏭" : ""}</text>
+      <text x="${p.x}" y="${p.y + (p.y > 80 ? -8.2 : 10)}" font-size="2.4" fill="#6B7585" text-anchor="middle">세관 ${(p.risk * 100).toFixed(1)}</text></g>`).join("");
+  $("mapBox").innerHTML = `<svg viewBox="-5 0 110 100" preserveAspectRatio="xMidYMid meet" style="max-height:62vh">
+    ${lines}${ports}<text id="ship" font-size="5" text-anchor="middle" dominant-baseline="middle">⛵</text></svg>`;
+  $("mapBox").querySelectorAll(".port").forEach((g) => g.onclick = () => {
+    const p = g.dataset.p;
+    if (ST.s.voy || p === ST.s.port) return;
+    dest = p; tab = "go"; renderTabs(); drawMap();
+  });
+  placeShip();
+}
+function placeShip() {
+  const el = $("ship"); if (!el || !ST) return;
+  const [x, y, k] = shipPos();
+  el.setAttribute("x", x); el.setAttribute("y", y - (ST.s.voy ? 0 : 5));
+  const v = ST.s.voy;
+  if (v && $("eta")) {
+    const left = Math.max(0, v.arr - now());
+    $("eta").textContent = left > 0 ? `${Math.floor(left / 60)}분 ${Math.floor(left % 60)}초 남음` : "도착하는 중…";
+    if (left <= 0 && !placeShip.busy) { placeShip.busy = true; setTimeout(() => refresh().finally(() => { placeShip.busy = false; }), 1500); }
+  }
+}
+function animShip() { placeShip(); setTimeout(() => requestAnimationFrame(animShip), 250); }
+
+// ---------------------------------------------------------------- 탭
+const TABS = [["trade", "🛒 거래"], ["go", "⛵ 출발"], ["wh", "📦 창고"], ["fac", "🏭 공장"], ["ship", "🔧 배"], ["log", "📜 기록"]];
+function renderTabs() {
+  $("tabs").innerHTML = TABS.map(([k, n]) => `<button aria-pressed="${tab === k}" data-t="${k}">${n}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { tab = b.dataset.t; try { localStorage.setItem("smug_tab", tab); } catch (e) {} renderTabs(); });
+  const body = $("tabBody");
+  body.innerHTML = { trade: tabTrade, go: tabGo, wh: tabWh, fac: tabFac, ship: tabShip, log: tabLog }[tab]();
+  ({ trade: bindTrade, go: bindGo, wh: () => {}, fac: bindFac, ship: bindShip, log: () => {} })[tab]();
+}
+function wh(p) { return ST.s.wh[p] || {}; }
+function buyPrice(g, n) { return Math.ceil(ST.prices[ST.s.port][g] * (1 + D.spread) * n); }
+function sellEst(p, g, n) {
+  const sold = ((ST.soldToday || {})[p] || {})[g] || 0;
+  return Math.floor(ST.prices[p][g] * (1 - D.spread) * n / (1 + (sold + n / 2) / D.goods[g].depth));
+}
+function tabTrade() {
+  const s = ST.s;
+  if (s.voy) return `<p class="muted">배가 항해 중이에요. 도착하면 그 항구에서 사고팔 수 있어요.</p>`;
+  const p = s.port, w = wh(p);
+  return `<p class="muted">⚓ <b style="color:var(--ink)">${esc(D.ports[p].name)}</b>에서 사고팔아요. 산 물건은 이 항구 창고에 들어가요. 한 항구에서 같은 걸 많이 팔수록 그날은 값이 내려가요.</p>` +
+    Object.entries(D.goods).map(([g, d]) => `<div class="item"><div class="t"><span>${d.icon} ${esc(d.name)} <span class="muted">${d.vol}칸</span></span><span class="num">${won(ST.prices[p][g])}</span></div>
+      <div class="row" style="margin-top:4px"><span class="muted">창고 ${n0(w[g] || 0)}개</span><span style="margin-left:auto"></span>
+      <input type="number" min="1" step="1" value="${w[g] || 1}" style="width:7em" data-n="${g}">
+      <button class="btn small" data-buy="${g}">사기</button><button class="btn small" data-sell="${g}" ${w[g] ? "" : "disabled"}>팔기</button></div>
+      <div class="muted" data-est="${g}"></div></div>`).join("");
+}
+function bindTrade() {
+  const body = $("tabBody");
+  const est = (g) => {
+    const i = body.querySelector(`[data-n="${g}"]`), n = Math.max(0, Math.floor(+i.value || 0)), have = wh(ST.s.port)[g] || 0;
+    body.querySelector(`[data-est="${g}"]`).textContent = n ? `사면 ${won(buyPrice(g, n))}원` + (have ? ` · 팔면 약 ${won(sellEst(ST.s.port, g, Math.min(n, have)))}원` : "") : "";
+  };
+  body.querySelectorAll("[data-n]").forEach((i) => { i.oninput = () => est(i.dataset.n); est(i.dataset.n); });
+  body.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => act("buy", { good: b.dataset.buy, n: +body.querySelector(`[data-n="${b.dataset.buy}"]`).value }));
+  body.querySelectorAll("[data-sell]").forEach((b) => b.onclick = () => act("sell", { good: b.dataset.sell, n: +body.querySelector(`[data-n="${b.dataset.sell}"]`).value }));
+}
+function riskOf(from, to, load, br) {
+  const gs = Object.entries(load).filter(([, n]) => n > 0);
+  if (!gs.length) return 0;
+  const P = ST.prices[from], val = gs.reduce((a, [g, n]) => a + P[g] * n, 0);
+  const wgt = gs.reduce((a, [g, n]) => a + D.goods[g].risk * P[g] * n, 0) / val;
+  const route = D.ports[to].risk + D.ports[from].risk / 2, size = 1 + 0.1 * Math.log10(1 + val / 1e8);
+  const mult = { 0: 1, 3: 0.5, 8: 0.2 }[br] ?? 1;
+  return Math.min(0.6, route * wgt * size * (1 + ST.heat / 100) * (1 - 0.08 * ST.s.lv.hide) * mult);
+}
+function tabGo() {
+  const s = ST.s;
+  if (s.voy) return `<p class="muted">항해 중이에요 — ${esc(D.ports[s.voy.from].name)} → ${esc(D.ports[s.voy.to].name)}. 걸렸는지는 도착할 때 알 수 있어요.</p>`;
+  const w = wh(s.port), goods = Object.entries(w).filter(([, n]) => n > 0);
+  if (!dest || dest === s.port) dest = Object.keys(ST.routes)[0];
+  const lock = s.lock > now();
+  return `${lock ? `<p class="warn">🕶️ 잠수 중이에요 — ${Math.ceil((s.lock - now()) / 60)}분 뒤에 떠날 수 있어요.</p>` : ""}
+    <div class="row"><b>도착 항구</b><select id="gDest">${Object.entries(ST.routes).map(([p, r]) => `<option value="${p}" ${p === dest ? "selected" : ""}>${esc(D.ports[p].name)} (${Math.round(r.min)}분)</option>`).join("")}</select>
+    <span class="muted">지도에서 항구를 눌러도 돼요</span></div>
+    <h3 style="margin:10px 0 4px;font-size:13px">실을 화물 <span class="muted">${esc(D.ports[s.port].name)} 창고에서</span></h3>
+    ${goods.length ? goods.map(([g, n]) => `<div class="row" style="margin:3px 0"><span style="flex:1">${D.goods[g].icon} ${esc(D.goods[g].name)} <span class="muted">${n0(n)}개 · ${D.goods[g].vol}칸</span></span>
+      <input type="number" min="0" max="${n}" step="1" value="${Math.min(cargo[g] || 0, n)}" style="width:6.5em" data-c="${g}"><button class="btn small" data-all="${g}">최대</button></div>`).join("")
+      : `<p class="muted">이 항구 창고가 비어 있어요. 빈 배로도 옮길 수 있어요.</p>`}
+    <div class="row" style="margin-top:8px"><b>뇌물</b>${D.bribe.map((b) => `<label><input type="radio" name="br" value="${b}" ${b === bribe ? "checked" : ""}> ${b ? b + "%" : "안 줌"}</label>`).join(" ")}</div>
+    <div class="kv" id="gEst" style="margin-top:8px"></div>
+    <button class="btn primary" id="gGo" style="margin-top:8px" ${lock ? "disabled" : ""}>⛵ 출발</button>`;
+}
+function bindGo() {
+  const body = $("tabBody");
+  if (!$("gGo")) return;
+  const load = () => { const o = {}; body.querySelectorAll("[data-c]").forEach((i) => { const n = Math.max(0, Math.floor(+i.value || 0)); if (n) o[i.dataset.c] = n; }); return o; };
+  const est = () => {
+    const L = load(), s = ST.s, P = ST.prices;
+    cargo = L;
+    const slots = Object.entries(L).reduce((a, [g, n]) => a + D.goods[g].vol * n, 0);
+    const val = Object.entries(L).reduce((a, [g, n]) => a + P[s.port][g] * n, 0);
+    const sell = Object.entries(L).reduce((a, [g, n]) => a + sellEst(dest, g, n), 0);
+    const p = riskOf(s.port, dest, L, bribe), br = Math.floor(val * bribe / 100);
+    const ev = (1 - p) * sell - p * val * 0.2 - br;
+    $("gEst").innerHTML = `<b>칸</b><span class="${slots > ST.cargoCap ? "warn" : ""}">${n0(slots)} / ${n0(ST.cargoCap)}</span>
+      <b>항해</b><span>${Math.round(ST.routes[dest].min)}분</span>
+      <b>화물 값</b><span>${won(val)}원 (여기 시세)</span>
+      <b>도착해서 팔면</b><span>약 ${won(sell)}원 <span class="${sell > val ? "good" : "warn"}">(${val ? ((sell / val - 1) * 100).toFixed(1) : 0}%)</span></span>
+      <b>단속 확률</b><span class="${p > 0.15 ? "warn" : ""}">${(p * 100).toFixed(1)}%</span>
+      ${bribe ? `<b>뇌물</b><span>${won(br)}원</span>` : ""}
+      ${val ? `<b>기대 손익</b><span class="${ev - 0 > 0 ? "good" : "warn"}">약 ${won(ev - (0))}원 <span class="muted">(걸리면 압수 + 벌금 ${won(val * 0.2)}원)</span></span>` : ""}`;
+  };
+  $("gDest").onchange = (e) => { dest = e.target.value; drawMap(); est(); };
+  body.querySelectorAll("[data-c]").forEach((i) => i.oninput = est);
+  body.querySelectorAll("[data-all]").forEach((b) => b.onclick = () => {
+    const g = b.dataset.all, i = body.querySelector(`[data-c="${g}"]`), L = load(); delete L[g];
+    const used = Object.entries(L).reduce((a, [k, n]) => a + D.goods[k].vol * n, 0);
+    i.value = Math.max(0, Math.min(+i.max, Math.floor((ST.cargoCap - used) / D.goods[g].vol))); est();
+  });
+  body.querySelectorAll("[name=br]").forEach((r) => r.onchange = () => { bribe = +r.value; est(); });
+  $("gGo").onclick = () => act("depart", { to: dest, cargo: load(), bribe }).then((ok) => { if (ok) cargo = {}; });
+  est();
+}
+function tabWh() {
+  const s = ST.s, ent = Object.entries(s.wh).filter(([, w]) => Object.values(w).some((n) => n > 0));
+  if (!ent.length) return `<p class="muted">창고가 다 비어 있어요.</p>`;
+  return `<p class="muted">물건은 산(또는 만든·도착한) 항구 창고에 있어요. 팔거나 실으려면 배가 그 항구에 있어야 해요.</p>` +
+    ent.map(([p, w]) => {
+      const val = Object.entries(w).reduce((a, [g, n]) => a + ST.prices[p][g] * n, 0);
+      return `<div class="item"><div class="t"><span>${esc(D.ports[p].name)}${p === s.port && !s.voy ? " ⚓" : ""}</span><span class="muted">여기 시세로 ${won(val)}원</span></div>
+        <div>${Object.entries(w).filter(([, n]) => n > 0).map(([g, n]) => `${D.goods[g].icon} ${esc(D.goods[g].name)} <b>${n0(n)}</b>`).join(" · ")}</div></div>`;
+    }).join("");
+}
+function tabFac() {
+  const s = ST.s;
+  let h = `<p class="muted">공장은 항구에 지어 그 항구 창고로 밀수품을 만들어요. <b class="warn">돌보지 않으면 망해요</b> — 운영 자금이 바닥나거나 정비도 0%인 채로 ${D.dieH}시간이 지나면 무너지고, 의심도가 100이 되면 경찰이 급습해요.</p>`;
+  for (const f of s.fac) {
+    const k = D.factories[f.kind], c = ST.facCost[f.id] || {};
+    const perH = k.rate * (f.cond / 100) * k.unit + k.wage, hoursLeft = perH ? f.fund / perH : Infinity;
+    h += `<div class="item"><div class="t"><span>🏭 ${esc(k.name)} <span class="muted">${esc(D.ports[f.port].name)}</span></span><span class="muted">만든 것 ${n0(f.made)}개</span></div>
+      <div class="kv" style="margin-top:4px">
+        <b>운영 자금</b><span class="${hoursLeft < 3 ? "warn" : ""}">${won(f.fund)}원 · 약 ${isFinite(hoursLeft) ? hoursLeft.toFixed(1) : "∞"}시간치</span>
+        <b>정비도</b><span><span class="${f.cond < 25 ? "warn" : ""}">${f.cond.toFixed(0)}%</span><div class="bar"><i style="width:${f.cond}%;background:${f.cond < 25 ? "var(--bad)" : "var(--ok)"}"></i></div></span>
+        <b>의심도</b><span><span class="${f.sus >= 75 ? "warn" : ""}">${f.sus.toFixed(0)} / 100</span><div class="bar"><i style="width:${Math.min(100, f.sus)}%;background:${f.sus >= 75 ? "var(--bad)" : "var(--gold)"}"></i></div></span>
+        <b>생산</b><span>시간당 ${(k.rate * f.cond / 100).toFixed(0)}개 (최대 ${k.rate})</span></div>
+      <div class="row" style="margin-top:6px"><input type="number" step="1" placeholder="금액" style="width:9em" data-amt="${f.id}">
+        <button class="btn small" data-fund="${f.id}">💰 넣기</button><button class="btn small" data-wd="${f.id}">빼기</button>
+        <button class="btn small" data-fix="${f.id}" ${c.fix ? "" : "disabled"}>🔧 정비 ${c.fix ? won(c.fix) + "원" : ""}</button>
+        <button class="btn small" data-hush="${f.id}" ${c.hush ? "" : "disabled"}>🤫 입막음 ${c.hush ? won(c.hush) + "원" : ""}</button>
+        <button class="btn small" data-dem="${f.id}">정리</button></div></div>`;
+  }
+  if (s.fac.length < D.facMax) {
+    h += `<h3 style="margin:12px 0 6px;font-size:13px">새 공장 (${s.fac.length}/${D.facMax})</h3>
+      <div class="row"><select id="fKind">${Object.entries(D.factories).map(([g, k]) => `<option value="${g}">${esc(k.name)} — ${won(k.price)}원</option>`).join("")}</select>
+      <select id="fPort">${Object.entries(D.ports).map(([p, d]) => `<option value="${p}">${esc(d.name)}</option>`).join("")}</select>
+      <button class="btn primary" id="fBuild">짓기</button></div><div class="muted" id="fInfo" style="margin-top:4px"></div>`;
+  }
+  return h;
+}
+function bindFac() {
+  const body = $("tabBody");
+  const amt = (id) => Math.floor(+body.querySelector(`[data-amt="${id}"]`).value || 0);
+  body.querySelectorAll("[data-fund]").forEach((b) => b.onclick = () => { const n = amt(b.dataset.fund); if (n > 0) act("fund", { id: +b.dataset.fund, amount: n }); else toast("넣을 금액을 적어 주세요"); });
+  body.querySelectorAll("[data-wd]").forEach((b) => b.onclick = () => { const n = amt(b.dataset.wd); if (n > 0) act("fund", { id: +b.dataset.wd, amount: -n }); else toast("뺄 금액을 적어 주세요"); });
+  body.querySelectorAll("[data-fix]").forEach((b) => b.onclick = () => act("fix", { id: +b.dataset.fix }));
+  body.querySelectorAll("[data-hush]").forEach((b) => b.onclick = () => act("hush", { id: +b.dataset.hush }));
+  body.querySelectorAll("[data-dem]").forEach((b) => b.onclick = () => { if (confirm("이 공장을 정리할까요? 짓는 값의 30%와 남은 자금을 돌려받아요.")) act("fdemolish", { id: +b.dataset.dem }); });
+  if ($("fBuild")) {
+    const info = () => {
+      const g = $("fKind").value, k = D.factories[g], perH = k.rate * k.unit + k.wage;
+      $("fInfo").textContent = `시간당 ${D.goods[g].icon}${k.rate}개 (기준가 ${won(D.goods[g].price)}원) · 돌리는 데 시간당 약 ${won(perH)}원 (재료 + 월급) · 의심도 시간당 +${k.sus}`;
+    };
+    $("fKind").onchange = info; info();
+    $("fBuild").onclick = () => { const k = D.factories[$("fKind").value]; if (confirm(`${k.name}을(를) ${D.ports[$("fPort").value].name}에 ${won(k.price)}원에 지을까요?`)) act("fbuild", { kind: $("fKind").value, port: $("fPort").value }); };
+  }
+}
+function tabShip() {
+  const lv = ST.s.lv;
+  return Object.entries(D.ups).map(([k, u]) => `<div class="item"><div class="t"><span>${esc(u.name)} <span class="muted">Lv.${lv[k]}/${u.max}</span></span></div>
+    <div class="muted">${esc(u.desc)}${k === "cargo" ? ` — 지금 ${n0(ST.cargoCap)}칸` : ""}</div>
+    ${lv[k] < u.max ? `<button class="btn small" style="margin-top:4px" data-up="${k}" data-price="${u.prices[lv[k]]}">Lv.${lv[k] + 1} (${won(u.prices[lv[k]])}원)</button>` : `<span class="muted">최대</span>`}</div>`).join("");
+}
+function bindShip() {
+  $("tabBody").querySelectorAll("[data-up]").forEach((b) => b.onclick = () => { if (confirm(`${won(+b.dataset.price)}원을 낼까요?`)) act("upgrade", { u: b.dataset.up }); });
+}
+function tabLog() {
+  const ev = (ST.s.ev || []).slice().reverse();
+  if (!ev.length) return `<p class="muted">아직 기록이 없어요.</p>`;
+  return `<div class="ev">${ev.map(([t, , m]) => `<div><time>${new Date(t * 1000).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>${esc(m)}</div>`).join("")}</div>`;
+}
+boot();
+</script>
+</body>
+</html>
