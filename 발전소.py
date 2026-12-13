@@ -711,7 +711,11 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
                                       "heat": round(열[i], 3), "cool": round(sum(뺌[c] for c in 칸), 3),
                                       "rate": round(sum(변화[c] for c in 칸) / len(칸) * 60, 2) if 칸 else 0, "why": 상태[i]}
     if 기록:
-        s["out"]["_"] = {"in": round(들어옴, 3), "cap": 용량, "coolkw": round(냉각전기, 3), "coolrate": round(냉각율, 3), "minekw": 채굴kw,
+        # 지금 파는 전기(kW) — 배터리가 보관 비율까지 찼으면 냉각·채굴 쓰고 남는 게 다 팔림, 아니면 충전 중
+        남는kw = max(0.0, 들어옴 - 냉각전기 - 채굴kw)
+        다참 = s["bat"] >= min(용량, 용량 * s["keep"] / 100) - 1e-6
+        판kw = 남는kw if 다참 else 0.0
+        s["out"]["_"] = {"in": round(들어옴, 3), "sellkw": round(판kw, 6), "earnh": round(판kw * 값, 1), "charging": round(남는kw - 판kw, 6), "cap": 용량, "coolkw": round(냉각전기, 3), "coolrate": round(냉각율, 3), "minekw": 채굴kw,
                          "wind": round(풍, 3), "sun": round(해, 3), "price": round(값, 1)}
     if 터짐:
         _터뜨리기(s, 터짐, t)
