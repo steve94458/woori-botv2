@@ -243,6 +243,10 @@ function sellEst(p, g, n) {
   const sold = ((ST.soldToday || {})[p] || {})[g] || 0;
   return Math.floor(ST.prices[p][g] * (1 - D.spread) * n / (1 + (sold + n / 2) / D.goods[g].depth));
 }
+function sellRate(p, g, n) {
+  const sold = ((ST.soldToday || {})[p] || {})[g] || 0, dp = D.goods[g].depth;
+  return { r: 1 / (1 + (sold + n / 2) / dp), ok: Math.max(0, Math.floor(2 * (dp / 9 - sold))) };
+}
 function tabTrade() {
   const s = ST.s;
   if (s.voy) return `<p class="muted">배가 항해 중이에요. 도착하면 그 항구에서 사고팔 수 있어요.</p>`;
@@ -258,11 +262,15 @@ function bindTrade() {
   const body = $("tabBody");
   const est = (g) => {
     const i = body.querySelector(`[data-n="${g}"]`), n = Math.max(0, Math.floor(+i.value || 0)), have = wh(ST.s.port)[g] || 0;
-    body.querySelector(`[data-est="${g}"]`).textContent = n ? `사면 ${won(buyPrice(g, n))}원` + (have ? ` · 팔면 약 ${won(sellEst(ST.s.port, g, Math.min(n, have)))}원` : "") : "";
+    body.querySelector(`[data-est="${g}"]`).textContent = n ? `사면 ${won(buyPrice(g, n))}원` + (have ? ` · 팔면 약 ${won(sellEst(ST.s.port, g, Math.min(n, have)))}원 (시세의 ${Math.round(sellRate(ST.s.port, g, Math.min(n, have)).r * 100)}%)` : "") : "";
   };
   body.querySelectorAll("[data-n]").forEach((i) => { i.oninput = () => est(i.dataset.n); est(i.dataset.n); });
   body.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => act("buy", { good: b.dataset.buy, n: +body.querySelector(`[data-n="${b.dataset.buy}"]`).value }));
-  body.querySelectorAll("[data-sell]").forEach((b) => b.onclick = () => act("sell", { good: b.dataset.sell, n: +body.querySelector(`[data-n="${b.dataset.sell}"]`).value }));
+  body.querySelectorAll("[data-sell]").forEach((b) => b.onclick = () => {
+    const g = b.dataset.sell, n = +body.querySelector(`[data-n="${g}"]`).value, q = sellRate(ST.s.port, g, n);
+    if (q.r < D.sellWarn && !confirm(`한 번에 너무 많이 팔아요 — 시세의 ${Math.round(q.r * 100)}%만 받아요 (약 ${won(sellEst(ST.s.port, g, n))}원).\n오늘 이 항구에선 ${n0(q.ok)}개 정도까지가 90% 이상이에요.\n그래도 팔까요?`)) return;
+    act("sell", { good: g, n, ok: true });
+  });
 }
 function riskOf(from, to, load, br) {
   const gs = Object.entries(load).filter(([, n]) => n > 0);

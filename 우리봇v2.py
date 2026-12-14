@@ -7557,6 +7557,9 @@ async def 밀수명령(ctx, *, 글: str = ""):
     if 할 in ("구매", "판매"):
         if len(말) < 3:
             return await ctx.reply(f"사용법: `!밀수 {할} [물건] [개수{'/전부' if 할 == '판매' else ''}]`")
+        확인 = 할 == "판매" and 말[-1] == "확인" and len(말) >= 4
+        if 확인:
+            말 = 말[:-1]
         g = _밀수찾기(" ".join(말[1:-1]), M.물건)
         if not g:
             return await ctx.reply("그런 물건이 없어요. `!밀수 시세`로 이름을 확인해 주세요.")
@@ -7564,7 +7567,10 @@ async def 밀수명령(ctx, *, 글: str = ""):
         if n == "전부" and 할 == "판매":
             s, _, _ = await asyncio.get_running_loop().run_in_executor(None, M.진행, uid)
             n = s["wh"].get(s["port"], {}).get(g, 0)
-        return await 결과(await 실행("buy" if 할 == "구매" else "sell", {"good": g, "n": n}))
+        r = await 실행("buy" if 할 == "구매" else "sell", {"good": g, "n": n, "ok": 확인})
+        if r[1] and r[1].startswith("⚠️"):
+            return await ctx.reply(r[1] + f"\n그래도 팔려면 `!밀수 판매 {M.물건[g]['name']} {n} 확인`")
+        return await 결과(r)
     if 할 == "출발":
         if len(말) < 2:
             return await ctx.reply("사용법: `!밀수 출발 [항구] [물건 개수]... [뇌물3/뇌물8]` — 예: `!밀수 출발 마카오 금괴 10 향신료 5 뇌물3`")

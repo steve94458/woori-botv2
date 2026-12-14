@@ -24,19 +24,19 @@ import tools
 물건 = {   # 기준가, 부피(배 칸), 단속 가중치, 시장 깊이(하루에 한 항구에서 이만큼 팔면 값이 절반쯤)
     "game":  dict(name="해적판 게임", icon="💿", price=20_000, vol=1, risk=0.6, depth=10_000),
     "cig":   dict(name="짝퉁 담배", icon="🚬", price=50_000, vol=1, risk=0.8, depth=5_000),
-    "spice": dict(name="희귀 향신료", icon="🌶️", price=300_000, vol=1, risk=0.9, depth=2_000),
-    "bag":   dict(name="위조 명품", icon="👜", price=800_000, vol=2, risk=1.0, depth=600),
-    "chip":  dict(name="리마킹 반도체", icon="💾", price=1_500_000, vol=1, risk=1.1, depth=600),
-    "gold":  dict(name="출처 불명 금괴", icon="🪙", price=5_000_000, vol=1, risk=1.4, depth=120),
-    "art":   dict(name="도난 미술품", icon="🖼️", price=30_000_000, vol=3, risk=2.0, depth=25),
+    "spice": dict(name="희귀 향신료", icon="🌶️", price=300_000, vol=1, risk=0.9, depth=5_000),
+    "bag":   dict(name="위조 명품", icon="👜", price=800_000, vol=2, risk=1.0, depth=3000),
+    "chip":  dict(name="리마킹 반도체", icon="💾", price=1_500_000, vol=1, risk=1.1, depth=2500),
+    "gold":  dict(name="출처 불명 금괴", icon="🪙", price=5_000_000, vol=1, risk=1.4, depth=1000),
+    "art":   dict(name="도난 미술품", icon="🖼️", price=30_000_000, vol=3, risk=2.0, depth=170),
     # 2026-12-13 추가 (사용자 요청)
     "liquor": dict(name="밀주", icon="🍶", price=80_000, vol=2, risk=0.7, depth=4_000),
     "tonic": dict(name="가짜 보약", icon="🍵", price=120_000, vol=1, risk=0.7, depth=2_500),
-    "ammo":  dict(name="탄약 상자", icon="🧨", price=250_000, vol=1, risk=1.4, depth=800),
-    "watch": dict(name="짝퉁 명품 시계", icon="⌚", price=1_200_000, vol=1, risk=1.0, depth=400),
-    "gun":   dict(name="밀수 총기", icon="🔫", price=2_500_000, vol=2, risk=1.8, depth=150),
-    "ginseng": dict(name="밀수 산삼", icon="🌱", price=3_000_000, vol=1, risk=1.0, depth=100),
-    "diamond": dict(name="블러드 다이아몬드", icon="💎", price=15_000_000, vol=1, risk=1.6, depth=40),
+    "ammo":  dict(name="탄약 상자", icon="🧨", price=250_000, vol=1, risk=1.4, depth=6000),
+    "watch": dict(name="짝퉁 명품 시계", icon="⌚", price=1_200_000, vol=1, risk=1.0, depth=3000),
+    "gun":   dict(name="밀수 총기", icon="🔫", price=2_500_000, vol=2, risk=1.8, depth=1500),
+    "ginseng": dict(name="밀수 산삼", icon="🌱", price=3_000_000, vol=1, risk=1.0, depth=1200),
+    "diamond": dict(name="블러드 다이아몬드", icon="💎", price=15_000_000, vol=1, risk=1.6, depth=350),
 }
 # 항구마다 물건이 싸거나 비싼 경향 (-면 산지라 쌈)
 항구경향 = {
@@ -348,6 +348,16 @@ def 팔값(s, t, p, g, n):
     return int(시세(t, p, g) * (1 - 사고팔기차) * n / (1 + 가운데 / 물건[g]["depth"]))
 
 
+판매경고율 = 0.85       # 시세(-3%)의 이 비율 밑으로 팔리면 확인을 받음
+
+
+def 판매율(s, t, p, g, n):
+    """이번에 n개 팔면 받는 값이 시세(-3%)의 몇 배인지, 90% 이상 받으며 팔 수 있는 개수"""
+    이미 = s["sold"].get(str(_한국날(t)), {}).get(p, {}).get(g, 0)
+    dp = 물건[g]["depth"]
+    return 1 / (1 + (이미 + n / 2) / dp), max(0, int(2 * (dp / 9 - 이미)))
+
+
 def 단속확률(s, 출발, 도착, 짐, 뇌물퍼센트, t=None):
     if not 짐:
         return 0.0
@@ -402,6 +412,10 @@ def 행동(uid, op, a):
             return "물건이나 개수가 이상해요"
         if 있음 < n:
             return f"{항구[p]['name']} 창고에 {물건[g]['name']}이(가) {있음:,}개뿐이에요"
+        율, 적정 = 판매율(s, 지금, p, g, n)
+        if 율 < 판매경고율 and not a.get("ok"):
+            return (f"⚠️ 한 번에 너무 많이 팔아요 — 시세의 {율 * 100:.0f}%만 받아요 (약 {팔값(s, 지금, p, g, n):,}원). "
+                    f"오늘 이 항구에선 {적정:,}개 정도까지가 90% 이상이에요. 다른 항구에 나눠 팔거나 내일 파는 게 좋아요.")
         값 = 팔값(s, 지금, p, g, n)
         _넣기(s, p, g, -n)
         d = s["sold"].setdefault(str(_한국날(지금)), {}).setdefault(p, {})
@@ -564,7 +578,7 @@ def 전부진행():
 def 정의자료():
     return {"ports": 항구, "goods": 물건, "ups": {k: {**v, "prices": [업글값(k, l) for l in range(v["max"])]} for k, v in 배업글.items()},
             "factories": 공장종류, "facMax": 공장_최대, "bribe": list(뇌물), "baseCargo": 기본칸, "heatMax": 수배_한계,
-            "spread": 사고팔기차, "fixRate": 공장_정비비율, "dieH": 공장_망함_시간}
+            "spread": 사고팔기차, "sellWarn": 판매경고율, "fixRate": 공장_정비비율, "dieH": 공장_망함_시간}
 
 
 def 화면자료(uid, s):
