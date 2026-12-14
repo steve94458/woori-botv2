@@ -1083,6 +1083,10 @@ async def on_message(message):
     except Exception as e:
         print(f"[{datetime.now()}] 마크 브리지 디코 글 실패: {e}")
  
+    if message.content.split(maxsplit=1)[:1] in (["!보석"], ["!감옥"]) and _감옥채널인가(message.channel):
+        await bot.process_commands(message)       # 감옥 채널은 허용 채널이 아니어도 이 둘만
+        return
+
     cursor.execute("SELECT * FROM allowed_channels")
     channels = cursor.fetchall()
  
@@ -1299,12 +1303,20 @@ async def on_ready():
         print(f"[{datetime.now()}] GC 얼리기 {GC얼리기():.0f}ms — 그 뒤 2세대 정리는 새 객체만 훑음")
         GC관리.start()
     서버감시시작(bot, 알림받을사람=[100000000000000020], 관리자역할={관리자, 부관리자})
+    if not 감옥루프.is_running():
+        감옥루프.start()
+    await 초대캐시채우기()
     tools.봇 = bot
     tools.기본_프롬프트 = 기본_프롬프트
     print(f"{bot.user} 온라인!")
 
 @bot.event
 async def on_member_join(member):
+    for 할일 in (_감옥재입장, _초대기록):          # 감옥·초대 추적 (2026-12-14)
+        try:
+            await 할일(member)
+        except Exception as e:
+            print(f"[{datetime.now()}] {할일.__name__} 실패: {e}")
     채널 = bot.get_channel(100000000000000013)
     embed = discord.Embed(
         title="마크",
@@ -1749,7 +1761,7 @@ def _유저채굴기_검사(uid, 코드):
     "돈", "순위", "출석", "송금",
     "매수", "매도", "주식", "업종", "내주식", "주식추가", "주식제거", "레버리지",
     "채굴", "채굴기추가", "채굴기제거",
-    "대출", "상환", "복권", "허세", "칭호", "블랙잭", "발전소", "밀수",
+    "대출", "상환", "복권", "허세", "칭호", "블랙잭", "발전소", "밀수", "프레스티지",
 }
  
  
@@ -1781,16 +1793,17 @@ async def 핑(ctx):
 async def 출석(ctx):
     today = datetime.now().strftime("%Y-%m-%d")
     get_or_create_user(str(ctx.author.id))
+    보상 = int(30000 * tools.프레스티지배율(ctx.author.id, cursor))      # 프레스티지 +10%/레벨
     cursor.execute(
-        "UPDATE users SET money = CAST(CAST(money AS INTEGER) + 30000 AS TEXT), last_daily = ? "
+        "UPDATE users SET money = CAST(CAST(money AS INTEGER) + ? AS TEXT), last_daily = ? "
         "WHERE user_id = ? AND (last_daily IS NULL OR last_daily != ?)",
-        (today, str(ctx.author.id), today),
+        (보상, today, str(ctx.author.id), today),
     )
     받음 = cursor.rowcount > 0
     conn.commit()
     if 받음:
-        await ctx.reply("30,000원이 지급되었습니다.")
-        print(f"[{datetime.now()} {ctx.author}가 !출석 명령어 사용] {ctx.author}가 30,000원 획득")
+        await ctx.reply(f"{보상:,}원이 지급되었습니다." + (f" (⭐ 프레스티지 +{보상 - 30000:,}원)" if 보상 > 30000 else ""))
+        print(f"[{datetime.now()} {ctx.author}가 !출석 명령어 사용] {ctx.author}가 {보상:,}원 획득")
     else:
         await ctx.reply("이미 오늘 출석했습니다!")
         print(f"[{datetime.now()} {ctx.author}가 !출석 명령어 사용] {ctx.author}는 이미 출석을 사용함")
@@ -1960,7 +1973,8 @@ def 칭호_조회(user_id):
 
 def _칭호붙인이름(user_id, 이름):
     t = 칭호_조회(user_id)
-    return f"「{t}」 {이름}" if t else 이름
+    p = tools.프레스티지레벨(user_id, cursor)
+    return ("⭐" * p if p <= 3 else f"⭐{p}") + (" " if p else "") + (f"「{t}」 {이름}" if t else 이름)
 
 
 def _허세씀(user_id, 금액):
@@ -5258,13 +5272,13 @@ async def AI프롬포트(ctx, 용도:str=None,*,내용:str=None):
         print(f"[{datetime.now()} {ctx.author}가 !AI프롬포트 명령어 사용] 사용법을 안내함.")
 
 프롬포트관리_명령 = {"!프롬포트관리", "!프롬프트관리"}
-DM_명령 = 프롬포트관리_명령 | {"!help", "!픽시브", "!픽시브설정", "!마크연동", "!마크알림"}     # 봇 DM 에서 받는 명령 (나머지는 서버 채널에서만)
+DM_명령 = 프롬포트관리_명령 | {"!help", "!픽시브", "!픽시브설정", "!마크연동", "!마크알림", "!보석", "!감옥"}     # 봇 DM 에서 받는 명령 (나머지는 서버 채널에서만)
 # 관리자는 DM 에서 이것도 쓸 수 있다 (명령 이름, 별칭은 bot.get_command 가 풀어줌). 새 관리자 명령은 여기에도 넣는다
 DM_관리자_명령 = {
     "역할지급", "화이트리스트", "킥", "밴", "돈주기", "압류", "채널", "AI채널", "파산", "db확인", "경고", "경고제거",
     "AI기억비우기", "AI모델변경", "백업", "일순", "명령실행", "대출차단해제", "주식제거", "채굴기제거", "시세조정", "유통량",
     "주식추가", "채굴기추가", "업종", "배당", "시스템", "마크연동", "서버켜기", "서버끄기",
-    "마크채널", "무한돈", "픽시브금기어",
+    "마크채널", "무한돈", "픽시브금기어", "석방", "감옥목록",
 }
 
 
@@ -8100,6 +8114,561 @@ async def 파산(ctx, target: 관리멤버):
     embed.set_footer(text="RPG·로켓은 그대로 · 60초 안에 눌러 주세요")
     await ctx.reply(embed=embed, view=파산확인(str(ctx.author.id), target))
 
+# ---------- 프레스티지 (2026-12-14, 사용자 요청 — 돈·경제 전체) ----------
+# 순자산이 기준(레벨마다 ×배수)을 넘으면 경제를 전부 초기화하는 대신 영구 보너스(tools.프레스티지_보너스 — 채굴·발전소 전기 판매·
+# 밀수 공장 생산·출석 +10%/레벨)와 이름 앞 ⭐. 지우는 건 파산과 같은 표(허세·칭호는 남김 — 돈 쓴 흔적이라). 무한돈이면 못 함.
+# 표 prestige 는 tools.py 에 있고 일순 때 지워진다 (파산 때는 안 지움).
+프레스티지_기준 = 1_000_000_000
+프레스티지_배수 = 4
+프레스티지_남김 = {"flex_items", "flex_spent", "user_titles", "user_title_now", "infinite_money"}
+프레스티지_확인글 = "프레스티지"
+
+
+def 프레스티지조건(레벨):
+    return 프레스티지_기준 * 프레스티지_배수 ** 레벨
+
+
+def _프레스티지하기(uid, 레벨):
+    """레벨이 그대로면 한 트랜잭션으로 초기화 + 레벨 +1. 새 레벨 또는 None"""
+    conn.commit()
+    cursor.execute("BEGIN IMMEDIATE")
+    try:
+        if tools.프레스티지레벨(uid, cursor) != 레벨:
+            conn.rollback()
+            return None
+        cursor.execute("SELECT 1 FROM infinite_money WHERE user_id = ?", (uid,))
+        if cursor.fetchone():
+            conn.rollback()
+            return None
+        for 표, _ in 파산_표:
+            if 표 in 프레스티지_남김:
+                continue
+            try:
+                cursor.execute(f"DELETE FROM {표} WHERE user_id = ?", (uid,))
+            except sqlite3.OperationalError as e:
+                if "no such table" not in str(e):
+                    raise
+        cursor.execute("UPDATE users SET money = '0', balance = '0' WHERE user_id = ?", (uid,))
+        cursor.execute("INSERT INTO prestige (user_id, level, at) VALUES (?, 1, ?) ON CONFLICT(user_id) DO UPDATE SET "
+                       "level = level + 1, at = excluded.at", (uid, datetime.now().isoformat(timespec="seconds")))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    _블랙잭_판.pop(uid, None)
+    return 레벨 + 1
+
+
+class 프레스티지확인창(discord.ui.Modal, title="프레스티지 — 되돌릴 수 없어요"):
+    글 = discord.ui.TextInput(label=f"하려면 '{프레스티지_확인글}' 이라고 입력", max_length=10)
+
+    def __init__(self, 뷰):
+        super().__init__()
+        self.뷰 = 뷰
+
+    async def on_submit(self, interaction):
+        if self.글.value.strip() != 프레스티지_확인글:
+            return await interaction.response.send_message("입력이 달라서 취소했어요.", ephemeral=True)
+        self.뷰.stop()
+        uid = str(interaction.user.id)
+        레벨 = tools.프레스티지레벨(uid, cursor)
+        자산 = await asyncio.get_running_loop().run_in_executor(None, lambda: tools.총자산(uid)["합계"])
+        if 레벨 != self.뷰.레벨 or 자산 < 프레스티지조건(레벨):
+            return await interaction.response.edit_message(content="조건이 바뀌어서 취소했어요. 다시 `!프레스티지`로 확인해 주세요.", embed=None, view=None)
+        새 = _프레스티지하기(uid, 레벨)
+        if 새 is None:
+            return await interaction.response.edit_message(content="프레스티지를 못 했어요 (무한돈 중이거나 이미 바뀜).", embed=None, view=None)
+        await interaction.response.edit_message(
+            content=f"⭐ **프레스티지 {새}** 달성! 경제를 처음부터 다시 시작해요. 이제 채굴·발전소 판매·밀수 공장·출석 수입이 "
+                    f"**+{round(tools.프레스티지_보너스 * 새 * 100)}%** 예요.", embed=None, view=None)
+        print(f"[{datetime.now()} {interaction.user}가 프레스티지 {새}] 순자산 {int(자산):,}원 초기화")
+
+
+class 프레스티지뷰(discord.ui.View):
+    def __init__(self, 주인, 레벨):
+        super().__init__(timeout=120)
+        self.주인, self.레벨 = 주인, 레벨
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.주인:
+            await interaction.response.send_message("본인만 누를 수 있어요.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="프레스티지", style=discord.ButtonStyle.danger, emoji="⭐")
+    async def 실행(self, interaction, button):
+        await interaction.response.send_modal(프레스티지확인창(self))
+
+    @discord.ui.button(label="취소", style=discord.ButtonStyle.secondary)
+    async def 취소(self, interaction, button):
+        self.stop()
+        await interaction.response.edit_message(content="취소했어요.", embed=None, view=None)
+
+
+@bot.command(help="!프레스티지 [순위/@유저] — 순자산이 기준을 넘으면 경제를 초기화하고 영구 수입 보너스 (+10%/레벨)")
+async def 프레스티지(ctx, *, 대상: str = ""):
+    if 대상.strip() == "순위":
+        cursor.execute("SELECT user_id, level FROM prestige WHERE level > 0 ORDER BY level DESC, at ASC LIMIT 15")
+        줄 = []
+        for i, (u, lv) in enumerate(cursor.fetchall(), 1):
+            m = ctx.guild.get_member(int(u)) if ctx.guild else _아무서버멤버(u)
+            줄.append(f"**{i}.** {m.display_name if m else '알 수 없음'} — ⭐ {lv} (+{round(tools.프레스티지_보너스 * lv * 100)}%)")
+        return await ctx.reply(embed=discord.Embed(title="⭐ 프레스티지 순위", description="\n".join(줄) or "아직 아무도 없어요", color=0xF1C40F))
+    사람 = ctx.author
+    if 대상.strip():
+        try:
+            사람 = await commands.MemberConverter().convert(ctx, 대상.strip())
+        except commands.BadArgument:
+            return await ctx.reply("그런 사람을 못 찾았어요. `!프레스티지 [순위/@유저]`")
+    uid = str(사람.id)
+    get_or_create_user(uid)
+    레벨 = tools.프레스티지레벨(uid, cursor)
+    자산 = int((await asyncio.get_running_loop().run_in_executor(None, lambda: tools.총자산(uid)))["합계"])
+    조건 = 프레스티지조건(레벨)
+    된다 = 자산 >= 조건
+    e = discord.Embed(title=f"⭐ {사람.display_name}의 프레스티지", color=0xF1C40F if 된다 else 0x7F8C8D)
+    e.add_field(name="지금", value=f"⭐ {레벨} · 수입 +{round(tools.프레스티지_보너스 * 레벨 * 100)}%", inline=True)
+    e.add_field(name="다음 조건", value=f"순자산 {_큰돈(조건)}\n지금 {_큰돈(max(0, 자산))} ({min(100, max(0, 자산) * 100 // 조건)}%)", inline=True)
+    e.add_field(name="하면", value=f"⭐ {레벨 + 1} · 채굴·발전소 전기 판매·밀수 공장 생산·출석이 **+{round(tools.프레스티지_보너스 * (레벨 + 1) * 100)}%** (영구)", inline=False)
+    e.add_field(name="없어지는 것", value="현금·예금·주식·예약 주문·대출(빚도)·레버리지·채굴 잔고·채굴기·복권·발전소·밀수", inline=False)
+    e.add_field(name="남는 것", value="허세 물건·칭호·RPG·로켓·MW, 그리고 프레스티지 보너스", inline=False)
+    e.set_footer(text=f"조건은 레벨마다 ×{프레스티지_배수}")
+    if 사람 != ctx.author or not 된다:
+        return await ctx.reply(embed=e)
+    cursor.execute("SELECT 1 FROM infinite_money WHERE user_id = ?", (uid,))
+    if cursor.fetchone():
+        e.set_footer(text="무한돈 중에는 프레스티지를 할 수 없어요")
+        return await ctx.reply(embed=e)
+    await ctx.reply(embed=e, view=프레스티지뷰(ctx.author.id, 레벨))
+
+
+# ---------- 감옥 (2026-12-14, 사용자 요청 — Lawliet 의 jail 처럼) ----------
+# !감옥설정(관리자, 서버마다 한 번) — '🔒 수감자' 역할과 '감옥' 채널을 만들고 다른 모든 채널에서 그 역할을 안 보이게.
+# !감옥 @유저 [기간] [보석금 금액] [사유] — 역할을 jail 표에 저장하고 뺀 뒤 수감자 역할(뺄 수 없는 역할 — 관리형·봇보다 높은 것 — 은 둠).
+# 기간이 지나면 감옥루프가 석방, !석방(관리자), !보석(갇힌 사람이 봇 돈으로 — 감옥 채널·DM 에서). 나갔다 들어오면 다시 수감자 역할.
+cursor.execute("CREATE TABLE IF NOT EXISTS jail (guild_id TEXT, user_id TEXT, roles TEXT, until REAL, reason TEXT, by TEXT, "
+               "at REAL, bail INTEGER, PRIMARY KEY (guild_id, user_id))")
+conn.commit()
+감옥_역할이름 = "🔒 수감자"
+감옥_채널이름 = "감옥"
+감옥_최대일 = 365
+
+
+def _설정값(키):
+    cursor.execute("SELECT value FROM bot_settings WHERE key = ?", (키,))
+    r = cursor.fetchone()
+    return r[0] if r else None
+
+
+def _설정쓰기(키, 값):
+    cursor.execute("INSERT INTO bot_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (키, str(값)))
+    conn.commit()
+
+
+def _감옥역할(guild):
+    v = _설정값(f"jail_role_{guild.id}")
+    return guild.get_role(int(v)) if v else None
+
+
+def _감옥채널(guild):
+    v = _설정값(f"jail_channel_{guild.id}")
+    return guild.get_channel(int(v)) if v else None
+
+
+def _감옥채널인가(채널):
+    return getattr(채널, "guild", None) is not None and _설정값(f"jail_channel_{채널.guild.id}") == str(채널.id)
+
+
+def _기간해석(글):
+    """'30분'·'2시간'·'1일'·'1주'·'영구' → 초 (영구 None), 아니면 False"""
+    if 글 in ("영구", "무기한", "무기"):
+        return None
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(초|분|시간|h|m|일|d|주|w)", 글.lower())
+    if not m:
+        return False
+    단위 = {"초": 1, "분": 60, "m": 60, "시간": 3600, "h": 3600, "일": 86400, "d": 86400, "주": 604800, "w": 604800}[m.group(2)]
+    초 = float(m.group(1)) * 단위
+    return 초 if 0 < 초 <= 감옥_최대일 * 86400 else False
+
+
+def _돈해석(글):
+    """'100만'·'1억5000만'·'50,000' → 원, 못 읽으면 None"""
+    글 = 글.replace(",", "").replace("원", "").strip()
+    if re.fullmatch(r"\d+", 글):
+        return int(글)
+    m = re.fullmatch(r"(?:(\d+)조)?(?:(\d+)억)?(?:(\d+)만)?(\d+)?", 글)
+    if not m or not any(m.groups()):
+        return None
+    조, 억, 만, 나머지 = (int(x) if x else 0 for x in m.groups())
+    return 조 * 10**12 + 억 * 10**8 + 만 * 10**4 + 나머지
+
+
+def _기간글(초):
+    if 초 is None:
+        return "무기한"
+    초 = int(초)
+    if 초 >= 86400:
+        return f"{초 // 86400}일" + (f" {초 % 86400 // 3600}시간" if 초 % 86400 >= 3600 else "")
+    if 초 >= 3600:
+        return f"{초 // 3600}시간" + (f" {초 % 3600 // 60}분" if 초 % 3600 >= 60 else "")
+    return f"{max(1, 초 // 60)}분"
+
+
+async def _감옥만들기(guild):
+    """(역할, 채널, 막은 채널 수)"""
+    역할 = _감옥역할(guild)
+    if 역할 is None:
+        역할 = await guild.create_role(name=감옥_역할이름, colour=discord.Colour.dark_grey(), reason="감옥 설정")
+        _설정쓰기(f"jail_role_{guild.id}", 역할.id)
+    채널 = _감옥채널(guild)
+    if 채널 is None:
+        덮기 = {guild.default_role: discord.PermissionOverwrite(view_channel=False),
+              역할: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
+              guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, embed_links=True)}
+        for r in guild.roles:
+            if r.id in (관리자, 부관리자):
+                덮기[r] = discord.PermissionOverwrite(view_channel=True, send_messages=True)
+        채널 = await guild.create_text_channel(감옥_채널이름, overwrites=덮기, reason="감옥 설정",
+                                             topic="수감자만 보이는 채널. `!보석` — 보석금이 있으면 내고 나가기, `!감옥` — 남은 시간")
+        _설정쓰기(f"jail_channel_{guild.id}", 채널.id)
+    막음 = 0
+    for c in guild.channels:
+        if c.id == 채널.id:
+            continue
+        ow = c.overwrites_for(역할)
+        if ow.view_channel is False:
+            continue
+        try:
+            await c.set_permissions(역할, view_channel=False, reason="감옥 설정 — 수감자는 감옥 채널만")
+            막음 += 1
+        except discord.HTTPException:
+            pass
+    return 역할, 채널, 막음
+
+
+async def _가두기(member, 초, 보석금, 사유, 누가):
+    """(성공, 글)"""
+    guild = member.guild
+    역할 = _감옥역할(guild)
+    if 역할 is None:
+        return False, "이 서버는 아직 감옥이 없어요. 관리자가 먼저 `!감옥설정`을 해 주세요."
+    cursor.execute("SELECT 1 FROM jail WHERE guild_id = ? AND user_id = ?", (str(guild.id), str(member.id)))
+    if cursor.fetchone():
+        return False, "이미 감옥에 있어요."
+    봇위 = guild.me.top_role
+    뺄 = [r for r in member.roles if r != guild.default_role and r != 역할 and not r.managed and r < 봇위]
+    cursor.execute("INSERT INTO jail VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                   (str(guild.id), str(member.id), json.dumps([r.id for r in 뺄]), (time.time() + 초) if 초 else None,
+                    사유 or None, str(누가.id), time.time(), 보석금 or None))
+    conn.commit()
+    try:
+        await member.edit(roles=[r for r in member.roles if r not in 뺄 and r != guild.default_role] + [역할], reason=f"감옥 — {누가}")
+    except discord.HTTPException as e:
+        cursor.execute("DELETE FROM jail WHERE guild_id = ? AND user_id = ?", (str(guild.id), str(member.id)))
+        conn.commit()
+        return False, f"역할을 못 바꿨어요 (봇 역할이 그 사람보다 낮을 수 있어요): {e}"
+    if member.voice and member.voice.channel:
+        try:
+            await member.move_to(None, reason="감옥")
+        except discord.HTTPException:
+            pass
+    채널 = _감옥채널(guild)
+    글 = (f"🔒 {member.mention}님이 감옥에 갇혔어요 · {_기간글(초)}" + (f" · 보석금 {보석금:,}원 (`!보석`)" if 보석금 else "")
+         + (f"\n사유: {사유}" if 사유 else ""))
+    if 채널:
+        try:
+            await 채널.send(글)
+        except discord.HTTPException:
+            pass
+    return True, 글
+
+
+async def _풀기(guild_id, user_id, 이유):
+    """jail 줄을 지우고 역할을 되돌림. 줄이 있었으면 True"""
+    cursor.execute("SELECT roles FROM jail WHERE guild_id = ? AND user_id = ?", (str(guild_id), str(user_id)))
+    r = cursor.fetchone()
+    if not r:
+        return False
+    cursor.execute("DELETE FROM jail WHERE guild_id = ? AND user_id = ?", (str(guild_id), str(user_id)))
+    conn.commit()
+    guild = bot.get_guild(int(guild_id))
+    member = guild.get_member(int(user_id)) if guild else None
+    if member:
+        역할 = _감옥역할(guild)
+        돌릴 = [x for x in (guild.get_role(i) for i in json.loads(r[0] or "[]")) if x and x < guild.me.top_role and not x.managed]
+        새 = [x for x in member.roles if x != guild.default_role and x != 역할] + [x for x in 돌릴 if x not in member.roles]
+        try:
+            await member.edit(roles=새, reason=f"석방 — {이유}")
+        except discord.HTTPException as e:
+            print(f"[{datetime.now()}] 석방 역할 되돌리기 실패 {member}: {e}")
+        채널 = _감옥채널(guild)
+        if 채널:
+            try:
+                await 채널.send(f"🔓 {member.mention}님이 풀려났어요 ({이유})", allowed_mentions=discord.AllowedMentions.none())
+            except discord.HTTPException:
+                pass
+        try:
+            await member.send(f"🔓 **{guild.name}** 감옥에서 풀려났어요 ({이유}). 역할을 되돌렸어요.")
+        except discord.HTTPException:
+            pass
+    return True
+
+
+@tasks.loop(seconds=30)
+async def 감옥루프():
+    cursor.execute("SELECT guild_id, user_id FROM jail WHERE until IS NOT NULL AND until <= ?", (time.time(),))
+    for g, u in cursor.fetchall():
+        try:
+            await _풀기(g, u, "기간 끝")
+        except Exception as e:
+            print(f"[{datetime.now()}] 감옥 자동 석방 실패 {u}: {e}")
+
+
+async def _감옥재입장(member):
+    """갇힌 채로 나갔다 다시 들어오면 수감자 역할을 다시 줌"""
+    cursor.execute("SELECT 1 FROM jail WHERE guild_id = ? AND user_id = ?", (str(member.guild.id), str(member.id)))
+    if not cursor.fetchone():
+        return
+    역할 = _감옥역할(member.guild)
+    if 역할:
+        try:
+            await member.add_roles(역할, reason="감옥 — 나갔다 다시 들어옴")
+        except discord.HTTPException:
+            pass
+
+
+@bot.command(help="!감옥설정 — 이 서버에 감옥 역할·채널을 만들고 다른 채널에서 수감자를 막음 (관리자, 서버에서)")
+@관리자만
+async def 감옥설정(ctx):
+    if ctx.guild is None:
+        return await ctx.reply("서버 채널에서 해 주세요.")
+    msg = await ctx.reply("🔧 감옥을 만드는 중… (채널마다 권한을 바꿔서 조금 걸려요)")
+    try:
+        역할, 채널, 막음 = await _감옥만들기(ctx.guild)
+    except discord.Forbidden:
+        return await msg.edit(content="권한이 없어요. 봇에게 '역할 관리'·'채널 관리' 권한이 필요해요.")
+    await msg.edit(content=f"🔒 감옥 준비 끝: 역할 {역할.mention}, 채널 {채널.mention}, 채널 {막음}개에서 수감자를 막았어요.\n"
+                           f"새 채널을 만들면 `!감옥설정`을 한 번 더 하면 거기도 막아요. 봇 역할은 갇힐 사람 역할보다 위에 있어야 해요.")
+    _로그(ctx, "감옥설정", f"역할 {역할.id} 채널 {채널.id} 막음 {막음}")
+
+
+@bot.command(help="!감옥 @유저 [기간: 30분/2시간/1일/영구] [보석금 100만] [사유] — 역할을 빼고 감옥 채널에만 (관리자) · !감옥 — 내 남은 시간")
+async def 감옥(ctx, 대상: str = None, *, 나머지: str = ""):
+    if 대상 is None:
+        cursor.execute("SELECT guild_id, until, bail, reason FROM jail WHERE user_id = ?", (str(ctx.author.id),))
+        줄 = []
+        for g, until, bail, reason in cursor.fetchall():
+            guild = bot.get_guild(int(g))
+            남은 = "무기한" if until is None else _기간글(max(0, until - time.time())) + " 남음"
+            줄.append(f"**{guild.name if guild else g}** — {남은}" + (f" · 보석금 {bail:,}원 (`!보석`)" if bail else "") + (f" · 사유: {reason}" if reason else ""))
+        if not 줄:
+            return await ctx.reply("감옥에 있지 않아요. (관리자: `!감옥 @유저 [기간] [보석금 금액] [사유]`)")
+        return await ctx.reply("🔒 " + "\n".join(줄))
+    if not _관리자인가(ctx):
+        return await ctx.reply("관리자만 가둘 수 있어요.")
+    try:
+        member = await 관리멤버().convert(ctx, 대상)
+    except commands.BadArgument:
+        return await ctx.reply(f"`{대상}` 유저를 못 찾았어요.")
+    if member.bot or member.id == ctx.author.id or {r.id for r in member.roles} & {관리자, 부관리자}:
+        return await ctx.reply("봇·자기 자신·관리자는 가둘 수 없어요.")
+    말 = 나머지.split()
+    초, 보석금 = 3600, None
+    if 말:
+        k = _기간해석(말[0])
+        if k is not False:
+            초 = k
+            말 = 말[1:]
+    if len(말) >= 2 and 말[0] in ("보석금", "보석"):
+        보석금 = _돈해석(말[1])
+        if not 보석금:
+            return await ctx.reply("보석금은 `보석금 100만`처럼 적어 주세요.")
+        말 = 말[2:]
+    사유 = " ".join(말)[:300]
+    된, 글 = await _가두기(member, 초, 보석금, 사유, ctx.author)
+    await ctx.reply(글 if 된 else f"❌ {글}", allowed_mentions=discord.AllowedMentions.none())
+    if 된:
+        try:
+            await member.send(f"🔒 **{member.guild.name}** 감옥에 갇혔어요 · {_기간글(초)}" + (f" · 사유: {사유}" if 사유 else "")
+                              + (f"\n보석금 {보석금:,}원을 내면 바로 나올 수 있어요: 감옥 채널이나 여기서 `!보석`" if 보석금 else ""))
+        except discord.HTTPException:
+            pass
+        _로그(ctx, "감옥", f"{member} {_기간글(초)} 보석금 {보석금} 사유 {사유}")
+
+
+@bot.command(help="!석방 @유저 — 감옥에서 풀고 역할을 되돌림 (관리자)")
+@관리자만
+async def 석방(ctx, target: 관리멤버):
+    if await _풀기(target.guild.id, target.id, f"{ctx.author.display_name}가 석방"):
+        await ctx.reply(f"🔓 {target.display_name}님을 풀어 줬어요.")
+        _로그(ctx, "석방", str(target))
+    else:
+        await ctx.reply("감옥에 있지 않아요.")
+
+
+@bot.command(help="!보석 — 보석금을 내고 감옥에서 나오기 (감옥 채널·봇 DM)")
+async def 보석(ctx):
+    uid = str(ctx.author.id)
+    cursor.execute("SELECT guild_id, bail FROM jail WHERE user_id = ?", (uid,))
+    줄 = cursor.fetchall()
+    if ctx.guild:
+        줄 = [x for x in 줄 if x[0] == str(ctx.guild.id)]
+    if not 줄:
+        return await ctx.reply("감옥에 있지 않아요.")
+    g, bail = 줄[0]
+    if not bail:
+        return await ctx.reply("보석금이 없는 수감이에요. 기간이 끝나거나 관리자가 풀어 줘야 나갈 수 있어요.")
+    get_or_create_user(uid)
+    if not _돈(uid, -bail):
+        return await ctx.reply(f"돈이 모자라요. 보석금 {bail:,}원 (지금 {_현금(uid):,}원)")
+    if not await _풀기(g, uid, f"보석금 {bail:,}원"):
+        _돈(uid, bail)
+        return await ctx.reply("이미 풀려났어요. 보석금은 돌려줬어요.")
+    await ctx.reply(f"💸 보석금 {bail:,}원을 내고 풀려났어요.")
+    print(f"[{datetime.now()} {ctx.author}가 !보석] {bail:,}원")
+
+
+@bot.command(help="!감옥목록 — 지금 갇힌 사람 (관리자)")
+@관리자만
+async def 감옥목록(ctx):
+    cursor.execute("SELECT guild_id, user_id, until, bail, reason, by FROM jail ORDER BY at")
+    줄 = []
+    for g, u, until, bail, reason, by in cursor.fetchall():
+        guild = bot.get_guild(int(g))
+        m = guild.get_member(int(u)) if guild else None
+        줄.append(f"**{m.display_name if m else u}** ({guild.name if guild else g}) — "
+                 + ("무기한" if until is None else _기간글(max(0, until - time.time())) + " 남음")
+                 + (f" · 보석금 {bail:,}원" if bail else "") + (f" · {reason}" if reason else ""))
+    await ctx.reply(embed=discord.Embed(title="🔒 감옥", description="\n".join(줄)[:4000] or "아무도 없어요", color=0x555555))
+
+
+# ---------- 초대 추적 (2026-12-14, 사용자 요청 — 보상 없이 기록·순위만) ----------
+# 켤 때·초대 링크가 생기고 없어질 때 서버마다 {코드: (만든 사람, 쓴 수, 최대)}를 기억해 두고, 누가 들어오면 쓴 수가 늘어난 링크로
+# 누가 초대했는지 찾음(한 번 쓰고 없어지는 링크는 사라진 코드로, 바니티·못 찾음은 inviter NULL). 표 invite_joins — 다시 들어오면 덮어씀,
+# 나가면 left. '서버 관리' 권한이 없으면 링크 목록을 못 읽어 기록이 안 됨.
+cursor.execute("CREATE TABLE IF NOT EXISTS invite_joins (guild_id TEXT, user_id TEXT, inviter_id TEXT, code TEXT, at REAL, "
+               "left_at REAL, joins INTEGER DEFAULT 1, PRIMARY KEY (guild_id, user_id))")
+conn.commit()
+_초대캐시 = {}      # guild_id → {code: (inviter_id, uses, max_uses)}
+
+
+async def _초대읽기(guild):
+    try:
+        링크 = await guild.invites()
+    except discord.HTTPException:
+        return None
+    return {i.code: (i.inviter.id if i.inviter else None, i.uses or 0, i.max_uses or 0) for i in 링크}
+
+
+async def 초대캐시채우기():
+    for g in bot.guilds:
+        r = await _초대읽기(g)
+        if r is not None:
+            _초대캐시[g.id] = r
+        print(f"[{datetime.now()}] 초대 추적 {g.name}: " + (f"링크 {len(r)}개" if r is not None else "권한 없음 (서버 관리 필요)"))
+
+
+@bot.listen("on_invite_create")
+async def _초대생김(invite):
+    if invite.guild:
+        _초대캐시.setdefault(invite.guild.id, {})[invite.code] = (invite.inviter.id if invite.inviter else None, invite.uses or 0, invite.max_uses or 0)
+
+
+async def _초대기록(member):
+    g = member.guild
+    전 = _초대캐시.get(g.id)
+    후 = await _초대읽기(g)
+    if 후 is None:
+        return
+    _초대캐시[g.id] = 후
+    누구, 코드 = None, None
+    if 전 is not None:
+        늘어난 = [c for c, (_, uses, _) in 후.items() if uses > 전.get(c, (None, 0, 0))[1]]
+        if len(늘어난) == 1:
+            코드 = 늘어난[0]
+        elif not 늘어난:
+            사라진 = [c for c, (_, uses, mx) in 전.items() if c not in 후 and (mx == 0 or uses + 1 >= mx)]
+            if len(사라진) == 1:
+                코드 = 사라진[0]
+        if 코드:
+            누구 = (후.get(코드) or 전.get(코드))[0]
+    if 코드 is None and g.vanity_url_code:
+        코드 = "vanity"
+    cursor.execute("INSERT INTO invite_joins (guild_id, user_id, inviter_id, code, at, left_at, joins) VALUES (?, ?, ?, ?, ?, NULL, 1) "
+                   "ON CONFLICT(guild_id, user_id) DO UPDATE SET inviter_id = excluded.inviter_id, code = excluded.code, "
+                   "at = excluded.at, left_at = NULL, joins = joins + 1",
+                   (str(g.id), str(member.id), str(누구) if 누구 else None, 코드, time.time()))
+    conn.commit()
+    print(f"[{datetime.now()}] 초대 추적: {member} ← {누구 or '모름'} ({코드 or '?'})")
+
+
+@bot.listen("on_member_remove")
+async def _초대나감(member):
+    cursor.execute("UPDATE invite_joins SET left_at = ? WHERE guild_id = ? AND user_id = ?", (time.time(), str(member.guild.id), str(member.id)))
+    conn.commit()
+
+
+def _초대통계(guild_id, uid):
+    """(전체, 남음, 나감)"""
+    cursor.execute("SELECT COUNT(*), SUM(left_at IS NULL) FROM invite_joins WHERE guild_id = ? AND inviter_id = ? AND user_id != inviter_id",
+                   (str(guild_id), str(uid)))
+    n, 남 = cursor.fetchone()
+    return n or 0, 남 or 0, (n or 0) - (남 or 0)
+
+
+@bot.command(help="!초대 [@유저] · !초대 순위 · !초대 누구 @유저 — 초대 추적 (누가 몇 명 데려왔는지)")
+async def 초대(ctx, 할: str = None, *, 대상: str = ""):
+    if ctx.guild is None:
+        return await ctx.reply("서버 채널에서 해 주세요.")
+    g = ctx.guild
+    if g.id not in _초대캐시:
+        경고 = "\n⚠️ 봇에게 '서버 관리' 권한이 없어 새로 들어오는 사람을 기록하지 못하고 있어요."
+    else:
+        경고 = ""
+    if 할 == "순위":
+        cursor.execute("SELECT inviter_id, COUNT(*), SUM(left_at IS NULL) FROM invite_joins WHERE guild_id = ? AND inviter_id IS NOT NULL "
+                       "AND user_id != inviter_id GROUP BY inviter_id ORDER BY SUM(left_at IS NULL) DESC, COUNT(*) DESC LIMIT 15", (str(g.id),))
+        줄 = []
+        for i, (u, n, 남) in enumerate(cursor.fetchall(), 1):
+            m = g.get_member(int(u))
+            줄.append(f"**{i}.** {m.display_name if m else '나간 사람'} — 남은 {남}명 (전체 {n}, 나감 {n - 남})")
+        return await ctx.reply(embed=discord.Embed(title="📨 초대 순위", description=("\n".join(줄) or "아직 기록이 없어요") + 경고, color=0x5865F2))
+    if 할 == "누구":
+        try:
+            m = await commands.MemberConverter().convert(ctx, 대상.strip())
+        except commands.BadArgument:
+            return await ctx.reply("`!초대 누구 @유저`")
+        cursor.execute("SELECT inviter_id, code, at, joins FROM invite_joins WHERE guild_id = ? AND user_id = ?", (str(g.id), str(m.id)))
+        r = cursor.fetchone()
+        if not r:
+            return await ctx.reply(f"{m.display_name}님은 기록이 없어요 (초대 추적을 켜기 전에 들어왔어요)." + 경고)
+        누구 = g.get_member(int(r[0])) if r[0] else None
+        글 = (f"📨 {m.display_name}님은 " + (f"**{누구.display_name if 누구 else '나간 사람'}**님의 초대로" if r[0] else
+                                          "바니티 주소로" if r[1] == "vanity" else "알 수 없는 링크로")
+             + f" <t:{int(r[2])}:R>에 들어왔어요" + (f" (들어온 횟수 {r[3]}번)" if r[3] > 1 else ""))
+        return await ctx.reply(글, allowed_mentions=discord.AllowedMentions.none())
+    사람 = ctx.author
+    if 할:
+        try:
+            사람 = await commands.MemberConverter().convert(ctx, (할 + " " + 대상).strip())
+        except commands.BadArgument:
+            return await ctx.reply("`!초대 [@유저]` · `!초대 순위` · `!초대 누구 @유저`")
+    n, 남, 나감 = _초대통계(g.id, 사람.id)
+    cursor.execute("SELECT user_id, at, left_at FROM invite_joins WHERE guild_id = ? AND inviter_id = ? AND user_id != inviter_id "
+                   "ORDER BY at DESC LIMIT 10", (str(g.id), str(사람.id)))
+    줄 = []
+    for u, at, left in cursor.fetchall():
+        m = g.get_member(int(u))
+        줄.append(f"{'🟢' if left is None else '⚫'} {m.display_name if m else '나간 사람'} · <t:{int(at)}:R>")
+    e = discord.Embed(title=f"📨 {사람.display_name}의 초대", color=0x5865F2,
+                      description=f"남은 사람 **{남}명** · 전체 {n}명 · 나감 {나감}명" + 경고)
+    if 줄:
+        e.add_field(name="최근 초대한 사람", value="\n".join(줄), inline=False)
+    cursor.execute("SELECT COUNT(*) FROM invite_joins WHERE guild_id = ?", (str(g.id),))
+    e.set_footer(text="기록은 초대 추적을 켠 뒤 들어온 사람부터 · 지금 링크: " + str(len(_초대캐시.get(g.id, {}))) + "개")
+    await ctx.reply(embed=e)
+
+
 @bot.command()
 @관리자만
 async def db확인(ctx, name: str):
@@ -9076,10 +9645,11 @@ async def 채굴진행():
  
         # ---------- 정상 채굴 + 전력 사용 ----------
         cursor.execute("INSERT OR IGNORE INTO mining_balance (user_id) VALUES (?)", (user_id,))
+        캔것 = int(해시 * tools.프레스티지배율(user_id, cursor))      # 프레스티지 +10%/레벨
         cursor.execute(
             "UPDATE mining_balance SET satoshi = CAST(CAST(COALESCE(satoshi, '0') AS INTEGER) + ? AS TEXT), "
             "total_mined = CAST(CAST(COALESCE(total_mined, '0') AS INTEGER) + ? AS TEXT) WHERE user_id = ?",
-            (해시, 해시, user_id),
+            (캔것, 캔것, user_id),
         )
  
         사용wh = max(0, 와트 * 10 / 60 - 발전소전기.get(user_id, 0))      # 10분 동안 쓴 Wh 중 발전소가 못 댄 것

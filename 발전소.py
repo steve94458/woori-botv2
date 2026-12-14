@@ -833,6 +833,8 @@ def 진행(uid, 지금=None, 고치기=None, 비용칸=None, 알림=False):
         if s is None:
             s, ver = 새상태(지금), -1
         kw = 채굴kW(uid)
+        with 잠금:
+            프배 = tools.프레스티지배율(uid)       # 프레스티지: 전기 판매 +10%/레벨 (차원 벌이엔 안 붙음)
         자산칸 = {}
         # 자동 구매는 조각마다 따로 저장 (돈이 모자라면 산 만큼만)
         while s["t"] < 지금 - 1e-6:
@@ -852,7 +854,7 @@ def 진행(uid, 지금=None, 고치기=None, 비용칸=None, 알림=False):
                             값 += n * 물건[m]["price"]
                     산돈 = 값
             시작 = s["t"]
-            벌이 = 계산(s, 끝, kw)
+            벌이 = 계산(s, 끝, kw) * 프배
             s["frac"] += 벌이
             줄돈 = int(s["frac"])
             s["frac"] -= 줄돈

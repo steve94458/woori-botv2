@@ -216,7 +216,7 @@ def _넣기(s, p, g, n):
 
 
 # ---------------------------------------------------------------- 진행 (항해 도착 + 공장)
-def _공장걸음(s, f, h, t, 경고):
+def _공장걸음(s, f, h, t, 경고, 배율=1.0):
     k = 공장종류[f["kind"]]
     효율 = max(0.0, f["cond"]) / 100
     만들 = k["rate"] * 효율 * h
@@ -229,7 +229,7 @@ def _공장걸음(s, f, h, t, 경고):
     else:
         f["fund"] -= 비용
         f["broke"] = max(0.0, f.get("broke", 0.0) - h)
-    f["frac"] = f.get("frac", 0.0) + 만들
+    f["frac"] = f.get("frac", 0.0) + 만들 * 배율        # 프레스티지: 재료·월급은 그대로, 나오는 것만 늘어남
     n = int(f["frac"])
     f["frac"] -= n
     if n:
@@ -257,7 +257,7 @@ def _공장걸음(s, f, h, t, 경고):
     return None
 
 
-def _따라잡기(s, 지금):
+def _따라잡기(s, 지금, 배율=1.0):
     시작 = max(s["t"], 지금 - 최대따라잡기초)
     # 항해 도착
     v = s.get("voy")
@@ -283,7 +283,7 @@ def _따라잡기(s, 지금):
             경고 = []
             남은 = []
             for f in s["fac"]:
-                망 = _공장걸음(s, f, dt / 3600, t + dt, 경고)
+                망 = _공장걸음(s, f, dt / 3600, t + dt, 경고, 배율)
                 if 망:
                     _기록(s, "fac_dead", 망, t + dt)
                 else:
@@ -308,7 +308,12 @@ def 진행(uid, 지금=None, 고치기=None, 비용칸=None, 알림=False, 만�
             if not 만들기:
                 return None, None, []
             s, ver = 새상태(t), -1
-        _따라잡기(s, t)
+        if s["fac"]:
+            with 잠금:
+                배율 = tools.프레스티지배율(uid)
+        else:
+            배율 = 1.0
+        _따라잡기(s, t, 배율)
         벌금 = 0
         if s.get("fine_due"):
             벌금 = min(s["fine_due"], max(0, 돈(uid)))
