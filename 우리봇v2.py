@@ -5278,7 +5278,7 @@ DM_관리자_명령 = {
     "역할지급", "화이트리스트", "킥", "밴", "돈주기", "압류", "채널", "AI채널", "파산", "db확인", "경고", "경고제거",
     "AI기억비우기", "AI모델변경", "백업", "일순", "명령실행", "대출차단해제", "주식제거", "채굴기제거", "시세조정", "유통량",
     "주식추가", "채굴기추가", "업종", "배당", "시스템", "마크연동", "서버켜기", "서버끄기",
-    "마크채널", "무한돈", "픽시브금기어", "석방", "감옥목록",
+    "마크채널", "무한돈", "픽시브금기어", "석방", "감옥목록", "보석금",
 }
 
 
@@ -8506,7 +8506,37 @@ async def 석방(ctx, target: 관리멤버):
         await ctx.reply("감옥에 있지 않아요.")
 
 
-@bot.command(help="!보석 — 보석금을 내고 감옥에서 나오기 (감옥 채널·봇 DM)")
+@bot.command(help="!보석금 @유저 [금액/없음] — 이미 갇힌 사람 보석금 바꾸기 (관리자)")
+@관리자만
+async def 보석금(ctx, target: 관리멤버, *, 금액: str = None):
+    g, uid = str(target.guild.id), str(target.id)
+    cursor.execute("SELECT bail FROM jail WHERE guild_id = ? AND user_id = ?", (g, uid))
+    r = cursor.fetchone()
+    if not r:
+        return await ctx.reply("감옥에 있지 않아요.")
+    if 금액 is None:
+        return await ctx.reply(f"{target.display_name}님 보석금: " + (f"{r[0]:,}원" if r[0] else "없음")
+                               + "\n바꾸기: `!보석금 @유저 100만` · 없애기: `!보석금 @유저 없음`")
+    if 금액.strip() in ("없음", "없애기", "0", "끄기"):
+        새 = None
+    else:
+        새 = _돈해석(금액)
+        if not 새:
+            return await ctx.reply("보석금은 `100만`·`1억5000만`처럼 적어 주세요. 없애려면 `없음`.")
+    cursor.execute("UPDATE jail SET bail = ? WHERE guild_id = ? AND user_id = ?", (새, g, uid))
+    if not cursor.rowcount:
+        conn.rollback()
+        return await ctx.reply("그사이 풀려났어요.")
+    conn.commit()
+    await ctx.reply(f"💰 {target.display_name}님 보석금을 " + (f"{새:,}원으로 정했어요." if 새 else "없앴어요."))
+    try:
+        await target.send(f"💰 **{target.guild.name}** 감옥 보석금이 " + (f"{새:,}원이 됐어요. 감옥 채널이나 여기서 `!보석`으로 나올 수 있어요." if 새 else "없어졌어요."))
+    except discord.HTTPException:
+        pass
+    _로그(ctx, "보석금", f"{target} {새}")
+
+
+@bot.command(help="!보석 —보석금을 내고 감옥에서 나오기 (감옥 채널·봇 DM)")
 async def 보석(ctx):
     uid = str(ctx.author.id)
     cursor.execute("SELECT guild_id, bail FROM jail WHERE user_id = ?", (uid,))
