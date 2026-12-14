@@ -6606,7 +6606,7 @@ def 마크정보화면(p, 주인=None):
     e.set_thumbnail(url=f"https://mc-heads.net/avatar/{p['uuid']}/64")
     e.add_field(name="스탠드", value=_마크스탠드(p), inline=True)
     e.add_field(name="직업", value=_마크직업(p), inline=True)
-    e.add_field(name="​", value="​", inline=True)
+    e.add_field(name="💰 MW", value=f"{p['mw']:,} MW" if isinstance(p.get("mw"), int) else "​", inline=True)
 
     다음 = r.get("expToNext")
     레벨줄 = f"**Lv.{r.get('level', 0)}** / {r.get('maxLevel', 200)}"
