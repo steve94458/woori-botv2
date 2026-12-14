@@ -1191,7 +1191,7 @@ async def on_message(message):
                         if 금:          # 픽시브 금기어 — 검색 안 하고 경고
                             n, 처벌 = await 경고주기(message.author, f"AI 픽시브 금기어 검색: {금}")
                             결과텍스트, 첨부 = (f"금기어가 들어간 검색이라 검색하지 않았다. 요청한 사람은 경고 1회를 받았다(누적 {n}회"
-                                             + (f", {처벌} 타임아웃" if 처벌 else "") + "). 이 사실을 짧게 알려 줘라. 다시 검색하지 마라."), None
+                                             + (f", {처벌}" if 처벌 else "") + "). 이 사실을 짧게 알려 줘라. 다시 검색하지 마라."), None
                             print(f"[{datetime.now()} {message.author} AI 픽시브 금기어 검색] {인자.get('query')!r} → 경고 누적 {n}")
                         elif 호출.name in 스레드툴:
                             # 오래 걸리는 툴(다운로드·검색)은 이벤트 루프에서 돌리면 봇 전체가 멈춘다. DB 를 안 쓰는 것만 여기 넣는다
@@ -8699,7 +8699,7 @@ async def 경고(ctx, target: 관리멤버=None):
         await ctx.reply(f"{target}님의 경고를 추가했습니다.(현재 누적 경고: {now_warn})")
         print(f"[{datetime.now()} {ctx.author}가 !경고 명령어 사용] {target}의 경고를 추가함, 누적 {now_warn}회.")
         if 처벌:
-            await ctx.reply(f"{target}님의 누적 경고가 {now_warn}이 되어 {처벌} 동안 타임아웃 시켰습니다")
+            await ctx.reply(f"{target}님의 누적 경고가 {now_warn}이 되어 {처벌} 처분했습니다")
 
 
 def _경고처벌(n):
@@ -8714,8 +8714,9 @@ def _경고처벌(n):
 
 
 async def 경고주기(대상, 사유=""):
-    """경고 1회 + 누적에 맞는 타임아웃 (!경고 와 같은 규칙). 대상은 Member 또는 User — User 면 봇이 있는 서버마다 찾아 타임아웃.
-    (누적 경고, 타임아웃 글 또는 None)"""
+    """경고 1회 + 누적에 맞는 처벌 (!경고 와 같은 규칙). 대상은 Member 또는 User — User 면 봇이 있는 서버마다.
+    2026-12-14 부터 타임아웃 대신 감옥(그 서버에 `!감옥설정`이 돼 있으면 — 이미 갇혀 있으면 기간만 늘림, 감옥이 없거나 관리자면 예전처럼 타임아웃).
+    (누적 경고, 처벌 글 또는 None)"""
     uid = str(대상.id)
     get_or_create_user(uid)
     cursor.execute("UPDATE users SET warn_count = COALESCE(warn_count, 0) + 1 WHERE user_id = ?", (uid,))
@@ -8723,15 +8724,40 @@ async def 경고주기(대상, 사유=""):
     cursor.execute("SELECT warn_count FROM users WHERE user_id = ?", (uid,))
     n = cursor.fetchone()[0]
     처벌 = _경고처벌(n)
-    if 처벌:
-        멤버들 = [대상] if isinstance(대상, discord.Member) else [m for g in bot.guilds if (m := g.get_member(int(uid)))]
-        for m in 멤버들:
-            try:
-                await m.timeout(처벌[0], reason=사유[:400] or None)
-            except Exception as e:
-                print(f"[{datetime.now()}] 경고 타임아웃 실패 {m} ({m.guild}): {e}")
-        print(f"[{datetime.now()} {대상}이 처벌됨] {처벌[1]} 동안 타임아웃 ({사유})")
-    return n, (처벌[1] if 처벌 else None)
+    if not 처벌:
+        return n, None
+    초 = 처벌[0].total_seconds()
+    멤버들 = [대상] if isinstance(대상, discord.Member) else [m for g in bot.guilds if (m := g.get_member(int(uid)))]
+    한것 = set()
+    for m in 멤버들:
+        try:
+            관리 = bool({r.id for r in m.roles} & {관리자, 부관리자})
+            if _감옥역할(m.guild) is not None and not 관리 and not m.bot:
+                cursor.execute("SELECT until FROM jail WHERE guild_id = ? AND user_id = ?", (str(m.guild.id), uid))
+                r = cursor.fetchone()
+                if r:           # 이미 갇혀 있으면 기간만 늘림 (무기한이면 그대로)
+                    if r[0] is not None:
+                        cursor.execute("UPDATE jail SET until = MAX(until, ?) WHERE guild_id = ? AND user_id = ?",
+                                       (time.time() + 초, str(m.guild.id), uid))
+                        conn.commit()
+                    한것.add("감옥")
+                    continue
+                된, 글 = await _가두기(m, 초, None, f"경고 누적 {n}회 — {사유}"[:300], bot.user)
+                if 된:
+                    한것.add("감옥")
+                    try:
+                        await m.send(f"🔒 경고가 누적 {n}회가 되어 **{m.guild.name}** 감옥에 {처벌[1]} 동안 갇혔어요." + (f" ({사유})" if 사유 else ""))
+                    except discord.HTTPException:
+                        pass
+                    continue
+                print(f"[{datetime.now()}] 경고 감옥 실패 {m} ({m.guild}): {글} — 타임아웃으로")
+            await m.timeout(처벌[0], reason=사유[:400] or None)
+            한것.add("타임아웃")
+        except Exception as e:
+            print(f"[{datetime.now()}] 경고 처벌 실패 {m} ({m.guild}): {e}")
+    글 = f"{처벌[1]} " + ("감옥" if "감옥" in 한것 or not 한것 else "타임아웃")
+    print(f"[{datetime.now()} {대상}이 처벌됨] {글} ({사유})")
+    return n, 글
 
 @bot.command()
 @관리자만
