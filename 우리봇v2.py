@@ -8329,7 +8329,7 @@ async def _감옥만들기(guild):
             if r.id in (관리자, 부관리자):
                 덮기[r] = discord.PermissionOverwrite(view_channel=True, send_messages=True)
         채널 = await guild.create_text_channel(감옥_채널이름, overwrites=덮기, reason="감옥 설정",
-                                             topic="수감자만 보이는 채널. `!보석` — 보석금이 있으면 내고 나가기, `!감옥` — 남은 시간")
+                                             topic="수감자만 보이는 채널. `!보석` — 남은 보석금, `!보석 내기 [금액/전부]` — 내고 나가기, `!감옥` — 남은 시간")
         _설정쓰기(f"jail_channel_{guild.id}", 채널.id)
     막음 = 0
     for c in guild.channels:
@@ -8490,7 +8490,7 @@ async def 감옥(ctx, 대상: str = None, *, 나머지: str = ""):
     if 된:
         try:
             await member.send(f"🔒 **{member.guild.name}** 감옥에 갇혔어요 · {_기간글(초)}" + (f" · 사유: {사유}" if 사유 else "")
-                              + (f"\n보석금 {보석금:,}원을 내면 바로 나올 수 있어요: 감옥 채널이나 여기서 `!보석`" if 보석금 else ""))
+                              + (f"\n보석금 {보석금:,}원을 내면 바로 나올 수 있어요: 감옥 채널이나 여기서 `!보석 내기 전부`" if 보석금 else ""))
         except discord.HTTPException:
             pass
         _로그(ctx, "감옥", f"{member} {_기간글(초)} 보석금 {보석금} 사유 {사유}")
@@ -8530,14 +8530,14 @@ async def 보석금(ctx, target: 관리멤버, *, 금액: str = None):
     conn.commit()
     await ctx.reply(f"💰 {target.display_name}님 보석금을 " + (f"{새:,}원으로 정했어요." if 새 else "없앴어요."))
     try:
-        await target.send(f"💰 **{target.guild.name}** 감옥 보석금이 " + (f"{새:,}원이 됐어요. 감옥 채널이나 여기서 `!보석`으로 나올 수 있어요." if 새 else "없어졌어요."))
+        await target.send(f"💰 **{target.guild.name}** 감옥 보석금이 " + (f"{새:,}원이 됐어요. 감옥 채널이나 여기서 `!보석 내기 [금액/전부]`로 나올 수 있어요." if 새 else "없어졌어요."))
     except discord.HTTPException:
         pass
     _로그(ctx, "보석금", f"{target} {새}")
 
 
-@bot.command(help="!보석 —보석금을 내고 감옥에서 나오기 (감옥 채널·봇 DM)")
-async def 보석(ctx):
+@bot.command(help="!보석 — 남은 보석금 보기 · !보석 내기 [금액/전부] — 보석금 내기, 나눠 내도 되고 다 내면 풀려남 (감옥 채널·봇 DM)")
+async def 보석(ctx, 할것: str = None, 금액: str = None):
     uid = str(ctx.author.id)
     cursor.execute("SELECT guild_id, bail FROM jail WHERE user_id = ?", (uid,))
     줄 = cursor.fetchall()
@@ -8549,13 +8549,34 @@ async def 보석(ctx):
     if not bail:
         return await ctx.reply("보석금이 없는 수감이에요. 기간이 끝나거나 관리자가 풀어 줘야 나갈 수 있어요.")
     get_or_create_user(uid)
-    if not _돈(uid, -bail):
-        return await ctx.reply(f"돈이 모자라요. 보석금 {bail:,}원 (지금 {_현금(uid):,}원)")
-    if not await _풀기(g, uid, f"보석금 {bail:,}원"):
-        _돈(uid, bail)
-        return await ctx.reply("이미 풀려났어요. 보석금은 돌려줬어요.")
-    await ctx.reply(f"💸 보석금 {bail:,}원을 내고 풀려났어요.")
-    print(f"[{datetime.now()} {ctx.author}가 !보석] {bail:,}원")
+    현금 = _현금(uid)
+    if 할것 != "내기" or 금액 is None:
+        return await ctx.reply(f"💰 낼 보석금: **{bail:,}원** (지금 현금 {현금:,}원)\n"
+                               f"내기: `!보석 내기 [금액/전부]` — 나눠 내도 되고, 다 내면 바로 풀려나요.")
+    if 금액 in ("전부", "다", "올인"):
+        낼 = min(bail, 현금)
+        if 낼 <= 0:
+            return await ctx.reply(f"낼 돈이 없어요. 남은 보석금 {bail:,}원")
+    else:
+        낼 = _돈해석(금액)
+        if not 낼:
+            return await ctx.reply("금액은 `100만`·`50000`처럼 적거나 `전부`라고 적어 주세요.")
+        낼 = min(낼, bail)
+    if not _돈(uid, -낼):
+        return await ctx.reply(f"돈이 모자라요. {낼:,}원을 내려면 현금이 더 있어야 해요 (지금 {현금:,}원)")
+    cursor.execute("UPDATE jail SET bail = bail - ? WHERE guild_id = ? AND user_id = ? AND bail >= ?", (낼, g, uid, 낼))
+    if not cursor.rowcount:
+        conn.rollback()
+        _돈(uid, 낼)
+        return await ctx.reply("그사이 풀려났거나 보석금이 바뀌었어요. 낸 돈은 돌려줬어요.")
+    conn.commit()
+    남은 = bail - 낼
+    print(f"[{datetime.now()} {ctx.author}가 !보석 내기] {낼:,}원, 남은 {남은:,}원")
+    if 남은 > 0:
+        return await ctx.reply(f"💸 보석금 {낼:,}원을 냈어요. 남은 보석금 **{남은:,}원**")
+    if not await _풀기(g, uid, f"보석금 {bail:,}원 다 냄"):
+        return await ctx.reply("보석금을 다 냈는데 이미 풀려나 있었어요.")
+    await ctx.reply(f"💸 보석금 {낼:,}원을 내서 다 냈어요. 풀려났어요!")
 
 
 @bot.command(help="!감옥목록 — 지금 갇힌 사람 (관리자)")
