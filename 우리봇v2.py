@@ -8452,7 +8452,7 @@ async def 감옥설정(ctx):
     _로그(ctx, "감옥설정", f"역할 {역할.id} 채널 {채널.id} 막음 {막음}")
 
 
-@bot.command(help="!감옥 @유저 [기간: 30분/2시간/1일/영구] [보석금 100만] [사유] — 역할을 빼고 감옥 채널에만 (관리자) · !감옥 — 내 남은 시간")
+@bot.command(help="!감옥 @유저 [기간: 30분/2시간/1일/영구] [보석금: 100만 또는 그냥 숫자] [사유] — 역할을 빼고 감옥 채널에만 (관리자) · !감옥 — 내 남은 시간")
 async def 감옥(ctx, 대상: str = None, *, 나머지: str = ""):
     if 대상 is None:
         cursor.execute("SELECT guild_id, until, bail, reason FROM jail WHERE user_id = ?", (str(ctx.author.id),))
@@ -8479,11 +8479,18 @@ async def 감옥(ctx, 대상: str = None, *, 나머지: str = ""):
         if k is not False:
             초 = k
             말 = 말[1:]
-    if len(말) >= 2 and 말[0] in ("보석금", "보석"):
-        보석금 = _돈해석(말[1])
-        if not 보석금:
-            return await ctx.reply("보석금은 `보석금 100만`처럼 적어 주세요.")
-        말 = 말[2:]
+    # 보석금: '보석금 100만'·'보석금100만'·'보석금:100만' 또는 기간 바로 뒤 숫자만('300만'·'3000000')
+    if 말:
+        m = re.fullmatch(r"(?:보석금|보석)[:=]?(.*)", 말[0])
+        if m:
+            값 = m.group(1) or (말[1] if len(말) >= 2 else "")
+            보석금 = _돈해석(값) if 값 else None
+            if not 보석금:
+                return await ctx.reply("보석금은 `보석금 100만`처럼 적어 주세요.")
+            말 = 말[1:] if m.group(1) else 말[2:]
+        elif (k := _돈해석(말[0])):
+            보석금 = k
+            말 = 말[1:]
     사유 = " ".join(말)[:300]
     된, 글 = await _가두기(member, 초, 보석금, 사유, ctx.author)
     await ctx.reply(글 if 된 else f"❌ {글}", allowed_mentions=discord.AllowedMentions.none())
