@@ -1826,10 +1826,20 @@ async def 돈(ctx, 대상: discord.Member = None):
         embed.add_field(name="⛏️ 채굴기", value=_원(a["채굴기"]), inline=True)
     if a.get("레버리지"):
         embed.add_field(name="🎢 레버리지", value=_원(a["레버리지"]), inline=True)
-    if a.get("골드"):
-        embed.add_field(name="🪙 골드", value=f"{a['골드'] // tools.골드_환율:,}골드 (팔면 {_원(a['골드'])})", inline=True)
+    cursor.execute("SELECT gold FROM rpg_characters WHERE user_id = ?", (str(사람.id),))
+    골드줄 = cursor.fetchone()
+    if 골드줄:      # RPG 골드 (환전 막힘이면 순자산엔 안 들어감)
+        embed.add_field(name="🪙 RPG 골드", value=f"{int(골드줄[0] or 0):,}골드" + (f" (팔면 {_원(a['골드'])})" if a.get("골드") else ""), inline=True)
     if a["대출"]:
         embed.add_field(name="💸 대출", value=f"-{_원(a['대출'])}", inline=True)
+    닉 = 마크연결된닉(사람.id)
+    if 닉:          # 마크 서버 MW (JAS API, 서버가 꺼져 있으면 모름)
+        try:
+            p = await asyncio.wait_for(asyncio.get_event_loop().run_in_executor(None, lambda: 마크api().player(닉, inventory=False)), 4)
+            mw = f"{p['mw']:,} MW" if p and isinstance(p.get("mw"), int) else "기록 없음"
+        except Exception:
+            mw = "서버 꺼짐 (모름)"
+        embed.add_field(name="💎 MW", value=f"{mw}\n`{닉}`", inline=True)
     sw = tools.로켓SW(사람.id)
     if sw:
         embed.add_field(name="🚀 로켓 SW", value=f"{int(sw[0]):,} SW" + (f" (+{int(sw[1]):,} 받을 몫)" if sw[1] >= 1 else "")
@@ -1837,7 +1847,7 @@ async def 돈(ctx, 대상: discord.Member = None):
     쓴돈, 물건 = 허세요약(사람.id)
     if 쓴돈:
         embed.add_field(name="💸 허세", value=f"{_큰돈(쓴돈)} 날림 " + " ".join(f"{e}×{c:,}" for e, _, c in 물건[:5]), inline=False)
-    embed.set_footer(text="주식은 지금 팔면 받는 돈, 채굴기는 되팔 때 값, 1 sat = 1원 기준" + (" · SW 는 순자산엔 안 들어가요" + ("" if RPG.환전_막기 else " (환전 예상은 지금 한 번에 다 바꿀 때 — 많이 바꿀수록 비율이 떨어져요)") if sw else ""))
+    embed.set_footer(text="주식은 지금 팔면 받는 돈, 채굴기는 되팔 때 값, 1 sat = 1원 기준 · MW 는 마크 서버 돈이라 순자산엔 안 들어가요" + (" · SW 는 순자산엔 안 들어가요" + ("" if RPG.환전_막기 else " (환전 예상은 지금 한 번에 다 바꿀 때 — 많이 바꿀수록 비율이 떨어져요)") if sw else ""))
     await ctx.reply(embed=embed)
     print(f"[{datetime.now()} {ctx.author}가 !돈 명령어 사용] {사람} {a['합계']:,}")
  
