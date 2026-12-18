@@ -1994,6 +1994,7 @@ def _펫찾기(이름, user_id=None):
 #   "성장": {"율": 0.0001, "최대": 0.3} (능력, 레벨배율 없음) — 매 턴 끝 공격력·방어력·최대체력 +율, 던전 끝까지 최대까지 (`전투.스탠드성장`, `_스탠드성장턴`)
 #   "시간무시": true — 적의 시간 능력 무시: 적 산데비스탄 회피·더 월드 정지가 안 먹는다 (메이드 인 헤븐 가속은 그대로)
 #   조건 {"층턴": N} — 층(싸움)마다 N번째 턴에 한 번만 (확률 대신. 1이면 층 첫 행동 전 `_스탠드처음`, 2 이상은 N-1번째 턴 끝. 펫이 쓰러져 있었으면 그 뒤 처음 행동 때)
+#     {"층턴": [a, b]} — 층마다 a~b 중 무작위 턴 하나 (`_층턴목표`, 층마다 다시 뽑음 — `펫["스탠드층턴"]`)
 #   조건 {"정지중": true} — 스탠드의 "시간정지" 구속이 걸린 턴마다 (걸린 그 턴 포함, 구속 턴 수만큼)
 #   상시 {"공격": 0.15, "치명": 0.1, "치명피해": 0.1} (선택) — 스탠드를 데리고 있으면 늘 공격력 ×(1+공격×배율), 치명 +치명×배율,
 #     치명타 배율(기본 1.5) +치명피해×배율, 회피 +회피×배율, 받는피해 — 받는 피해 ×(1-받는피해×배율),
@@ -2219,8 +2220,13 @@ def 스탠드능력검사(a):
     조건 = a.get("조건") or {}
     if set(조건) - {"체력이하", "층턴", "정지중", "정지끝"}:
         return f"모르는 조건: {set(조건) - {'체력이하', '층턴', '정지중', '정지끝'}}"
-    if "층턴" in 조건 and not (isinstance(조건["층턴"], int) and 조건["층턴"] >= 1):
-        return "층턴은 1 이상 정수"
+    if "층턴" in 조건:
+        t = 조건["층턴"]
+        if isinstance(t, list):
+            if not (len(t) == 2 and all(isinstance(x, int) and not isinstance(x, bool) and 1 <= x <= 99 for x in t) and t[0] <= t[1]):
+                return "층턴 범위는 [a, b] (1 ≤ a ≤ b ≤ 99 정수)"
+        elif not (isinstance(t, int) and not isinstance(t, bool) and t >= 1):
+            return "층턴은 1 이상 정수 또는 [a, b]"
     return None
 
 
@@ -4463,6 +4469,18 @@ class 전투:
         if 새정지 and 새정지 != 정지:
             self.스탠드정지 = (새정지[0], 새정지[1] + 1)
 
+    def _층턴목표(self, k, t):
+        """조건 '층턴' — 정수면 그대로, [a, b] 면 층마다 a~b 중 하나를 뽑아 그 층 동안 기억 (2026-12-18, 요청 #47)"""
+        if not isinstance(t, list):
+            return int(t)
+        층 = getattr(self, "층번호", 0)
+        뽑음 = self.펫.setdefault("스탠드층턴", {})
+        x = 뽑음.get(k)
+        if not x or x[0] != 층:
+            x = [층, random.randint(int(t[0]), int(t[1]))]
+            뽑음[k] = x
+        return x[1]
+
     def _스탠드능력(self, 처음=False):
         """처음=True 면 층 첫 행동 전 — '층턴' 조건 능력만 (소환수·예약·다른 능력 쿨은 안 건드림)"""
         p = self.펫
@@ -4511,7 +4529,7 @@ class 전투:
                 continue
             if "층턴" in 조건:
                 쓴층 = p.setdefault("스탠드층", {})
-                if 쓴층.get(k) == getattr(self, "층번호", 0) or getattr(self, "층턴", 0) < int(조건["층턴"]) - 1:
+                if 쓴층.get(k) == getattr(self, "층번호", 0) or getattr(self, "층턴", 0) < self._층턴목표(k, 조건["층턴"]) - 1:
                     continue
                 쓴층[k] = getattr(self, "층번호", 0)
             적쪽 = any(효.get("종류") in ("피해", "상태", "방패파괴", "따라하기", "감금", "소환") for 효 in a.get("효과", []))
