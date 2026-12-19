@@ -8293,10 +8293,11 @@ def _기간해석(글):
     """'30분'·'2시간'·'1일'·'1주'·'영구' → 초 (영구 None), 아니면 False"""
     if 글 in ("영구", "무기한", "무기"):
         return None
-    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(초|분|시간|h|m|일|d|주|w)", 글.lower())
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(초|s|sec|분|m|min|시간|h|hr|일|d|day|주|w|week)", 글.lower())
     if not m:
         return False
-    단위 = {"초": 1, "분": 60, "m": 60, "시간": 3600, "h": 3600, "일": 86400, "d": 86400, "주": 604800, "w": 604800}[m.group(2)]
+    단위 = {"초": 1, "s": 1, "sec": 1, "분": 60, "m": 60, "min": 60, "시간": 3600, "h": 3600, "hr": 3600,
+          "일": 86400, "d": 86400, "day": 86400, "주": 604800, "w": 604800, "week": 604800}[m.group(2)]
     초 = float(m.group(1)) * 단위
     return 초 if 0 < 초 <= 감옥_최대일 * 86400 else False
 
@@ -8321,7 +8322,9 @@ def _기간글(초):
         return f"{초 // 86400}일" + (f" {초 % 86400 // 3600}시간" if 초 % 86400 >= 3600 else "")
     if 초 >= 3600:
         return f"{초 // 3600}시간" + (f" {초 % 3600 // 60}분" if 초 % 3600 >= 60 else "")
-    return f"{max(1, 초 // 60)}분"
+    if 초 >= 60:
+        return f"{초 // 60}분" + (f" {초 % 60}초" if 초 % 60 else "")
+    return f"{max(1, 초)}초"
 
 
 async def _감옥만들기(guild):
@@ -8424,7 +8427,7 @@ async def _풀기(guild_id, user_id, 이유):
     return True
 
 
-@tasks.loop(seconds=30)
+@tasks.loop(seconds=5)
 async def 감옥루프():
     cursor.execute("SELECT guild_id, user_id FROM jail WHERE until IS NOT NULL AND until <= ?", (time.time(),))
     for g, u in cursor.fetchall():
