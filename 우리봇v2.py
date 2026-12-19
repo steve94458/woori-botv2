@@ -1083,8 +1083,8 @@ async def on_message(message):
     except Exception as e:
         print(f"[{datetime.now()}] 마크 브리지 디코 글 실패: {e}")
  
-    if message.content.split(maxsplit=1)[:1] in (["!보석"], ["!감옥"]) and _감옥채널인가(message.channel):
-        await bot.process_commands(message)       # 감옥 채널은 허용 채널이 아니어도 이 둘만
+    if message.content.split(maxsplit=1)[:1] in (["!보석"], ["!감옥"], ["!석방"], ["!보석금"], ["!감옥목록"]) and _감옥채널인가(message.channel):
+        await bot.process_commands(message)       # 감옥 채널은 허용 채널이 아니어도 감옥 명령만 (석방·보석금은 관리자 확인이 따로 있음)
         return
 
     cursor.execute("SELECT * FROM allowed_channels")
