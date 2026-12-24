@@ -1034,10 +1034,24 @@ AI_최대첨부그림 = 10                                           # AI 채팅
 AI_최대툴횟수 = 5                                              # 한 메시지에서 툴을 이어 부를 수 있는 횟수
 # 툴을 부르겠다고 말만 하고 안 부른 답 — 한 번 더, 이번엔 툴을 꼭 부르게(ANY) 시킨다 (flash-lite 가 자주 그럼, 2026-12-08)
 AI_툴예고 = re.compile(r"(검색|찾아|찾기|알아|조회|확인|호출|불러|읽어|열어|틀어|넣어|재생|받아|다운|가져|보여|뽑아|뒤져|살펴|꺼내)"
-                     r"[^\n.!?~]{0,10}?(볼게|볼께|겠|드릴|할게|할께|줄게|줄께|올게|올께|테니)|툴[을를]?\s*(호출|쓸|사용)")
+                     r"[^\n.!?~]{0,10}?(볼게|볼께|겠(?!네|지|다|어)|드릴(?!까)|할게|할께|줄게|줄께|올게|올께|테니)|툴[을를]?\s*(호출|쓸|사용)")
 # 이번 메시지에서 툴을 하나도 안 불렀는데 가져왔다고 하는 답 (2026-12-09 — '타비 일러스트 가져왔지롱' 하고 그림 없음)
 AI_툴거짓말 = re.compile(r"(가져|찾아|받아|뽑아)\s?왔|틀어\s?(놨|드렸)|(검색|찾아)\s?(해\s?)?봤")
+AI_예고끝글자 = 25        # 툴 예고 뒤에 남은 글이 이만큼 이하여야 (예고가 마지막 말) (앞머리 '찾아볼게요~' 뒤에 답을 다 쓴 건 예고가 아님, 2026-12-24)
+AI_거짓말최대글자 = 200   # '가져왔지롱'은 짧은 답에서만 — 긴 답은 그냥 말 (2026-12-24 — 긴 답을 잡아 툴을 억지로 부르게 했음)
 _AI가짜호출식 = None
+
+
+def AI_다시시킬까(글, 툴씀):
+    """툴을 불렀어야 하는데 말만 한 답인지 — 이유 글, 아니면 None"""
+    글 = (글 or "").strip()
+    if AI_가짜호출().search(글):
+        return "툴 이름을 글로 씀"
+    if any(len(글) - m.end() <= AI_예고끝글자 for m in AI_툴예고.finditer(글)):
+        return "툴 예고만 함"
+    if not 툴씀 and len(글) <= AI_거짓말최대글자 and AI_툴거짓말.search(글):
+        return "안 부르고 가져왔다고 함"
+    return None
 
 
 def AI_가짜호출():
@@ -1045,7 +1059,9 @@ def AI_가짜호출():
     global _AI가짜호출식
     if _AI가짜호출식 is None:
         이름들 = sorted((d.name for d in tools.모든_선언), key=len, reverse=True)
-        _AI가짜호출식 = re.compile(r"[\[`(]*\b(?:default_api\.)?(?:" + "|".join(map(re.escape, 이름들)) + r")\s*\([^\n]*?\)[\]`)]*")
+        또는 = "|".join(map(re.escape, 이름들))
+        _AI가짜호출식 = re.compile(r"[\[`(]*\b(?:default_api\.)?(?:" + 또는 + r")\s*\([^\n]*?\)[\]`)]*"
+                                 r"|<\s*/?\s*(?:call|tool_call|function)[^>\n]*?(?:" + 또는 + r")[^>\n]*>")   # <call:default_api:이름/>
     return _AI가짜호출식
 
 
@@ -1173,8 +1189,7 @@ async def on_message(message):
                              if getattr(part, "function_call", None)]
                     if not 호출들:
                         글 = "".join(part.text or "" for part in (후보.parts if 후보 and 후보.parts else []))
-                        왜 = ("툴 이름을 글로 씀" if AI_가짜호출().search(글) else "툴 예고만 함" if AI_툴예고.search(글)
-                             else "안 부르고 가져왔다고 함" if not 툴씀 and AI_툴거짓말.search(글) else None)
+                        왜 = AI_다시시킬까(글, 툴씀)
                         if not 왜 or 재촉수 >= AI_재촉최대:
                             break
                         재촉수 += 1                        # 이번엔 툴을 꼭 부르게(ANY)
