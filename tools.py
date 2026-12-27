@@ -4474,6 +4474,8 @@ def 실행(이름, args, user_id, channel_id=None):
         첨부 = None
         if "image" in 결과:
             첨부 = {"data": 결과["image"], "filename": 결과.get("filename", "image.jpg")}
+            if 결과.get("items"):
+                첨부["item"] = 결과["items"][0]      # 픽시브 — 봇이 19금 AI 검사·관리자 허가 때 씀
         return 결과["text"], 첨부
 
     return 결과, None

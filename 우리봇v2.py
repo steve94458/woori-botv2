@@ -1216,6 +1216,14 @@ async def on_message(message):
                             결과텍스트, 첨부 = tools.실행(호출.name, 인자, user_id, channel_id=str(message.channel.id))
                         if inspect.isawaitable(결과텍스트):      # 음악 툴은 비동기로 돈다
                             결과텍스트 = await 결과텍스트
+                        if 첨부 and 첨부.get("item") and 호출.name == "search_pixiv":
+                            _, 막힌 = await _픽시브_AI거르기([첨부["item"]], message.author)
+                            if 막힌:        # 19금 같음 — 그림은 안 보내고 AI 도 안 보게, 관리자 허가를 받으면 따로 보냄
+                                첨부 = None
+                                결과텍스트 += (" [이 그림은 픽시브엔 19금 표시가 없지만 검사 AI 가 19금 같다고 봐서 지금은 안 보냈다."
+                                          " 관리자가 허가하면 따로 올라간다고 짧게 알려라. 다시 검색하지 마라.]")
+                                asyncio.create_task(_픽시브_AI허가(message.channel, message.author, 막힌, 인자.get("kind") or "illust",
+                                                                 str(인자.get("query") or ""), "", 9 * 1024 * 1024))
                         if 첨부:
                             첨부파일 = discord.File(io.BytesIO(첨부["data"]), filename=첨부["filename"])
                         그림 = await loop.run_in_executor(None, _AI가볼그림, 첨부) if 호출.name in AI_그림보기툴 and 첨부 else None
@@ -5470,6 +5478,14 @@ class 픽시브삭제버튼(discord.ui.View):
 
 @tasks.loop(minutes=50)
 async def pixiv_인증갱신():
+    pass
+
+
+async def _픽시브_AI거르기(작품들, 사람):
+    return 작품들, []
+
+
+async def _픽시브_AI허가(*a, **k):
     pass
 
 
