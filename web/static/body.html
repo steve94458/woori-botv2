@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>인체 실험실 · 우리거래소</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧍</text></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --bg: #0D1017; --surface: #151A23; --surface-2: #1D242F; --ink: #E8ECF2; --ink-2: #A8B2C1;
+  --muted: #6B7585; --line: #272F3C; --hot: #FF5A7A; --cyan: #3DD6F5; --gold: #FFB020; --ok: #35D07F; --bad: #FF4D6A;
+  --bone: #EDE3CC; --muscle: #D2524A; --fat: #F2C94C; --other: #8E7CC3;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); overflow-x: hidden;
+  font: 15px/1.6 "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; border-radius: 6px; }
+header { display: flex; align-items: center; gap: 18px; padding: 12px 24px; background: var(--surface);
+  border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
+.brand { font-weight: 800; font-size: 18px; letter-spacing: -0.03em; }
+.brand span { color: var(--hot); }
+nav.menu { display: flex; gap: 4px; margin-right: auto; flex-wrap: wrap; }
+nav.menu a { padding: 6px 12px; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 700; font-size: 14px; }
+nav.menu a[aria-current="page"] { background: rgba(255,90,122,.14); color: var(--hot); }
+.login { background: #5865F2; color: #fff; padding: 7px 13px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 13px; }
+.muted { color: var(--muted); font-size: 13px; }
+.wrap { max-width: 1180px; margin: 16px auto 40px; padding: 0 16px; }
+.title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; }
+.title h1 { margin: 0; font-size: 26px; letter-spacing: -0.03em; }
+.btn { border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font-weight: 700; background: var(--surface-2); color: var(--ink-2); font-size: 14px; }
+.btn:hover { border-color: var(--muted); color: var(--ink); }
+.btn.on { background: rgba(255,90,122,.16); border-color: var(--hot); color: var(--hot); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.layout { display: grid; grid-template-columns: 330px minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+@media (max-width: 1100px) { .layout { grid-template-columns: 330px minmax(0, 1fr); } .stats { grid-column: 1 / -1; } }
+@media (max-width: 720px) { .layout { grid-template-columns: minmax(0, 1fr); } header { padding: 10px 16px; } }
+.card h2 { margin: 0 0 10px; font-size: 15px; letter-spacing: -0.02em; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.row { display: grid; grid-template-columns: 74px minmax(0, 1fr) 84px; gap: 8px; align-items: center; margin: 8px 0; }
+.row label { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.row label i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex: none; }
+.row input[type=range] { width: 100%; accent-color: var(--hot); }
+.row input[type=number] { width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+.row .u { font-size: 12px; color: var(--muted); }
+.sub { font-size: 12.5px; color: var(--muted); margin: -4px 0 6px 82px; }
+.chk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); margin: 4px 0; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.presets .btn { font-size: 13px; padding: 5px 10px; }
+.stage { position: relative; }
+.stage svg { width: 100%; height: min(70vh, 640px); display: block; background: radial-gradient(ellipse at 50% 40%, #182030, #0F131B 70%); border-radius: 12px; }
+.verdict { font-size: 18px; font-weight: 800; margin: 10px 2px 4px; letter-spacing: -0.02em; }
+.pose { color: var(--ink-2); font-size: 14px; margin: 0 2px; }
+.bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; margin: 10px 0 4px; background: var(--surface-2); }
+.bar div { height: 100%; }
+.barlg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--ink-2); }
+.barlg span { display: inline-flex; align-items: center; gap: 5px; }
+.barlg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.kv div { background: var(--surface-2); border-radius: 10px; padding: 7px 10px; }
+.kv b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.kv span { font-size: 12px; color: var(--muted); }
+.kv em { font-style: normal; font-size: 11.5px; color: var(--ink-2); display: block; }
+.warns { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.warns li { border-radius: 10px; padding: 7px 10px; font-size: 13.5px; background: var(--surface-2); border-left: 4px solid var(--muted); }
+.warns li.ok { border-color: var(--ok); } .warns li.warn { border-color: var(--gold); } .warns li.bad { border-color: var(--bad); } .warns li.dead { border-color: #9a9a9a; background: #23232a; }
+.note { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+.err { color: var(--bad); font-size: 13px; font-weight: 700; margin: 4px 0; }
+.toast { position: fixed; left: 50%; top: 74px; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.toast div { background: rgba(20,25,35,.96); border: 1px solid var(--hot); padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 14px; animation: fade 3.2s forwards; }
+@keyframes fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">우리<span>거래소</span></div>
+  <nav class="menu"><a href="./">거래소</a><a href="rpg">RPG</a><a href="rocket">로켓</a><a href="bounce">통통볼</a><a href="power">발전소</a><a href="smuggle">밀수</a><a href="body" aria-current="page">인체</a><a href="novel">라노벨</a></nav>
+  <span id="loginBox"></span>
+</header>
+<div class="wrap">
+  <div class="title"><h1>🧍 인체 실험실</h1><span class="muted">뼈·근육·지방 양을 바꿔서 사람이 어떻게 되는지 보기</span></div>
+  <div class="layout">
+    <div class="card">
+      <h2>몸 설정</h2>
+      <div class="seg" id="sexSeg"><button class="btn" data-sex="m">남자</button><button class="btn" data-sex="f">여자</button></div>
+      <div class="seg" id="modeSeg"><button class="btn" data-mode="kg">무게(kg)로</button><button class="btn" data-mode="pct">비중(%)으로</button></div>
+      <div class="row"><label>키</label><input type="range" id="hR" min="50" max="250" step="1"><input type="number" id="hN" min="30" max="300" step="1"></div>
+      <div id="kgBox">
+        <div class="row"><label><i style="background:var(--bone)"></i>뼈</label><input type="range" id="boneR" min="0" max="100" step="0.1"><input type="number" id="boneN" min="0" max="1000" step="0.1"></div>
+        <div class="row"><label><i style="background:var(--muscle)"></i>근육</label><input type="range" id="muscleR" min="0" max="200" step="0.1"><input type="number" id="muscleN" min="0" max="1000" step="0.1"></div>
+        <div class="row"><label><i style="background:var(--fat)"></i>지방</label><input type="range" id="fatR" min="0" max="300" step="0.1"><input type="number" id="fatN" min="0" max="1000" step="0.1"></div>
+        <div class="row"><label><i style="background:var(--other)"></i>장기·기타</label><input type="range" id="otherR" min="0" max="80" step="0.1"><input type="number" id="otherN" min="0" max="1000" step="0.1"></div>
+        <label class="chk"><input type="checkbox" id="otherAuto"> 장기·기타는 키에 맞춰 자동</label>
+      </div>
+      <div id="pctBox" hidden>
+        <div class="row"><label>몸무게</label><input type="range" id="wR" min="1" max="400" step="0.5"><input type="number" id="wN" min="0.1" max="3000" step="0.5"></div>
+        <div class="row"><label><i style="background:var(--bone)"></i>뼈 %</label><input type="range" id="bonePR" min="0" max="100" step="0.1"><input type="number" id="bonePN" min="0" max="100" step="0.1"></div>
+        <div class="row"><label><i style="background:var(--muscle)"></i>근육 %</label><input type="range" id="musclePR" min="0" max="100" step="0.1"><input type="number" id="musclePN" min="0" max="100" step="0.1"></div>
+        <div class="row"><label><i style="background:var(--fat)"></i>지방 %</label><input type="range" id="fatPR" min="0" max="100" step="0.1"><input type="number" id="fatPN" min="0" max="100" step="0.1"></div>
+        <div class="sub" id="otherPct"></div>
+        <div class="err" id="pctErr" hidden>뼈·근육·지방 합이 100%를 넘어요 — 장기 자리가 없어요</div>
+      </div>
+      <h2 style="margin-top:14px">예시</h2>
+      <div class="presets" id="presets"></div>
+      <div style="margin-top:12px; display:flex; gap:6px; flex-wrap:wrap">
+        <button class="btn" id="resetBtn">평균으로</button>
+        <button class="btn" id="shareBtn">🔗 링크 복사</button>
+      </div>
+      <p class="note">뼈 = 골수까지 포함한 골격 전체(보통 몸무게의 14% 안팎), 근육 = 골격근, 장기·기타 = 내장·피·피부·뇌 같은 나머지예요.</p>
+    </div>
+
+    <div class="card">
+      <div class="seg" id="viewSeg"><button class="btn" data-view="skin">겉모습</button><button class="btn" data-view="muscle">근육 보기</button><button class="btn" data-view="bone">뼈 보기</button>
+        <label class="chk" style="margin-left:auto"><input type="checkbox" id="refChk" checked> 평균 사람 겹쳐 보기</label></div>
+      <div class="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="몸 모양"></svg></div>
+      <div class="verdict" id="verdict"></div>
+      <div class="pose" id="pose"></div>
+      <div class="bar" id="bar"></div>
+      <div class="barlg" id="barLg"></div>
+    </div>
+
+    <div class="card stats">
+      <h2>측정값</h2>
+      <div class="kv" id="kv"></div>
+      <ul class="warns" id="warns"></ul>
+      <p class="note">숫자는 실제 연구 평균값으로 만든 대충 계산이에요. 재미로만 보세요 — 건강 판단은 병원에서.</p>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function toast(t) { const d = document.createElement("div"); d.textContent = t; $("toast").appendChild(d); setTimeout(() => d.remove(), 3300); }
+
+// ===== 기준값 (키 m 제곱에 곱함) =====
+const REF = {
+  m: { bone: 3.3, muscle: 9.8, fat: 4.6, other: 6.0, essential: 3, hDef: 175 },
+  f: { bone: 2.7, muscle: 8.0, fat: 6.5, other: 5.5, essential: 11, hDef: 162 },
+};
+// 밀도 kg/L
+const DENS = { bone: 1.75, muscle: 1.06, fat: 0.90, other: 1.03 };
+const LUNG_REST = 2.5, LUNG_FULL = 4.8, LUNG_RES = 1.2; // 폐 공기 L (평소·다 들이쉼 더·잔기량)
+const KINDS = ["bone", "muscle", "fat", "other"];
+const KNAME = { bone: "뼈", muscle: "근육", fat: "지방", other: "장기·기타" };
+const KCOL = { bone: "var(--bone)", muscle: "var(--muscle)", fat: "var(--fat)", other: "var(--other)" };
+
+function refBody(sex, hcm) {
+  const h2 = (hcm / 100) ** 2, r = REF[sex];
+  return { sex, h: hcm, bone: r.bone * h2, muscle: r.muscle * h2, fat: r.fat * h2, other: r.other * h2 };
+}
+
+// 부위별 나눠 갖는 몫 (조직마다 합 ≈ 1)
+function shares(sex) {
+  const fm = sex === "f"
+    ? { head: .02, neck: .006, chest: .42 * .30, abd: .42 * .25, pelvis: .42 * .45, upper: .05, fore: .02, thigh: .16, shin: .04 }
+    : { head: .02, neck: .008, chest: .56 * .25, abd: .56 * .50, pelvis: .56 * .25, upper: .04, fore: .02, thigh: .10, shin: .03 };
+  return {
+    bone:   { head: .10, neck: .012, chest: .35 * .55, abd: .35 * .10, pelvis: .35 * .35, upper: .035, fore: .03, thigh: .10, shin: .08 },
+    muscle: { head: .01, neck: .012, chest: .22 * .50, abd: .22 * .20, pelvis: .22 * .30, upper: .065, fore: .035, thigh: .19, shin: .085 },
+    fat: fm,
+    other:  { head: .09, neck: .01, chest: .80 * .50, abd: .80 * .33, pelvis: .80 * .17, upper: .008, fore: .007, thigh: .02, shin: .01 },
+  };
+}
+// 부위 길이 (키 비율)
+const LEN = { neck: .05, chest: .17, abd: .12, pelvis: .06, upper: .18, fore: .15, thigh: .22, shin: .215 };
+
+// ===== 몸 모양 계산 (m 단위) =====
+function geometry(b) {
+  const H = b.h / 100, sh = shares(b.sex), ref = refBody(b.sex, b.h);
+  const vol = (part, kinds) => kinds.reduce((s, k) => s + (b[k] * sh[k][part]) / DENS[k], 0) / 1000; // m³
+  const all = KINDS, inner = ["bone", "muscle", "other"], bones = ["bone"];
+  const limb = (part) => {
+    const L = LEN[part] * H, r = (v) => Math.sqrt(v / L / Math.PI);
+    return { o: r(vol(part, all)), m: r(vol(part, inner)), b: r(vol(part, bones)) };
+  };
+  const torso = (part, air) => {
+    const L = LEN[part] * H, a = (v) => Math.sqrt(1.5 * (v + air) / L / Math.PI); // 단면 타원 가로:세로 = 1.5
+    return { o: a(vol(part, all)), m: a(vol(part, inner)), b: a(vol(part, bones)) };
+  };
+  const lungAir = LUNG_REST / 1000;
+  const headV = vol("head", all) + 0.0002;
+  const headR = Math.cbrt(3 * headV / (4 * Math.PI));
+  const bf = ref.bone > 0 ? b.bone / ref.bone : 0;
+  const chest = torso("chest", lungAir), abd = torso("abd", 0), pelvis = torso("pelvis", 0);
+  const upper = limb("upper"), fore = limb("fore"), thigh = limb("thigh"), shin = limb("shin"), neck = limb("neck");
+  const frame = 0.115 * H * Math.pow(Math.max(bf, 0.05), 0.3);
+  const shoulder = Math.max(chest.o * 1.04, frame + upper.m * 0.35 + (upper.o - upper.m) * 0.5, neck.o * 1.6);
+  const shoulderM = Math.max(chest.m * 1.04, frame + upper.m * 0.35, neck.m * 1.6);
+  const headB = Math.cbrt(3 * (vol("head", bones) + vol("head", ["other"]) * 0.95) / (4 * Math.PI));
+  return { H, headR, headB, neck, chest, abd, pelvis, upper, fore, thigh, shin, shoulder, shoulderM, frame, bf };
+}
+
+// ===== 그림 =====
+const S = 250; // px / m
+function smooth(pts) { // Catmull-Rom → 베지어, 닫힌 길
+  const n = pts.length; let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += `C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d + "Z";
+}
+function capsule(x1, y1, r1, x2, y2, r2) { // 두 원을 잇는 모양
+  if (r1 <= 0.3 && r2 <= 0.3) return "";
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+  const p = (x, y) => `${x.toFixed(1)},${y.toFixed(1)}`;
+  return `M${p(x1 + nx * r1, y1 + ny * r1)}L${p(x2 + nx * r2, y2 + ny * r2)}A${r2.toFixed(1)},${r2.toFixed(1)} 0 0 0 ${p(x2 - nx * r2, y2 - ny * r2)}` +
+    `L${p(x1 - nx * r1, y1 - ny * r1)}A${r1.toFixed(1)},${r1.toFixed(1)} 0 0 0 ${p(x1 + nx * r1, y1 + ny * r1)}Z`;
+}
+
+// 한 층(o 겉, m 근육까지, b 뼈) 모양을 몸 전체 길로
+function layerPaths(g, L) {
+  const H = g.H * S, y = (f) => f * H, px = (m) => m * S;
+  const sec = (s) => px(s[L]);
+  const sho = px(L === "o" ? g.shoulder : g.shoulderM);
+  const neckR = sec(g.neck), chestA = sec(g.chest), abdA = sec(g.abd), pelA = sec(g.pelvis);
+  const out = [];
+  // 머리·목·몸통 (뼈 층은 팔다리만 — 몸통 뼈는 bonePaths 가 따로 그림)
+  const hr = px(L === "o" ? g.headR : g.headR * 0.93);
+  if (L !== "b") {
+  out.push(`M${(-hr * 0.8).toFixed(1)},${y(0.068).toFixed(1)}a${(hr * 0.8).toFixed(1)},${(hr * 1.12).toFixed(1)} 0 1 0 ${(hr * 1.6).toFixed(1)},0a${(hr * 0.8).toFixed(1)},${(hr * 1.12).toFixed(1)} 0 1 0 ${(-hr * 1.6).toFixed(1)},0Z`);
+  // 목
+  out.push(capsule(0, y(0.115), neckR, 0, y(0.165), neckR * 1.1));
+  // 몸통
+  const right = [
+    [neckR, y(0.150)], [Math.max(neckR, sho * 0.72), y(0.172)], [sho, y(0.198)], [Math.max(chestA, sho * 0.9), y(0.235)],
+    [chestA, y(0.29)], [abdA * 0.98 + chestA * 0.02, y(0.405)], [pelA, y(0.495)], [pelA * 0.9, y(0.535)],
+  ];
+  const pts = [...right, [0, y(0.545)], ...right.slice().reverse().map(([x, yy]) => [-x, yy]), [0, y(0.15)]];
+  out.push(smooth(pts));
+  }
+  // 팔
+  const upR = sec(g.upper), foR = sec(g.fore);
+  const upO = px(g.upper.o), foO = px(g.fore.o), abdO = px(g.abd.o), pelO = px(g.pelvis.o), shoO = px(g.shoulder);
+  const sx = shoO - upO * 0.55;
+  const ex = Math.max(sx, abdO + upO * 0.85 + 2), wx = Math.max(ex, pelO + foO * 0.9 + 2);
+  for (const s of [1, -1]) {
+    out.push(capsule(s * sx, y(0.205), upR * 1.08, s * ex, y(0.37), upR * 0.82));
+    out.push(capsule(s * ex, y(0.37), foR * 1.12, s * wx, y(0.515), foR * 0.72));
+    if (L !== "b") out.push(capsule(s * wx, y(0.52), Math.max(foR * 0.75, 3), s * (wx + 1), y(0.585), Math.max(foR * 0.55, 2.5)));
+  }
+  // 다리
+  const thR = sec(g.thigh), shR = sec(g.shin), thO = px(g.thigh.o), shO = px(g.shin.o);
+  const hx = Math.max(pelO - thO * 0.95, thO * 0.45, 4), kx = Math.max(hx * 0.75, shO * 0.9 + 1), ax = Math.max(kx * 0.85, shO * 0.6 + 2);
+  for (const s of [1, -1]) {
+    out.push(capsule(s * hx, y(0.53), thR * 1.15, s * kx, y(0.745), thR * 0.78));
+    out.push(capsule(s * kx, y(0.745), shR * 1.15, s * ax, y(0.955), shR * 0.62));
+    if (L !== "b") { const fr = Math.max(3, H * 0.016); out.push(capsule(s * ax, y(1) - fr, fr, s * (ax + H * 0.06), y(1) - fr * 0.9, fr * 0.9)); }
+  }
+  return out.filter(Boolean);
+}
+// 모양마다 따로 그림 (한 path 에 넣으면 겹친 곳이 서로 지워짐) — 투명도는 묶음에
+const shapes = (arr, attr) => arr.map((d) => `<path d="${d}" ${attr}/>`).join("");
+
+// 뼈 그림 (몸통은 갈비·척추·골반 모양)
+function bonePaths(g) {
+  if (g.bf < 0.02) return "";
+  const H = g.H * S, y = (f) => f * H, px = (m) => m * S;
+  const w = Math.max(0.8, 3.2 * Math.sqrt(g.bf));
+  const ribA = px(g.chest.m) * 0.78 * Math.pow(Math.min(g.bf, 3), 0.15), pelA = px(g.pelvis.m) * 0.8;
+  let d = "";
+  // 두개골
+  const hr = px(g.headB) * 0.98;
+  d += `<ellipse cx="0" cy="${y(0.066).toFixed(1)}" rx="${(hr * 0.82).toFixed(1)}" ry="${(hr * 1.02).toFixed(1)}" class="bn"/>`;
+  d += `<ellipse cx="${(-hr * 0.32).toFixed(1)}" cy="${y(0.064).toFixed(1)}" rx="${(hr * 0.2).toFixed(1)}" ry="${(hr * 0.16).toFixed(1)}" fill="#151A23"/>`;
+  d += `<ellipse cx="${(hr * 0.32).toFixed(1)}" cy="${y(0.064).toFixed(1)}" rx="${(hr * 0.2).toFixed(1)}" ry="${(hr * 0.16).toFixed(1)}" fill="#151A23"/>`;
+  // 척추
+  d += `<rect x="${(-w * 1.2).toFixed(1)}" y="${y(0.10).toFixed(1)}" width="${(w * 2.4).toFixed(1)}" height="${(y(0.50) - y(0.10)).toFixed(1)}" rx="${w.toFixed(1)}" class="bn"/>`;
+  // 갈비
+  for (let i = 0; i < 7; i++) {
+    const yy = y(0.205 + i * 0.022), k = 1 - Math.abs(i - 2.5) * 0.07;
+    d += `<path d="M0,${yy.toFixed(1)} Q${(ribA * k).toFixed(1)},${(yy - 6).toFixed(1)} ${(ribA * k * 0.92).toFixed(1)},${(yy + 12).toFixed(1)} M0,${yy.toFixed(1)} Q${(-ribA * k).toFixed(1)},${(yy - 6).toFixed(1)} ${(-ribA * k * 0.92).toFixed(1)},${(yy + 12).toFixed(1)}" fill="none" class="bs" stroke-width="${(w * 0.9).toFixed(1)}"/>`;
+  }
+  // 빗장뼈
+  const sho = px(g.shoulderM) * 0.92;
+  d += `<path d="M${-sho},${y(0.19)} Q0,${y(0.17)} ${sho},${y(0.19)}" fill="none" class="bs" stroke-width="${w.toFixed(1)}"/>`;
+  // 골반
+  d += `<path d="M${(-pelA).toFixed(1)},${y(0.47).toFixed(1)} Q0,${y(0.45).toFixed(1)} ${pelA.toFixed(1)},${y(0.47).toFixed(1)} L${(pelA * 0.55).toFixed(1)},${y(0.53).toFixed(1)} Q0,${y(0.51).toFixed(1)} ${(-pelA * 0.55).toFixed(1)},${y(0.53).toFixed(1)}Z" class="bn"/>`;
+  // 팔다리 뼈
+  d += shapes(layerPaths(g, "b"), 'class="bn"');
+  return d;
+}
+
+// ===== 판정 =====
+function analyze(b) {
+  const ref = refBody(b.sex, b.h), H = b.h / 100, h2 = H * H;
+  const W = b.bone + b.muscle + b.fat + b.other, Wref = ref.bone + ref.muscle + ref.fat + ref.other;
+  const fatP = W > 0 ? b.fat / W * 100 : 0, musP = W > 0 ? b.muscle / W * 100 : 0, boneP = W > 0 ? b.bone / W * 100 : 0;
+  const bmi = W / h2, ffmi = (W - b.fat) / h2, lbm = W - b.fat;
+  const vol = KINDS.reduce((s, k) => s + b[k] / DENS[k], 0);
+  const densRes = W / (vol + LUNG_RES), densFull = W / (vol + LUNG_RES + LUNG_FULL);
+  const bf = ref.bone > 0 ? b.bone / ref.bone : 0, of = b.other / ref.other;
+  const boneSafe = W > 0 ? bf / Math.pow(W / Wref, 0.6) : 9;   // 뼈 굵기 ÷ 실을 무게 (평균 1, 무거우면 뼈도 좀 적응)
+  const musR = W > 0 ? b.muscle / W : 0;           // 몸무게 대비 근육
+  const ess = REF[b.sex].essential;
+  const bmr = 370 + 21.6 * lbm;
+  const out = { W, Wref, fatP, musP, boneP, bmi, ffmi, lbm, densRes, densFull, bf, of, boneSafe, musR, bmr, warns: [] };
+  const w = (lv, t) => out.warns.push({ lv, t });
+  let dead = false, blob = false, fallen = false, lv = 0; // lv 0 ok 1 warn 2 bad 3 dead
+  const up = (n) => { lv = Math.max(lv, n); };
+
+  // 장기
+  if (of < 0.45) { w("dead", "💀 장기·피가 너무 적어요 — 심장·간·폐를 다 담을 수가 없어서 살 수 없어요"); dead = true; }
+  else if (of < 0.75) { w("bad", "🫀 장기·피가 평균보다 훨씬 적어요 — 빈혈·저혈압으로 쓰러지기 쉬워요"); up(2); }
+  else if (of > 1.8) { w("bad", "🫀 장기·피가 평균의 " + of.toFixed(1) + "배 — 심장·간 비대, 몸이 못 버텨요"); up(2); }
+
+  // 지방
+  if (b.fat <= 0.05) { w("dead", "💀 지방 0 — 뇌·신경·세포막에도 지방이 필요해서 살 수 없어요"); dead = true; }
+  else if (fatP < ess / 2) { w("dead", `💀 체지방 ${fatP.toFixed(1)}% — 꼭 있어야 하는 지방(${ess}%)의 절반도 안 돼요. 장기가 멈춰요`); dead = true; }
+  else if (fatP < ess) { w("bad", `🔥 체지방 ${fatP.toFixed(1)}% — 필수 지방(${ess}%) 밑. 대회 직전 보디빌더처럼 며칠만 버틸 수 있는 몸이에요`); up(2); }
+  else {
+    const [a, f, avg, ob] = b.sex === "f" ? [20, 24, 31, 40] : [13, 17, 24, 35];
+    if (fatP <= a) w("ok", `💪 체지방 ${fatP.toFixed(1)}% — 운동선수 수준`);
+    else if (fatP <= f) w("ok", `🙂 체지방 ${fatP.toFixed(1)}% — 건강한 몸`);
+    else if (fatP <= avg) w("ok", `😐 체지방 ${fatP.toFixed(1)}% — 보통`);
+    else if (fatP <= ob) { w("warn", `🍔 체지방 ${fatP.toFixed(1)}% — 비만. 당뇨·고혈압 위험이 올라가요`); up(1); }
+    else { w("bad", `🍔 체지방 ${fatP.toFixed(1)}% — 고도 비만. 관절·심장·호흡에 무리가 가요`); up(2); }
+  }
+
+  // 뼈
+  if (bf < 0.15) { w("bad", "🫠 뼈가 거의 없어요 — 몸을 받칠 뼈대가 없어서 흐물흐물 바닥에 퍼져요. 갈비뼈가 없으니 숨쉬기도 어려워요"); blob = true; up(2); if (bf < 0.05) { dead = true; w("dead", "💀 두개골도 갈비뼈도 없어 뇌·심장을 못 지켜요 — 숨을 못 쉬어요"); } }
+  else if (boneSafe < 0.3) { w("bad", "🦴 뼈가 몸무게를 못 버텨요 — 서기만 해도 다리뼈·척추가 부러져요"); fallen = true; up(2); }
+  else if (boneSafe < 0.55) { w("warn", "🦴 뼈가 약해요 — 골다공증 수준, 넘어지면 쉽게 부러져요"); up(1); }
+  else if (bf > 3) { w("warn", `🦴 뼈가 평균의 ${bf.toFixed(1)}배 — 너무 무거워서 걷기만 해도 힘들어요`); up(1); }
+  else if (bf > 1.4) w("ok", `🦴 뼈가 평균의 ${bf.toFixed(1)}배 — 아주 튼튼한 뼈대`);
+  else w("ok", "🦴 뼈 굵기 보통");
+
+  // 근육
+  if (b.muscle < 0.5) { w("bad", "🪫 근육이 없어요 — 손가락 하나 못 움직이고, 숨쉬는 근육(횡격막)도 약해서 인공호흡기가 필요해요"); fallen = true; up(2); }
+  else if (musR < 0.09) { w("bad", `🪫 몸무게에 비해 근육이 너무 적어요(${musP.toFixed(0)}%) — 혼자 일어설 수 없어요`); fallen = true; up(2); }
+  else if (musR < 0.17) { w("warn", `🚶 근육 ${musP.toFixed(0)}% — 근감소증. 계단 오르기도 힘들어요`); up(1); }
+  else if (musR > 0.55) w("ok", `🏋️ 근육 ${musP.toFixed(0)}% — 엄청난 근육질`);
+  if (ffmi > 32) { w("warn", `🧬 FFMI ${ffmi.toFixed(1)} — 인류 기록(약 32)보다 커요. 현실에 없는 몸`); up(1); }
+  else if (ffmi > 25.5) w("warn", `💉 FFMI ${ffmi.toFixed(1)} — 약물 없이 거의 못 만드는 근육량 (자연 한계 약 25)`);
+
+  // 무게
+  if (W > 250) { w("bad", `🛏️ 몸무게 ${W.toFixed(0)}kg — 혼자 침대에서 일어나기 어려운 무게`); up(2); }
+  if (W / Wref > 2.6) { w("bad", "❤️ 심장이 평균의 " + (W / Wref).toFixed(1) + "배 무게에 피를 돌려야 해요 — 심부전 위험"); up(2); }
+  if (W < Wref * 0.5 && !dead) { w("bad", "⚖️ 몸무게가 평균의 절반도 안 돼요 — 영양실조로 생명이 위험해요"); up(2); }
+
+  if (dead) lv = 3; else if ((blob || fallen) && lv < 2) lv = 2;
+  out.dead = dead; out.blob = blob && !dead; out.fallen = fallen && !blob; out.lv = lv;
+
+  // 능력 (대충)
+  const can = !dead && !blob && !out.fallen;
+  out.grip = Math.max(0, b.muscle * 1.5 * (b.sex === "f" ? 0.85 : 1) * Math.min(1, bf * 1.5));
+  out.bench = Math.max(0, (b.muscle - 8) * 2.1 * Math.min(1, bf * 1.5));
+  const jr = (musR - 0.12) / 0.28;
+  out.jump = can ? Math.max(0, Math.min(110, 48 * jr * (b.sex === "f" ? 0.75 : 1))) : 0;
+  out.sprint = can && musR > 0.14 ? Math.max(9.6, 14.3 * Math.pow(0.4 / musR, 0.7) * (1 + Math.max(0, fatP - 15) / 70) * (b.sex === "f" ? 1.1 : 1)) : null;
+  const daily = bmr * 1.4;
+  out.daily = daily;
+  out.starve = dead ? 0 : Math.max(0, (b.fat - W * ess / 100 * 0.5) * 7700 + b.muscle * 0.3 * 1100) / daily + 3;
+  // 둘레
+  const g = geometry(b);
+  const ell = (a) => { const bb = a / 1.5; return Math.PI * (3 * (a + bb) - Math.sqrt((3 * a + bb) * (a + 3 * bb))); };
+  out.waist = ell(g.abd.o) * 100; out.chest = ell(g.chest.o) * 100; out.thigh = 2 * Math.PI * g.thigh.o * 100 * 1.08; out.arm = 2 * Math.PI * g.upper.o * 100;
+  out.geo = g;
+  return out;
+}
+
+// ===== 상태 =====
+const st = { sex: "m", mode: "kg", view: "skin", ref: true, otherAuto: true, h: 175, bone: 0, muscle: 0, fat: 0, other: 0, pct: null };
+function setAvg() { const r = refBody(st.sex, st.h); Object.assign(st, { bone: r.bone, muscle: r.muscle, fat: r.fat, other: r.other }); st.pct = null; }
+
+const PRESETS = [
+  ["평균 남자", { sex: "m", h: 175, avg: true }],
+  ["평균 여자", { sex: "f", h: 162, avg: true }],
+  ["보디빌더", { sex: "m", h: 178, bone: 11.5, muscle: 50, fat: 6, other: 19 }],
+  ["마라토너", { sex: "m", h: 170, bone: 9, muscle: 26, fat: 5.5, other: 16 }],
+  ["스모 선수", { sex: "m", h: 183, bone: 13, muscle: 46, fat: 65, other: 25 }],
+  ["거식증", { sex: "f", h: 163, bone: 5.5, muscle: 13, fat: 2.6, other: 11 }],
+  ["근육 괴물", { sex: "m", h: 180, bone: 13, muscle: 95, fat: 8, other: 20 }],
+  ["고도 비만", { sex: "m", h: 175, bone: 11, muscle: 33, fat: 110, other: 24 }],
+  ["뼈 없음", { sex: "m", h: 175, avg: true, bone: 0 }],
+  ["근육 없음", { sex: "m", h: 175, avg: true, muscle: 0 }],
+  ["지방 없음", { sex: "m", h: 175, avg: true, fat: 0 }],
+  ["뼈 100kg", { sex: "m", h: 175, avg: true, bone: 100 }],
+  ["거인", { sex: "m", h: 250, avg: true }],
+  ["아기", { sex: "f", h: 60, bone: 0.9, muscle: 1.3, fat: 1.6, other: 2.2 }],
+];
+function applyPreset(p) {
+  st.sex = p.sex; st.h = p.h;
+  if (p.avg) setAvg();
+  for (const k of KINDS) if (p[k] != null) st[k] = p[k];
+  st.otherAuto = p.other == null && !!p.avg;
+  st.pct = null;
+  sync(); draw();
+}
+
+// ===== 입력 =====
+const r1 = (v) => Math.round(v * 10) / 10;
+function pair(rId, nId, get, set) {
+  const R = $(rId), N = $(nId);
+  R.addEventListener("input", () => { set(+R.value); N.value = R.value; after(); });
+  N.addEventListener("input", () => { if (N.value === "" || isNaN(+N.value)) return; set(Math.max(+N.min || 0, Math.min(+N.max, +N.value))); R.value = Math.min(+R.max, get()); after(); });
+  return () => { const v = get(); N.value = r1(v); R.value = Math.min(+R.max, v); };
+}
+function after() { if (st.otherAuto) st.other = refBody(st.sex, st.h).other; sync(true); draw(); }
+
+const syncs = [];
+syncs.push(pair("hR", "hN", () => st.h, (v) => { st.h = Math.max(30, v); }));
+for (const k of KINDS) syncs.push(pair(k + "R", k + "N", () => st[k], (v) => { st[k] = v; st.pct = null; if (k === "other") st.otherAuto = false; }));
+// % 모드: 몸무게 + 비중 → kg
+function pctState() {
+  if (st.pct) return st.pct;
+  const W = KINDS.reduce((s, k) => s + st[k], 0) || 1;
+  st.pct = { W, bone: st.bone / W * 100, muscle: st.muscle / W * 100, fat: st.fat / W * 100 };
+  return st.pct;
+}
+function pctToKg() {
+  const p = st.pct, other = Math.max(0, 100 - p.bone - p.muscle - p.fat);
+  st.bone = p.W * p.bone / 100; st.muscle = p.W * p.muscle / 100; st.fat = p.W * p.fat / 100; st.other = p.W * other / 100;
+  st.otherAuto = false;
+}
+function pctPair(rId, nId, key) {
+  const R = $(rId), N = $(nId);
+  const set = (v) => { pctState()[key] = v; pctToKg(); sync(true); draw(); };
+  R.addEventListener("input", () => { N.value = R.value; set(+R.value); });
+  N.addEventListener("input", () => { if (N.value === "" || isNaN(+N.value)) return; const v = Math.max(+N.min, Math.min(+N.max, +N.value)); R.value = Math.min(+R.max, v); set(v); });
+  return () => { const v = pctState()[key]; N.value = r1(v); R.value = Math.min(+R.max, v); };
+}
+const psyncs = [pctPair("wR", "wN", "W"), pctPair("bonePR", "bonePN", "bone"), pctPair("musclePR", "musclePN", "muscle"), pctPair("fatPR", "fatPN", "fat")];
+
+function sync(keepPct) {
+  if (!keepPct) st.pct = null;
+  for (const f of syncs) f();
+  if (st.mode === "pct") { for (const f of psyncs) f(); }
+  const p = st.mode === "pct" ? pctState() : null;
+  if (p) {
+    const o = 100 - p.bone - p.muscle - p.fat;
+    $("otherPct").textContent = `장기·기타 = 나머지 ${Math.max(0, o).toFixed(1)}% (${(p.W * Math.max(0, o) / 100).toFixed(1)}kg)`;
+    $("pctErr").hidden = o >= -0.001;
+  }
+  $("otherAuto").checked = st.otherAuto;
+  document.querySelectorAll("#sexSeg .btn").forEach((e) => e.classList.toggle("on", e.dataset.sex === st.sex));
+  document.querySelectorAll("#modeSeg .btn").forEach((e) => e.classList.toggle("on", e.dataset.mode === st.mode));
+  document.querySelectorAll("#viewSeg .btn").forEach((e) => e.classList.toggle("on", e.dataset.view === st.view));
+  $("kgBox").hidden = st.mode !== "kg"; $("pctBox").hidden = st.mode !== "pct";
+  $("refChk").checked = st.ref;
+}
+$("sexSeg").addEventListener("click", (e) => { const s = e.target.dataset.sex; if (!s) return; st.sex = s; after(); });
+$("modeSeg").addEventListener("click", (e) => { const m = e.target.dataset.mode; if (!m) return; st.mode = m; st.pct = null; sync(); draw(); });
+$("viewSeg").addEventListener("click", (e) => { const v = e.target.dataset.view; if (!v) return; st.view = v; sync(true); draw(); });
+$("refChk").addEventListener("change", () => { st.ref = $("refChk").checked; draw(); });
+$("otherAuto").addEventListener("change", () => { st.otherAuto = $("otherAuto").checked; after(); });
+$("resetBtn").addEventListener("click", () => { setAvg(); st.otherAuto = true; sync(); draw(); });
+$("shareBtn").addEventListener("click", async () => {
+  const url = location.href.split("#")[0] + "#" + hashOf();
+  try { await navigator.clipboard.writeText(url); toast("링크를 복사했어요"); } catch (e) { prompt("이 링크를 복사하세요", url); }
+});
+$("presets").innerHTML = PRESETS.map(([n], i) => `<button class="btn" data-i="${i}">${esc(n)}</button>`).join("");
+$("presets").addEventListener("click", (e) => { const i = e.target.dataset.i; if (i != null) applyPreset(PRESETS[+i][1]); });
+
+function hashOf() { return [st.sex, r1(st.h), r1(st.bone), r1(st.muscle), r1(st.fat), r1(st.other)].join(","); }
+function fromHash() {
+  const a = decodeURIComponent(location.hash.slice(1)).split(",");
+  if (a.length !== 6 || !/^[mf]$/.test(a[0])) return false;
+  const n = a.slice(1).map(Number);
+  if (n.some((v) => !isFinite(v) || v < 0 || v > 3000)) return false;
+  st.sex = a[0]; [st.h, st.bone, st.muscle, st.fat, st.other] = n; st.h = Math.max(30, st.h); st.otherAuto = false;
+  return true;
+}
+
+// ===== 그리기 =====
+function figure(b, g, view, res, ref) {
+  const skinO = ref ? 0 : view === "skin" ? 1 : view === "muscle" ? 0.2 : 0.12;
+  const skinCol = res && res.dead ? "#8d8f96" : "#E9B48F";
+  let s = "";
+  if (ref) return `<g opacity=".55">${shapes(layerPaths(g, "o"), 'fill="none" stroke="#8a94a6" stroke-width="1.2" stroke-dasharray="5 4"')}</g>`;
+  // 피부(지방 포함 겉)
+  s += `<g opacity="${skinO}">${shapes(layerPaths(g, "o"), `fill="${skinCol}"`)}</g>`;
+  if (skinO < 1) s += `<g opacity=".5">${shapes(layerPaths(g, "o"), `fill="none" stroke="${skinCol}" stroke-width="1"`)}</g>`;
+  if (view === "skin" && b.fat / Math.max(1, b.bone + b.muscle + b.fat + b.other) > 0.33) {
+    // 뱃살 주름
+    const H = g.H * S, a = g.abd.o * S;
+    s += `<path d="M${-a * 0.55},${H * 0.43} Q0,${H * 0.455} ${a * 0.55},${H * 0.43}" fill="none" stroke="#b9805e" stroke-width="1.5" opacity=".7"/>`;
+  }
+  if (view === "skin") {
+    const H = g.H * S, hr = g.headR * S;
+    const eye = res && res.dead ? "✕" : null;
+    if (eye) s += `<text x="${-hr * 0.35}" y="${H * 0.072}" font-size="${hr * 0.45}" text-anchor="middle" fill="#333">✕</text><text x="${hr * 0.35}" y="${H * 0.072}" font-size="${hr * 0.45}" text-anchor="middle" fill="#333">✕</text>`;
+    else s += `<circle cx="${-hr * 0.33}" cy="${H * 0.066}" r="${Math.max(1.2, hr * 0.08)}" fill="#2a2a2a"/><circle cx="${hr * 0.33}" cy="${H * 0.066}" r="${Math.max(1.2, hr * 0.08)}" fill="#2a2a2a"/>`;
+    const sad = res && res.lv >= 2;
+    s += `<path d="M${-hr * 0.25},${H * 0.093 + (sad ? 3 : 0)} Q0,${H * 0.093 + (sad ? -3 : 4)} ${hr * 0.25},${H * 0.093 + (sad ? 3 : 0)}" fill="none" stroke="#7a3b2e" stroke-width="1.6" stroke-linecap="round"/>`;
+  }
+  if (view !== "skin") {
+    s += `<g opacity="${view === "muscle" ? 0.92 : 0.25}">${shapes(layerPaths(g, "m"), 'fill="var(--muscle)"')}</g>`;
+    if (view === "muscle") s += `<g opacity=".28">${bonePaths(g)}</g>`;
+    else s += bonePaths(g);
+  }
+  return s;
+}
+
+function draw() {
+  const b = { sex: st.sex, h: st.h, bone: st.bone, muscle: st.muscle, fat: st.fat, other: st.other };
+  const res = analyze(b), g = res.geo;
+  const H = g.H * S;
+  const refB = refBody(st.sex, st.h), refG = geometry(refB);
+  // 자세
+  let tf = "";
+  if (res.blob) tf = `translate(0,${H}) scale(1.8,0.28) translate(0,${-H})`;
+  else if (res.dead || res.fallen) tf = `rotate(-90 0 ${H}) translate(${-g.thigh.o * S * 1.2},0)`;
+  let s = `<style>.bn{fill:var(--bone);stroke:#a39677;stroke-width:.8}.bs{stroke:var(--bone)}</style>`;
+  s += `<g id="all">`;
+  if (st.ref) s += `<g>${figure(refB, refG, "skin", null, true)}</g>`;
+  s += `<g transform="${tf}">${figure(b, g, st.view, res, false)}</g>`;
+  s += `</g>`;
+  $("svg").innerHTML = s;
+  // 화면 맞추기
+  const bb = $("all").getBBox();
+  const x0 = Math.min(bb.x, -60), x1 = Math.max(bb.x + bb.width, 60), y0 = Math.min(bb.y, 0) - 20, y1 = H + 30;
+  const pad = 30, vw = x1 - x0 + pad * 2, vh = y1 - y0;
+  // 바닥·자
+  let extra = `<line x1="${x0 - pad - 2000}" x2="${x1 + pad + 2000}" y1="${H}" y2="${H}" stroke="#3a4455" stroke-width="2"/>`;
+  const rx = x0 - pad + 8;
+  for (let cm = 0; cm <= Math.max(st.h, 200); cm += 10) {
+    const yy = H - cm / 100 * S, big = cm % 50 === 0;
+    if (yy < y0) break;
+    extra += `<line x1="${rx}" x2="${rx + (big ? 12 : 6)}" y1="${yy}" y2="${yy}" stroke="#4a5568" stroke-width="1"/>`;
+    if (big) extra += `<text x="${rx + 15}" y="${yy + 4}" font-size="11" fill="#6B7585">${cm}</text>`;
+  }
+  $("svg").insertAdjacentHTML("afterbegin", extra);
+  $("svg").setAttribute("viewBox", `${x0 - pad} ${y0} ${vw} ${vh}`);
+  $("svg").setAttribute("preserveAspectRatio", "xMidYMax meet");
+
+  // 판정 글
+  const head = res.dead ? "💀 살 수 없는 몸" : res.lv >= 2 ? "🚨 위험한 몸" : res.lv === 1 ? "⚠️ 주의가 필요한 몸" : "✅ 살아가는 데 문제없는 몸";
+  $("verdict").textContent = head;
+  $("pose").textContent = res.dead ? "쓰러져서 움직이지 않아요" : res.blob ? "뼈대가 없어 바닥에 퍼져 있어요" : res.fallen ? "일어서지 못하고 누워 있어요" : res.jump > 55 ? "가볍게 통통 뛰어다녀요" : res.musR < 0.2 ? "겨우 서 있어요" : "두 발로 잘 서 있어요";
+  const W = res.W || 1;
+  $("bar").innerHTML = KINDS.map((k) => `<div style="width:${b[k] / W * 100}%;background:${KCOL[k]}" title="${KNAME[k]}"></div>`).join("");
+  $("barLg").innerHTML = KINDS.map((k) => `<span><i style="background:${KCOL[k]}"></i>${KNAME[k]} ${r1(b[k])}kg · ${(b[k] / W * 100).toFixed(1)}%</span>`).join("");
+
+  const f1 = (v, d = 1) => (isFinite(v) ? v.toFixed(d) : "-");
+  const bmiTxt = res.bmi < 18.5 ? "저체중" : res.bmi < 23 ? "정상" : res.bmi < 25 ? "과체중" : res.bmi < 30 ? "비만" : "고도 비만";
+  const float = res.densFull < 1.0 ? (res.densRes < 1.0 ? "숨 내쉬어도 뜸 🛟" : "숨 들이쉬면 뜸") : "가라앉음 🫧";
+  const kv = [
+    ["몸무게", `${f1(res.W)} kg`, `평균 ${f1(res.Wref)}kg`],
+    ["BMI", f1(res.bmi), bmiTxt + " (아시아 기준)"],
+    ["체지방률", `${f1(res.fatP)} %`, `근육 ${f1(res.musP)}% · 뼈 ${f1(res.boneP)}%`],
+    ["FFMI", f1(res.ffmi), "지방 뺀 무게 ÷ 키²"],
+    ["몸 밀도", `${f1(res.densFull, 3)}`, "물에서: " + float],
+    ["기초대사량", `${Math.round(res.bmr).toLocaleString()} kcal`, `하루 필요 약 ${Math.round(res.daily).toLocaleString()} kcal`],
+    ["굶고 버티기", res.dead ? "-" : `약 ${Math.round(res.starve)}일`, "물만 마실 때"],
+    ["악력", `${f1(res.grip, 0)} kg`, "한 손"],
+    ["벤치프레스", `${f1(res.bench, 0)} kg`, "안 해 본 사람 1회 최대"],
+    ["제자리 점프", `${f1(res.jump, 0)} cm`, ""],
+    ["100m 달리기", res.sprint ? `${f1(res.sprint)} 초` : "못 달림", "대충"],
+    ["허리 둘레", `${f1(res.waist, 0)} cm`, `가슴 ${f1(res.chest, 0)} · 허벅지 ${f1(res.thigh, 0)} · 팔 ${f1(res.arm, 0)}`],
+  ];
+  $("kv").innerHTML = kv.map(([a, v, e]) => `<div><span>${esc(a)}</span><b>${esc(v)}</b>${e ? `<em>${esc(e)}</em>` : ""}</div>`).join("");
+  const order = { dead: 0, bad: 1, warn: 2, ok: 3 };
+  $("warns").innerHTML = res.warns.slice().sort((a, c) => order[a.lv] - order[c.lv]).map((x) => `<li class="${x.lv}">${esc(x.t)}</li>`).join("");
+  try { history.replaceState(null, "", "#" + hashOf()); localStorage.setItem("body_v1", hashOf()); } catch (e) {}
+}
+
+// 시작
+(function init() {
+  if (!fromHash()) {
+    let saved = null; try { saved = localStorage.getItem("body_v1"); } catch (e) {}
+    if (saved) { location.hash = saved; if (!fromHash()) { setAvg(); } } else setAvg();
+  }
+  sync(); draw();
+  window.addEventListener("resize", () => draw());
+  fetch("api/me", { credentials: "same-origin" }).then((r) => r.json()).then((me) => {
+    $("loginBox").innerHTML = me.loggedIn ? `<span class="muted">${esc(me.name || "")}</span>` : `<a class="login" href="login">디스코드 로그인</a>`;
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>
