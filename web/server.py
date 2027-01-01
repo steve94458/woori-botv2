@@ -2007,6 +2007,12 @@ def 통통볼화면():
     return FileResponse(os.path.join(STATIC_DIR, "bounce.html"), headers={"Cache-Control": "no-cache"})
 
 
+# 인체 실험실 (/body) — 뼈·근육·지방 양으로 몸 모양·판정. 계산은 static/body.html 이 다 하고 서버는 파일만.
+@app.get("/body")
+def 인체화면():
+    return FileResponse(os.path.join(STATIC_DIR, "body.html"), headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/api/bounce/records")
 def 통통볼기록(request: Request):
     user = request.session.get("user")
