@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import random
 import asyncio
 import re
+import zlib
 import yt_dlp
 import os
 import time
@@ -1068,6 +1069,56 @@ def AI_가짜호출():
 AI_툴재촉 = ("(시스템: 방금 툴을 쓰겠다고만 하거나, 툴 이름을 글로 적거나, 부르지도 않고 가져왔다고 했다. 툴은 글로 쓰는 게 아니라"
            " 함수 호출로 불러야 실제로 돈다. 말하지 말고 지금 바로 알맞은 툴을 함수 호출로 불러라.)")
 AI_재촉최대 = 2                                                # 한 메시지에서 다시 시키는 횟수
+# 도배 막기 (2027-01-01 — '오라오라…' 6만 5천 자를 메시지 33개로 보냈었음)
+AI_최대출력토큰 = 4096     # Gemini 가 한 번에 쓰는 양
+AI_최대글자 = 3500         # 디코로 보내는 한 답 (메시지 2개쯤) — 넘으면 줄 끝에서 자름
+AI_반복남김 = 30           # 같은 토막이 연달아 반복되면 이 글자쯤만 남김 ('ㅋㅋㅋ'·'오라오라' 같은 것)
+AI_반복줄남김 = 2          # 같은 줄·같은 문단 묶음이 연달아 나오면 이만큼만
+AI_압축검사글자 = 500     # 이보다 긴 답이 zlib 로 AI_압축최소 밑까지 줄면 반복 덩어리로 보고 앞만 남김
+AI_압축최소 = 0.2
+_AI반복식 = re.compile(r"(.{1,20}?)\1{9,}", re.S)
+
+
+def AI_도배줄이기(글):
+    """반복 토막·반복 줄을 줄이고 길이를 자른다 → (글, 줄였나)"""
+    줄임 = False
+
+    def _토막(m):
+        nonlocal 줄임
+        if len(m.group(0)) <= AI_반복남김 + 10:
+            return m.group(0)
+        줄임 = True
+        u = m.group(1)
+        return u * max(3, -(-AI_반복남김 // len(u))) + "…"
+
+    글 = _AI반복식.sub(_토막, 글)
+    줄들 = 글.split("\n")
+    for k in range(1, 31):              # k줄짜리 묶음이 연달아 반복
+        i, 새 = 0, []
+        while i < len(줄들):
+            묶음 = 줄들[i:i + k]
+            n = 1
+            while len(묶음) == k and any(s.strip() for s in 묶음) and 줄들[i + n * k:i + (n + 1) * k] == 묶음:
+                n += 1
+            남길 = min(n, AI_반복줄남김)
+            새 += 묶음 * 남길
+            if n > 남길:
+                줄임 = True
+            i += max(n, 1) * k if len(묶음) == k else len(묶음)
+        줄들 = 새
+    글 = "\n".join(줄들)
+    b = 글.encode()
+    if len(글) > AI_압축검사글자 and len(zlib.compress(b, 9)) / len(b) < AI_압축최소:   # 줄여도 거의 같은 말뿐 (보통 글은 0.45~0.55)
+        줄임 = True
+        글 = 글[:AI_압축검사글자].rstrip()
+    if len(글) > AI_최대글자:
+        줄임 = True
+        자른 = 글[:AI_최대글자]
+        끝 = 자른.rfind("\n")
+        글 = (자른[:끝] if 끝 > AI_최대글자 // 2 else 자른).rstrip()
+    if 줄임:
+        글 += "\n-# (답이 너무 길거나 같은 말을 반복해서 줄였어요)"
+    return 글, 줄임
 스레드툴 = {"download_song", "search_pixiv", "web_search", "read_webpage", "search_server_chat",
           "mc_player_info", "mc_online_players", "mc_all_players", "mc_player_inventory", "mc_link_account", "get_mc_server_status", "mc_overview"}   # DB 를 안 쓰고 오래 걸리는 툴
 
@@ -1159,6 +1210,7 @@ async def on_message(message):
  
                 AI설정 = types.GenerateContentConfig(
                     system_instruction=프롬프트,
+                    max_output_tokens=AI_최대출력토큰,
                     tools=[types.Tool(function_declarations=tools.모든_선언)],
                     safety_settings=[
                         types.SafetySetting(category="HARM_CATEGORY_HARASSMENT", threshold="BLOCK_NONE"),
@@ -1238,6 +1290,9 @@ async def on_message(message):
                 응답텍스트 = AI_가짜호출().sub("", response.text or "").strip() or "(응답이 비어있습니다)"
             except ValueError:
                 응답텍스트 = "(응답이 비어있습니다)"
+            응답텍스트, 줄임 = AI_도배줄이기(응답텍스트)
+            if 줄임:
+                print(f"[{datetime.now()}] AI 답 도배 줄임 → {len(응답텍스트)}자")
  
             대화기록[user_id].append(새메시지)
             대화기록[user_id].append(types.Content(role="model", parts=[types.Part(text=응답텍스트)]))
