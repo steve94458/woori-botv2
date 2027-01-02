@@ -2929,18 +2929,19 @@ async def _말투생성(프롬프트):
 
 # ===== 그긴거 (이모지 도배 밈) — ForUltraplayer/that-long-one-generator(MIT) 엔진을 node 로 (2027-01-02) =====
 그긴거_폴더 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "그긴거")
-그긴거_최대 = 1500          # 넣을 수 있는 글자 (결과는 1.5~2배쯤 길어짐)
+
+
+def _그긴거돌리기(q):
+    r = subprocess.run(["node", os.path.join(그긴거_폴더, "실행.js")], cwd=그긴거_폴더,
+                       input=q.encode(), capture_output=True, timeout=120)
+    if r.returncode:
+        raise RuntimeError(f"node 종료 {r.returncode}: {r.stderr.decode(errors='replace')[-500:]}")
+    return json.loads(r.stdout)["text"]
 
 
 async def 그긴거변환(글, 제거=False, 씨앗=None):
-    p = await asyncio.create_subprocess_exec(
-        "node", os.path.join(그긴거_폴더, "실행.js"), cwd=그긴거_폴더,
-        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     q = json.dumps({"mode": "remove" if 제거 else "make", "text": 글, "seed": 씨앗 or random.randint(1, 2**31 - 1)})
-    out, err = await asyncio.wait_for(p.communicate(q.encode()), 15)
-    if p.returncode:
-        raise RuntimeError(err.decode(errors="replace")[:300])
-    return json.loads(out)["text"]
+    return await asyncio.get_running_loop().run_in_executor(None, _그긴거돌리기, q)
 
 
 @bot.command(name="그긴거", help="!그긴거 [글] — 이모지 도배 밈(그 긴거)으로 바꿔 줌 / !그긴거 제거 [글] — 이모지 빼고 되돌림 (답장으로 치면 그 메시지를)")
@@ -2955,15 +2956,16 @@ async def 그긴거(ctx, *, 글: str = None):
             글 = 원본.content
         except Exception:
             글 = ""
+    for a in ctx.message.attachments:          # 긴 글은 .txt 첨부로도 (디코 메시지 글자 한도를 넘을 때)
+        if a.filename.lower().endswith(".txt"):
+            글 = ((글 or "") + "\n" + (await a.read()).decode("utf-8", errors="replace")).strip()
     글 = (글 or "").strip()
     if not 글:
         return await ctx.reply("`!그긴거 [글]` 또는 바꿀 메시지에 답장으로 `!그긴거` (이모지 빼기는 `!그긴거 제거 [글]`)")
-    if len(글) > 그긴거_최대:
-        return await ctx.reply(f"{그긴거_최대}자까지만 돼요. (지금 {len(글)}자)")
     try:
         결과 = await 그긴거변환(글, 제거)
     except Exception as e:
-        print(f"[{datetime.now()}] 그긴거 실패: {e}")
+        print(f"[{datetime.now()}] 그긴거 실패: {e!r}")
         return await ctx.reply("변환하다 오류가 났어요.")
     없음 = discord.AllowedMentions.none()
     if len(결과) <= 2000:
