@@ -2412,7 +2412,7 @@ def 로켓SW(user_id):
 # ---------- 프레스티지 (2026-12-14, 사용자 요청 — 돈·경제 전부를 초기화하는 대신 영구 보너스) ----------
 # 레벨마다 채굴(sat)·발전소 전기 판매·밀수 공장 생산·출석 보상 +프레스티지_보너스. 조건·실행은 메인 '프레스티지' 칸.
 cursor.execute("CREATE TABLE IF NOT EXISTS prestige (user_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 0, at TEXT)")
-프레스티지_보너스 = 0.10
+프레스티지_보너스 = 0.50      # 2027-01-02 0.10 → 0.50 (사용자 요청)
 
 
 def 프레스티지레벨(user_id, 커서=None):

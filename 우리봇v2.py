@@ -1871,7 +1871,7 @@ async def 핑(ctx):
 async def 출석(ctx):
     today = datetime.now().strftime("%Y-%m-%d")
     get_or_create_user(str(ctx.author.id))
-    보상 = int(30000 * tools.프레스티지배율(ctx.author.id, cursor))      # 프레스티지 +10%/레벨
+    보상 = int(30000 * tools.프레스티지배율(ctx.author.id, cursor))      # 프레스티지 +50%/레벨
     cursor.execute(
         "UPDATE users SET money = CAST(CAST(money AS INTEGER) + ? AS TEXT), last_daily = ? "
         "WHERE user_id = ? AND (last_daily IS NULL OR last_daily != ?)",
@@ -8260,12 +8260,12 @@ async def 파산(ctx, target: 관리멤버):
 
 # ---------- 프레스티지 (2026-12-14, 사용자 요청 — 돈·경제 전체) ----------
 # 순자산이 기준(레벨마다 ×배수)을 넘으면 경제를 전부 초기화하는 대신 영구 보너스(tools.프레스티지_보너스 — 채굴·발전소 전기 판매·
-# 밀수 공장 생산·출석 +10%/레벨)와 이름 앞 ⭐. 지우는 건 파산과 같은 표(허세·칭호는 남김 — 돈 쓴 흔적이라). 무한돈이면 못 함.
+# 밀수 공장 생산·출석 +50%/레벨)와 이름 앞 ⭐. 지우는 건 파산과 같은 표(허세·칭호는 남김 — 돈 쓴 흔적이라). 무한돈이면 못 함.
 # 표 prestige 는 tools.py 에 있고 일순 때 지워진다 (파산 때는 안 지움).
-프레스티지_기준 = 1_000_000_000
-프레스티지_배수 = 4
+프레스티지_기준 = 500_000_000     # 2027-01-02 10억 → 5억, 배수 4 → 2 (사용자 요청)
+프레스티지_배수 = 2
 프레스티지_남김 = {"flex_items", "flex_spent", "user_titles", "user_title_now", "infinite_money"}
-프레스티지_확인글 = "프레스티지"
+프레스티지_확인글 = "환생"
 
 
 def 프레스티지조건(레벨):
@@ -8318,7 +8318,7 @@ class 프레스티지확인창(discord.ui.Modal, title="프레스티지 — 되�
         레벨 = tools.프레스티지레벨(uid, cursor)
         자산 = await asyncio.get_running_loop().run_in_executor(None, lambda: tools.총자산(uid)["합계"])
         if 레벨 != self.뷰.레벨 or 자산 < 프레스티지조건(레벨):
-            return await interaction.response.edit_message(content="조건이 바뀌어서 취소했어요. 다시 `!프레스티지`로 확인해 주세요.", embed=None, view=None)
+            return await interaction.response.edit_message(content="조건이 바뀌어서 취소했어요. 다시 `!환생`으로 확인해 주세요.", embed=None, view=None)
         새 = _프레스티지하기(uid, 레벨)
         if 새 is None:
             return await interaction.response.edit_message(content="프레스티지를 못 했어요 (무한돈 중이거나 이미 바뀜).", embed=None, view=None)
@@ -8349,7 +8349,7 @@ class 프레스티지뷰(discord.ui.View):
         await interaction.response.edit_message(content="취소했어요.", embed=None, view=None)
 
 
-@bot.command(help="!프레스티지 [순위/@유저] — 순자산이 기준을 넘으면 경제를 초기화하고 영구 수입 보너스 (+10%/레벨)")
+@bot.command(aliases=["환생"], help="!환생 [순위/@유저] — 순자산이 기준을 넘으면 경제를 초기화하고 영구 수입 보너스 (+50%/레벨, !프레스티지 도 됨)")
 async def 프레스티지(ctx, *, 대상: str = ""):
     if 대상.strip() == "순위":
         cursor.execute("SELECT user_id, level FROM prestige WHERE level > 0 ORDER BY level DESC, at ASC LIMIT 15")
@@ -8363,7 +8363,7 @@ async def 프레스티지(ctx, *, 대상: str = ""):
         try:
             사람 = await commands.MemberConverter().convert(ctx, 대상.strip())
         except commands.BadArgument:
-            return await ctx.reply("그런 사람을 못 찾았어요. `!프레스티지 [순위/@유저]`")
+            return await ctx.reply("그런 사람을 못 찾았어요. `!환생 [순위/@유저]`")
     uid = str(사람.id)
     get_or_create_user(uid)
     레벨 = tools.프레스티지레벨(uid, cursor)
@@ -9881,7 +9881,7 @@ async def 채굴진행():
  
         # ---------- 정상 채굴 + 전력 사용 ----------
         cursor.execute("INSERT OR IGNORE INTO mining_balance (user_id) VALUES (?)", (user_id,))
-        캔것 = int(해시 * tools.프레스티지배율(user_id, cursor))      # 프레스티지 +10%/레벨
+        캔것 = int(해시 * tools.프레스티지배율(user_id, cursor))      # 프레스티지 +50%/레벨
         cursor.execute(
             "UPDATE mining_balance SET satoshi = CAST(CAST(COALESCE(satoshi, '0') AS INTEGER) + ? AS TEXT), "
             "total_mined = CAST(CAST(COALESCE(total_mined, '0') AS INTEGER) + ? AS TEXT) WHERE user_id = ?",
