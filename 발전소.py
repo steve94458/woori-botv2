@@ -615,6 +615,7 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
     용량칸 = 열판["용량"]
     배율 = 1 + 0.1 * lv["cool"]
     일 = []          # (전기 kW, [(칸, 뺄 kW)])
+    냉각일 = {}      # 공랭 건물 번호 → (지금 빼는 kW, 최대 kW) — 화면용
 
     def 원함(칸들):
         return [(c, max(0.0, T[c] - 주변온도) * 용량칸[c] / 냉각시간초) for c in 칸들]
@@ -625,15 +626,19 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
         합 = sum(x for _, x in w)
         C = d["C"] * 배율
         u = min(1.0, 합 / C) if C else 0
-        if d.get("mat"):            # 물질을 쓰는 냉각기 (수소): 있는 만큼만
+        if d.get("mat"):            # 물질을 쓰는 냉각기 (수소·인광석): 있는 만큼만
             필요물질 = d["use"] * u * 시간
+            이름 = 물건[d["mat"]]["name"]
             if not A["공급"].get(c, {}).get(d["mat"]):
                 u = 0.0
+                상태[c] = f"물질 저장고({이름})와 컨베이어로 안 이어졌어요"
             elif dt and 필요물질 > 0:
                 u *= _꺼내기(s, A, c, d["mat"], 필요물질) / 필요물질
             elif not dt and _재고(s, A, c, d["mat"]) <= 0:
                 u = 0.0
+                상태[c] = f"이어진 저장고에 {이름} 재고가 없어요"
         r = (C * u / 합) if 합 > 0 else 0
+        냉각일[c] = (min(합, C * u), C)
         일.append((d["pw"] * u, [(cc, x * min(1.0, r)) for cc, x in w]))
     for m, v in A["망"].items():
         if not v["src"] or m not in 열판["망칸"]:
@@ -729,6 +734,9 @@ def _걸음(s, A, t, dt, 채굴kw, 기록=False):
             s["out"][str(b["id"])] = {"kw": round(출력[i], 6), "sent": round(보낸[i], 6), "load": round(부하.get(i, 0), 3),
                                       "heat": round(열[i], 3), "cool": round(sum(뺌[c] for c in 칸), 3),
                                       "rate": round(sum(변화[c] for c in 칸) / len(칸) * 60, 2) if 칸 else 0, "why": 상태[i]}
+            if i in 냉각일:
+                s["out"][str(b["id"])]["work"] = round(냉각일[i][0] * 냉각율, 3)
+                s["out"][str(b["id"])]["workmax"] = round(냉각일[i][1], 3)
     if 기록:
         # 지금 파는 전기(kW) — 배터리가 보관 비율까지 찼으면 냉각·채굴 쓰고 남는 게 다 팔림, 아니면 충전 중
         남는kw = max(0.0, 들어옴 - 냉각전기 - 채굴kw)
