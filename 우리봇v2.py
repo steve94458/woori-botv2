@@ -2927,6 +2927,51 @@ async def _말투생성(프롬프트):
     return (j["result"].get("response") or "").split("\n")[0].strip()
 
 
+# ===== 그긴거 (이모지 도배 밈) — ForUltraplayer/that-long-one-generator(MIT) 엔진을 node 로 (2027-01-02) =====
+그긴거_폴더 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "그긴거")
+그긴거_최대 = 1500          # 넣을 수 있는 글자 (결과는 1.5~2배쯤 길어짐)
+
+
+async def 그긴거변환(글, 제거=False, 씨앗=None):
+    p = await asyncio.create_subprocess_exec(
+        "node", os.path.join(그긴거_폴더, "실행.js"), cwd=그긴거_폴더,
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    q = json.dumps({"mode": "remove" if 제거 else "make", "text": 글, "seed": 씨앗 or random.randint(1, 2**31 - 1)})
+    out, err = await asyncio.wait_for(p.communicate(q.encode()), 15)
+    if p.returncode:
+        raise RuntimeError(err.decode(errors="replace")[:300])
+    return json.loads(out)["text"]
+
+
+@bot.command(name="그긴거", help="!그긴거 [글] — 이모지 도배 밈(그 긴거)으로 바꿔 줌 / !그긴거 제거 [글] — 이모지 빼고 되돌림 (답장으로 치면 그 메시지를)")
+@commands.cooldown(1, 3, commands.BucketType.user)
+async def 그긴거(ctx, *, 글: str = None):
+    제거 = False
+    if 글 and 글.split(maxsplit=1)[0] in ("제거", "빼기", "되돌리기"):
+        제거, 글 = True, (글.split(maxsplit=1)[1:] or [""])[0]
+    if not (글 or "").strip() and ctx.message.reference:
+        try:
+            원본 = ctx.message.reference.resolved or await ctx.channel.fetch_message(ctx.message.reference.message_id)
+            글 = 원본.content
+        except Exception:
+            글 = ""
+    글 = (글 or "").strip()
+    if not 글:
+        return await ctx.reply("`!그긴거 [글]` 또는 바꿀 메시지에 답장으로 `!그긴거` (이모지 빼기는 `!그긴거 제거 [글]`)")
+    if len(글) > 그긴거_최대:
+        return await ctx.reply(f"{그긴거_최대}자까지만 돼요. (지금 {len(글)}자)")
+    try:
+        결과 = await 그긴거변환(글, 제거)
+    except Exception as e:
+        print(f"[{datetime.now()}] 그긴거 실패: {e}")
+        return await ctx.reply("변환하다 오류가 났어요.")
+    없음 = discord.AllowedMentions.none()
+    if len(결과) <= 2000:
+        await ctx.reply(결과 or "(빈 글)", allowed_mentions=없음)
+    else:
+        await ctx.reply("너무 길어서 파일로 보내요.", file=discord.File(io.BytesIO(결과.encode()), filename="그긴거.txt"), allowed_mentions=없음)
+
+
 @bot.command(help="!말투 [이름/@유저] — 서버 채팅으로 학습한 AI가 이 채널 대화를 보고 그 사람 말투로 다음 채팅 한 줄 (비우면 나)")
 @commands.cooldown(1, 8, commands.BucketType.user)
 async def 말투(ctx, *, 대상: str = None):
