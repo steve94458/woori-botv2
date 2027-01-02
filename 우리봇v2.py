@@ -2933,7 +2933,8 @@ async def _말투생성(프롬프트):
 
 def _그긴거돌리기(q):
     r = subprocess.run(["node", os.path.join(그긴거_폴더, "실행.js")], cwd=그긴거_폴더,
-                       input=q.encode(), capture_output=True, timeout=120)
+                       input=q.encode(), capture_output=True, timeout=120,
+                       env={k: v for k, v in os.environ.items() if not k.startswith("NODE_CHANNEL")})   # pm2 가 넣은 IPC 칸(NODE_CHANNEL_FD=3)을 물려받으면 node 가 바로 죽음(-6)
     if r.returncode:
         raise RuntimeError(f"node 종료 {r.returncode}: {r.stderr.decode(errors='replace')[-500:]}")
     return json.loads(r.stdout)["text"]
